@@ -28,10 +28,21 @@
             </intent-filter>
         </activity>
 
-        <!-- L'AAR di Shizuku non dichiara il provider: senza, pingBinder resta sempre false. -->
+        <!-- L'AAR di Shizuku non dichiara il provider: senza, pingBinder resta sempre false.
+             Resta accanto al Bridge: il percorso Shizuku ufficiale e' il fallback finche' il
+             runtime nativo del bridge non e' portato (2026-12-02). -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- Provider Testimone Bridge: espone l'authority del client integrato senza app esterne. -->
+        <provider
+            android:name="com.genoma.testimone.bridge.provider.BridgeProvider"
+            android:authorities="${applicationId}.bridge"
             android:enabled="true"
             android:exported="true"
             android:multiprocess="false"
