@@ -121,6 +121,14 @@ dependencies {
     implementation(project(":service:shift"))
     implementation(project(":data:vault"))
 
+    // Moduli locali Testimone Bridge: agganciati automaticamente quando presenti in settings.gradle.kts.
+    if (rootProject.findProject(":bridge-api") != null) {
+        implementation(project(":bridge-api"))
+    }
+    if (rootProject.findProject(":bridge") != null) {
+        implementation(project(":bridge"))
+    }
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

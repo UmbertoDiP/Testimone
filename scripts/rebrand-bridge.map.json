@@ -1,0 +1,101 @@
+{
+  "version": "1.0.0",
+  "description": "Mappa deterministica di rebranding da Porter/Porter-API a Testimone Bridge.",
+  "noticeText": "Testimone Bridge\n\nQuesto modulo e' basato su Porter (Apache-2.0) e Shizuku API (MIT).\nI copyright originali, LICENSE e NOTICE dei progetti upstream sono conservati integralmente.\nModifiche applicate: rebranding package/namespace, applicationId, provider authority, stringhe utente e policy di autorizzazione limitata a Testimone.\n",
+  "neverTouchFiles": [
+    "LICENSE",
+    "LICENSE.txt",
+    "LICENSE.md",
+    "NOTICE",
+    "NOTICE.txt",
+    "NOTICE.md",
+    "COPYING"
+  ],
+  "neverTouchDirs": [
+    ".git",
+    ".gradle",
+    "build",
+    "node_modules",
+    ".idea"
+  ],
+  "doNotRenameSymbols": [
+    "moe.shizuku.privileged.api",
+    "moe.shizuku.server",
+    "rikka.shizuku.shared",
+    "IShizukuService",
+    "IShizukuApplication",
+    "IShizukuServiceConnection",
+    "IUserServiceManager",
+    "ShizukuBinderWrapper",
+    "ShizukuSystemProperties"
+  ],
+  "compatibilityNotes": {
+    "moe.shizuku.privileged.api": "Conservato solo nei contratti AIDL/compatibilita' di protocollo con il modulo :compat quando si abilita il fallback a Shizuku esterno. Non usare mai come applicationId o stringa utente."
+  },
+  "codeAndBuildReplacements": [
+    {
+      "id": "pkg-porter",
+      "from": "eu.darken.porter",
+      "to": "com.genoma.testimone.bridge",
+      "scope": ["kt", "java", "aidl", "gradle", "kts", "xml", "pro", "properties", "toml", "json", "sh"]
+    },
+    {
+      "id": "path-porter",
+      "from": "eu/darken/porter",
+      "to": "com/genoma/testimone/bridge",
+      "scope": ["kt", "java", "aidl", "gradle", "kts", "xml", "pro", "sh"]
+    },
+    {
+      "id": "provider-authority",
+      "from": "com.genoma.testimone.bridge.shizuku",
+      "to": "com.genoma.testimone.bridge",
+      "scope": ["xml", "kt", "java"]
+    }
+  ],
+  "userResourceReplacements": [
+    {
+      "id": "label-porter",
+      "from": "Porter",
+      "to": "Testimone Bridge",
+      "scope": ["res-xml"]
+    },
+    {
+      "id": "label-shizuku",
+      "from": "Shizuku",
+      "to": "Testimone Bridge",
+      "scope": ["res-xml"]
+    }
+  ],
+  "stripThirdPartyResourcePatterns": [
+    {
+      "id": "strip-github-urls",
+      "pattern": "https?://(?:www\\.)?github\\.com/(?:d4rken-org|RikkaApps)[^\"'<\\s]*",
+      "replacement": "",
+      "scope": ["res-xml"]
+    },
+    {
+      "id": "strip-donations",
+      "pattern": "https?://(?:www\\.)?(?:patreon\\.com|ko-fi\\.com|paypal\\.me|opencollective\\.com|github\\.com/sponsors)[^\"'<\\s]*",
+      "replacement": "",
+      "scope": ["res-xml"]
+    },
+    {
+      "id": "strip-darken-domain",
+      "pattern": "https?://(?:[a-z0-9-]+\\.)?darken\\.eu[^\"'<\\s]*",
+      "replacement": "",
+      "scope": ["res-xml"]
+    },
+    {
+      "id": "strip-rikka-domain",
+      "pattern": "https?://(?:[a-z0-9-]+\\.)?(?:rikka\\.app|shizuku\\.rikka\\.app)[^\"'<\\s]*",
+      "replacement": "",
+      "scope": ["res-xml"]
+    }
+  ],
+  "directoryMoves": [
+    {
+      "from": "eu/darken/porter",
+      "to": "com/genoma/testimone/bridge"
+    }
+  ]
+}

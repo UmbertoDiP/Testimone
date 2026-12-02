@@ -9,6 +9,7 @@ lifecycle = "2.8.7"
 room = "2.6.1"
 calendarCompose = "2.6.1"
 coroutines = "1.9.0"
+bridge = "1.0.0"
 shizuku = "13.1.5"
 junit = "4.13.2"
 androidxTestExtJunit = "1.2.1"
@@ -56,6 +57,11 @@ androidx-credentials-play-services-auth = { module = "androidx.credentials:crede
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 
+# Client forkato Testimone Bridge (basato su Porter-API MIT).
+bridge-api = { module = "com.genoma.testimone.bridge:api", version.ref = "bridge" }
+bridge-provider = { module = "com.genoma.testimone.bridge:provider", version.ref = "bridge" }
+
+# Fallback di compatibilita' fino a migrazione completa di :engine:audio su :bridge-api.
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
 shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
 
