@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Izlaist",
+  "guide_back": "Atpakaļ",
+  "guide_next": "Tālāk",
+  "guide_start": "Sākt",
+  "guide_step": "Solis %1$d no %2$d",
+  "guide_one_title": "Laipni lūdzam Testimone",
+  "guide_one_body": "Ieraksta maiņas zvanus un visu glabā tālrunī. Nav obligātu mākoņpakalpojumu, nav konta.",
+  "guide_two_title": "Ko atradīsi",
+  "guide_two_body": "Reģistrs ir kalendārs: izvēlies dienu, redzi ierakstus, sadalītus pa kontaktiem, klausies un atzīmē. Arhīvs saglabā gadus.",
+  "guide_three_title": "PIN",
+  "guide_three_body": "PIN nepieciešams tikai maiņas sākšanai un beigšanai. Tas nešifrē failus un nav vajadzīgs to eksportam.",
+  "guide_four_title": "Arī ziņojumi",
+  "guide_four_body": "Importē WhatsApp sarakstes eksportu vai izvēlēto kontaktu SMS: tie nonāk tajā pašā dienā kā zvani.",
+  "guide_five_title": "Paņem pierādījumu līdzi",
+  "guide_five_body": "Izvēlies dienu vai kontaktu un izmanto „Paņem līdzi”: iegūsi ZIP ar audio, CSV, JSON un manifestu ar hash.",
+  "guide_action_targets": "Izvēlies ierakstāmos kontaktus"
+}

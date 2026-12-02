@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Hoppa över",
+  "guide_back": "Tillbaka",
+  "guide_next": "Nästa",
+  "guide_start": "Börja",
+  "guide_step": "Steg %1$d av %2$d",
+  "guide_one_title": "Välkommen till Testimone",
+  "guide_one_body": "Spelar in samtalen under passet och behåller allt på telefonen. Ingen obligatorisk molntjänst, inget konto.",
+  "guide_two_title": "Det här hittar du",
+  "guide_two_body": "Loggboken är en kalender: välj en dag, se posterna delade per kontakt, lyssna och markera. Arkivet behåller åren.",
+  "guide_three_title": "PIN-koden",
+  "guide_three_body": "PIN-koden används bara för att starta och stoppa passet. Den krypterar inte filerna och behövs inte för att exportera.",
+  "guide_four_title": "Även meddelanden",
+  "guide_four_body": "Importera en export av en WhatsApp-chatt eller SMS från de valda kontakterna: de hamnar samma dag som samtalen.",
+  "guide_five_title": "Ta med beviset",
+  "guide_five_body": "Välj en dag eller en kontakt och använd ”Ta med”: du får en ZIP med ljud, CSV, JSON och ett manifest med hasharna.",
+  "guide_action_targets": "Välj kontakterna som ska spelas in"
+}

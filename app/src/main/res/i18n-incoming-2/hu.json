@@ -1,0 +1,12 @@
+{
+  "messages_title": "Üzenetek",
+  "messages_day_subtitle": "Csak az adott nap üzenetei",
+  "messages_import_whatsapp": "WhatsApp importálása",
+  "messages_import_sms": "SMS importálása",
+  "messages_hint": "A WhatsApp a csevegés exportjából jön (Csevegés exportálása). Az SMS-ek csak a műszakhoz kiválasztott névjegyektől érkeznek.",
+  "messages_empty": "Nincs importált üzenet",
+  "messages_empty_hint": "Importálj egy WhatsApp-exportot vagy a kiválasztott névjegyek SMS-eit: a telefonon maradnak, dátummal és időponttal.",
+  "messages_system": "Rendszer",
+  "messages_media_only": "Csak média",
+  "messages_media": "Média: %1$s"
+}

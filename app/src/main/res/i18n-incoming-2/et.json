@@ -1,0 +1,12 @@
+{
+  "messages_title": "Sõnumid",
+  "messages_day_subtitle": "Ainult selle päeva sõnumid",
+  "messages_import_whatsapp": "Impordi WhatsApp",
+  "messages_import_sms": "Impordi SMS",
+  "messages_hint": "WhatsApp imporditakse vestluse ekspordist (Ekspordi vestlus). SMS-id saabuvad ainult vahetuse jaoks valitud kontaktidelt.",
+  "messages_empty": "Imporditud sõnumeid pole",
+  "messages_empty_hint": "Impordi WhatsAppi eksport või valitud kontaktide SMS-id: need jäävad telefoni, kuupäeva ja kellaajaga.",
+  "messages_system": "Süsteem",
+  "messages_media_only": "Ainult meedia",
+  "messages_media": "Meedia: %1$s"
+}

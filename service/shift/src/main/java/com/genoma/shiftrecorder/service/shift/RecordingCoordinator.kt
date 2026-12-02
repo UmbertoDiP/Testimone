@@ -1,0 +1,407 @@
+package com.genoma.shiftrecorder.service.shift
+
+import android.content.Context
+import com.genoma.shiftrecorder.data.vault.RecordingDraft
+import com.genoma.shiftrecorder.data.vault.VaultRepository
+import com.genoma.shiftrecorder.engine.audio.CaptureRequest
+import com.genoma.shiftrecorder.engine.audio.CaptureSource
+import com.genoma.shiftrecorder.engine.audio.EngineFileNames
+import com.genoma.shiftrecorder.engine.audio.EngineStart
+import com.genoma.shiftrecorder.engine.audio.HybridAudioEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+enum class ActiveKind { SIM, VOIP, AMBIENT }
+
+/**
+ * Orchestratore del turno: decide quando registrare, con quale motore, e scrive nel vault.
+ *
+ * Regole:
+ *  - si registra solo con turno attivo e PIN sbloccato;
+ *  - la chiamata SIM prevale su tutto, il VoIP e' un ingresso separato, l'ambientale e' manuale;
+ *  - se il motore cambia a meta' (failover) i segmenti restano legati alla stessa sessione.
+ */
+class RecordingCoordinator(
+    private val appContext: Context,
+    private val engines: HybridAudioEngine,
+    private val vault: VaultRepository,
+    private val signals: CallSignals,
+    private val pinGate: ShiftPinGate,
+    private val scope: CoroutineScope,
+    private val settings: ShiftSettings,
+    private val targets: com.genoma.shiftrecorder.data.vault.RecordingTargetRepository,
+    private val directory: ContactDirectory,
+) {
+
+    private val _state = MutableStateFlow(ShiftState(pinConfigured = pinGate.isConfigured()))
+    val state: StateFlow<ShiftState> = _state.asStateFlow()
+
+    private var shiftId: String? = null
+    private var shiftRunning: Boolean = false
+
+    private var activeSessionId: String? = null
+    private var activeKind: ActiveKind? = null
+    private var activeStartedAt: Long = 0L
+    private var activeNumber: String? = null
+    private var activeContact: String? = null
+    private var activeContactSource: String? = null
+
+    private var lastEvent: String? = null
+
+    // Registratore libero: un gruppo lega le parti della stessa conversazione.
+    private var liveGroupId: String? = null
+    private var liveTitle: String? = null
+    private var liveStartedAt: Long = 0L
+    private var liveParts: Int = 0
+    @Volatile
+    private var liveRunning: Boolean = false
+    private var liveToken: String? = null
+
+    /**
+     * Avvio e chiusura di una sessione passano da qui: uno stop richiesto mentre
+     * l'avvio e' ancora in volo non si perde (prima veniva scartato e la cattura
+     * restava appesa, con il microfono impegnato fino alla chiusura dell'app).
+     */
+    private val sessionLock = Mutex()
+
+    init {
+        scope.launch {
+            signals.phase.collect { phase -> onSimPhase(phase) }
+        }
+        scope.launch {
+            signals.voip.collect { active -> onVoipChanged(active) }
+        }
+        scope.launch {
+            engines.state.collect { refreshState() }
+        }
+    }
+
+    fun refresh() = refreshState()
+
+    fun startShift(): Boolean {
+        if (!pinGate.isUnlocked()) {
+            lastEvent = "PIN richiesto: turno non avviato"
+            refreshState()
+            return false
+        }
+        shiftId = "shift-" + System.currentTimeMillis()
+        shiftRunning = true
+        lastEvent = "Turno avviato"
+        refreshState()
+        return true
+    }
+
+    fun stopShift() {
+        if (liveRunning) {
+            // La sessione libera non e' il turno: si chiude solo dal registratore.
+            lastEvent = "Sessione libera in corso: turno non fermato"
+            refreshState()
+            return
+        }
+        val endingShift = shiftId ?: "manual"
+        shiftRunning = false
+        shiftId = null
+        lastEvent = "Turno terminato"
+        refreshState()
+        scope.launch { sessionLock.withLock { finish("Turno terminato", endingShift) } }
+    }
+
+    fun startAmbient(): Boolean {
+        if (!pinGate.isUnlocked()) {
+            lastEvent = "PIN richiesto: registrazione ambientale non avviata"
+            refreshState()
+            return false
+        }
+        if (activeSessionId != null) {
+            lastEvent = "Registrazione gia' attiva"
+            refreshState()
+            return false
+        }
+        scope.launch {
+            sessionLock.withLock {
+                begin(ActiveKind.AMBIENT, null, "Registrazione ambientale", "manuale")
+            }
+        }
+        return true
+    }
+
+    /**
+     * Avvia il registratore libero: una conversazione dal vivo, senza chiamata.
+     * Le parti vengono salvate ogni [LIVE_CHUNK_MS] cosi' un crash non porta via tutto.
+     */
+    fun startLive(title: String): Boolean {
+        if (!pinGate.isUnlocked()) {
+            lastEvent = "PIN richiesto: sessione libera non avviata"
+            refreshState()
+            return false
+        }
+        if (activeSessionId != null || liveGroupId != null) {
+            lastEvent = "Registrazione gia' attiva"
+            refreshState()
+            return false
+        }
+        val cleanTitle = title.trim().ifBlank { "Sessione libera" }.take(80)
+        val group = UUID.randomUUID().toString()
+        liveGroupId = group
+        liveTitle = cleanTitle
+        liveStartedAt = System.currentTimeMillis()
+        liveParts = 0
+        liveRunning = true
+        liveToken = group
+        scope.launch {
+            sessionLock.withLock {
+                begin(ActiveKind.AMBIENT, null, cleanTitle, "live")
+                if (activeSessionId == null) {
+                    // Il microfono non ha risposto: non si mostra una registrazione che non esiste.
+                    clearLiveFields()
+                    lastEvent = "Sessione libera non avviata: microfono non disponibile"
+                    refreshState()
+                }
+            }
+        }
+        scope.launch {
+            while (liveToken == group) {
+                delay(LIVE_CHUNK_MS)
+                if (liveToken != group) break
+                sessionLock.withLock {
+                    if (liveToken == group && activeSessionId != null) {
+                        finishChunk("Parte completata", shiftId ?: "manual")
+                        if (liveToken == group) begin(ActiveKind.AMBIENT, null, liveTitle, "live")
+                    }
+                }
+            }
+        }
+        return true
+    }
+
+    fun stopActive() {
+        val shift = shiftId ?: "manual"
+        val wasLive = liveGroupId != null
+        liveRunning = false
+        liveToken = null
+        scope.launch {
+            sessionLock.withLock {
+                if (activeSessionId != null) finishChunk("Interruzione manuale", shift)
+                if (wasLive) {
+                    clearLiveFields()
+                    lastEvent = "Sessione libera salvata nel registro"
+                    refreshState()
+                }
+            }
+        }
+    }
+
+    fun onVoipChanged(active: Boolean) {
+        refreshState()
+        if (active && canAutoRecord()) {
+            val app = signals.voipPackage.value ?: "voip"
+            scope.launch { sessionLock.withLock { begin(ActiveKind.VOIP, null, app, "notifica") } }
+        } else if (!active && activeKind == ActiveKind.VOIP) {
+            scope.launch { sessionLock.withLock { finish("Chiamata VoIP terminata", shiftId ?: "manual") } }
+        }
+    }
+
+    private fun onSimPhase(phase: SimCallPhase) {
+        refreshState()
+        if (phase == SimCallPhase.OFFHOOK && canAutoRecord()) {
+            scope.launch {
+                val number = signals.number.value
+                if (policyAllows(number)) {
+                    sessionLock.withLock {
+                        begin(ActiveKind.SIM, number, signals.contact.value, "call-log")
+                    }
+                } else {
+                    lastEvent = "Chiamata esclusa dalla policy (${settings.policy().name})"
+                    refreshState()
+                }
+            }
+        } else if (phase == SimCallPhase.IDLE && activeKind == ActiveKind.SIM) {
+            scope.launch { sessionLock.withLock { finish("Chiamata terminata", shiftId ?: "manual") } }
+        }
+    }
+
+    /**
+     * Applica la scelta dell'utente: solo selezionati, selezionati + sconosciuti, oppure tutti.
+     * Le chiamate senza numero non sono filtrabili e passano sempre.
+     */
+    private suspend fun policyAllows(number: String?): Boolean {
+        val policy = settings.policy()
+        if (policy == com.genoma.shiftrecorder.data.vault.RecordingPolicy.ALL) return true
+        if (number.isNullOrBlank()) return true
+        val selected = runCatching { targets.numbers() }.getOrDefault(emptySet())
+        val inAddressBook = runCatching { directory.isInAddressBook(number) }.getOrDefault(true)
+        return com.genoma.shiftrecorder.data.vault.RecordingGate.shouldRecord(
+            policy = policy,
+            number = number,
+            selectedNumbers = selected,
+            isInAddressBook = inAddressBook,
+        )
+    }
+
+    private fun canAutoRecord(): Boolean =
+        shiftRunning && pinGate.isUnlocked() && activeSessionId == null
+
+    private suspend fun begin(kind: ActiveKind, number: String?, contact: String?, contactSource: String) {
+        if (activeSessionId != null) return
+
+        val sessionId = UUID.randomUUID().toString()
+        val directory = File(appContext.filesDir, "recordings").apply { mkdirs() }
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val slug = EngineFileNames.sanitize(number ?: contact ?: kind.name)
+        val base = File(directory, "${stamp}_${slug}")
+
+        val request = CaptureRequest(
+            sessionId = sessionId,
+            outputFile = base,
+            source = when (kind) {
+                ActiveKind.SIM -> CaptureSource.VOICE_CALL
+                ActiveKind.VOIP -> CaptureSource.PLAYBACK
+                ActiveKind.AMBIENT -> CaptureSource.VOICE_RECOGNITION
+            },
+            sampleRate = 16_000,
+            channels = 1,
+        )
+
+        val started = engines.start(request)
+        android.util.Log.i("ShiftCoordinator", "begin kind=$kind base=${base.absolutePath} start=$started")
+        if (started is EngineStart.Started) {
+            activeSessionId = sessionId
+            activeKind = kind
+            activeStartedAt = started.startedAtMs
+            activeNumber = number
+            activeContact = contact
+            activeContactSource = contactSource
+            lastEvent = "Registrazione avviata con ${started.engine.label}"
+            ShiftForegroundService.update("Registrazione in corso (${started.engine.label})")
+        } else {
+            lastEvent = "Avvio non riuscito: " + when (started) {
+                is EngineStart.Unavailable -> started.reason
+                is EngineStart.Failed -> started.error
+                else -> "motore non disponibile"
+            }
+            ShiftForegroundService.update("In attesa di chiamate")
+        }
+        refreshState()
+    }
+
+    private suspend fun finish(reason: String, shift: String) {
+        finishChunk(reason, shift)
+        clearLiveFields()
+        refreshState()
+    }
+
+    private fun clearLiveFields() {
+        liveGroupId = null
+        liveTitle = null
+        liveStartedAt = 0L
+        liveParts = 0
+        liveRunning = false
+        liveToken = null
+    }
+
+    private suspend fun finishChunk(reason: String, shift: String) {
+        if (activeSessionId == null) return
+
+        val sessionId = activeSessionId ?: return
+        val kind = activeKind
+        val number = activeNumber
+        val contact = activeContact
+        val contactSource = activeContactSource
+
+        engines.stop()
+        val segments = engines.collectedSegments()
+        android.util.Log.i(
+            "ShiftCoordinator",
+            "finish reason=$reason session=$sessionId segments=${segments.size} " +
+                segments.joinToString { "${it.engine}:${it.file.name}:${it.bytes}" },
+        )
+
+        val meta = signals.meta.value
+        var saved = 0
+        segments.forEach { outcome ->
+            runCatching {
+                vault.insert(
+                    RecordingDraft(
+                        sessionId = sessionId,
+                        shiftId = shift,
+                        startedAtEpochMs = outcome.startedAtMs,
+                        endedAtEpochMs = outcome.endedAtMs,
+                        phoneNumber = number,
+                        contactName = contact,
+                        contactSource = contactSource,
+                        engine = outcome.engine.name,
+                        source = kind?.name ?: "UNKNOWN",
+                        segmentIndex = outcome.segment,
+                        interrupted = outcome.interrupted,
+                        notes = reason,
+                        file = outcome.file,
+                        callType = meta.callType,
+                        simSlot = meta.simSlot,
+                        phoneAccount = meta.phoneAccount,
+                        metadataJson = meta.metadataJson,
+                        liveGroupId = liveGroupId,
+                        liveTitle = liveTitle,
+                    ),
+                )
+                saved++
+                if (liveGroupId != null) liveParts++
+            }.onFailure {
+                lastEvent = "Scrittura vault fallita: ${it.message}"
+            }
+        }
+
+        activeSessionId = null
+        activeKind = null
+        activeStartedAt = 0L
+        activeNumber = null
+        activeContact = null
+        activeContactSource = null
+
+        lastEvent = if (saved > 0) "Salvati $saved segmenti ($reason)" else "Nessun audio salvato ($reason)"
+        ShiftForegroundService.update(
+            if (liveGroupId != null) "Sessione libera in corso" else "In attesa di chiamate",
+        )
+        refreshState()
+    }
+
+    private fun refreshState() {
+        val engine = engines.state.value
+        _state.value = ShiftState(
+            shiftRunning = shiftRunning,
+            pinConfigured = pinGate.isConfigured(),
+            unlocked = pinGate.isUnlocked(),
+            engineActive = engine.active,
+            engineKind = engine.engine?.label,
+            shellAvailable = engine.shellAvailable,
+            shellReason = engine.shellReason,
+            simPhase = signals.phase.value.name,
+            voipActive = signals.voip.value,
+            lastEvent = lastEvent ?: engine.lastEvent,
+            activeSinceEpochMs = activeStartedAt.takeIf { activeSessionId != null },
+            accessibilityConnected = signals.accessibilityConnected.value,
+            notificationAccess = signals.notificationAccess.value,
+            policy = settings.policy().name,
+            autoImportWhatsApp = settings.autoImportWhatsApp(),
+            liveActive = liveGroupId != null,
+            liveStartedAtEpochMs = liveStartedAt.takeIf { liveGroupId != null },
+            liveTitle = liveTitle,
+            liveParts = liveParts,
+        )
+    }
+
+    private companion object {
+        /** Ogni parte dura dieci minuti: si salva presto, non si perde una conversazione intera. */
+        const val LIVE_CHUNK_MS = 10 * 60_000L
+    }
+}

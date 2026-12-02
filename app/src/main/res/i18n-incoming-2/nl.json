@@ -1,0 +1,12 @@
+{
+  "messages_title": "Berichten",
+  "messages_day_subtitle": "Alleen de berichten van deze dag",
+  "messages_import_whatsapp": "WhatsApp importeren",
+  "messages_import_sms": "SMS importeren",
+  "messages_hint": "WhatsApp komt binnen via de chatexport (Chat exporteren). SMS’jes komen alleen van de contacten die je voor de dienst hebt gekozen.",
+  "messages_empty": "Geen berichten geïmporteerd",
+  "messages_empty_hint": "Importeer een WhatsApp-export of de SMS’jes van de gekozen contacten: ze blijven op de telefoon, met datum en tijd.",
+  "messages_system": "Systeem",
+  "messages_media_only": "Alleen media",
+  "messages_media": "Media: %1$s"
+}

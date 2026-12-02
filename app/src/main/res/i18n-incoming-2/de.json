@@ -1,0 +1,12 @@
+{
+  "messages_title": "Nachrichten",
+  "messages_day_subtitle": "Nur die Nachrichten dieses Tages",
+  "messages_import_whatsapp": "WhatsApp importieren",
+  "messages_import_sms": "SMS importieren",
+  "messages_hint": "WhatsApp kommt über den Chat-Export (Chat exportieren). SMS kommen nur von den Kontakten, die du für die Schicht gewählt hast.",
+  "messages_empty": "Keine Nachrichten importiert",
+  "messages_empty_hint": "Importiere einen WhatsApp-Export oder die SMS der gewählten Kontakte: Sie bleiben auf dem Telefon, mit Datum und Uhrzeit.",
+  "messages_system": "System",
+  "messages_media_only": "Nur Medien",
+  "messages_media": "Medien: %1$s"
+}

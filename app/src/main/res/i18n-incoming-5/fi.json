@@ -1,0 +1,17 @@
+{
+  "live_title": "Vapaa tallennus",
+  "live_entry_hint": "Tallenna keskustelu livenä, myös näyttö sammutettuna.",
+  "live_screen_title": "Tallennin",
+  "live_intro": "Tallentaa keskustelun livenä ilman puhelua. Se jää puhelimeen ja päätyy lokiin muiden merkintöjen tapaan.",
+  "live_name_label": "Tallenteen nimi",
+  "live_name_hint": "Keskustelu esimiehen kanssa",
+  "live_start": "Aloita tallennus",
+  "live_stop": "Lopeta ja tallenna",
+  "live_active": "Tallennus käynnissä",
+  "live_parts": "Tallennetut osat: %1$d",
+  "live_chunk_note": "Kymmenen minuutin välein äänitys tallentuu omaan osaansa: jos sovellus sulkeutuu, et menetä kaikkea.",
+  "live_consent": "Tallenna vain keskusteluja, joihin osallistut, ja oman maasi sääntöjen mukaisesti.",
+  "live_past": "Aiemmat tallenteet",
+  "live_empty": "Ei vielä tallennetta: ensimmäinen tallentamasi ilmestyy tähän.",
+  "live_pin_needed": "Avaa vuoron lukitus PIN-koodilla, jotta voit tallentaa."
+}

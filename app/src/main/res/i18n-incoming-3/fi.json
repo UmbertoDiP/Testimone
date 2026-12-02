@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Ohita",
+  "guide_back": "Takaisin",
+  "guide_next": "Seuraava",
+  "guide_start": "Aloita",
+  "guide_step": "Vaihe %1$d / %2$d",
+  "guide_one_title": "Tervetuloa Testimone-sovellukseen",
+  "guide_one_body": "Tallentaa vuoron puhelut ja säilyttää kaiken puhelimessa. Pilvi ei ole pakollinen, tiliä ei tarvita.",
+  "guide_two_title": "Mitä löydät",
+  "guide_two_body": "Loki on kalenteri: valitse päivä, katso merkinnät yhteystiedoittain, kuuntele ja valitse. Arkisto säilyttää vuodet.",
+  "guide_three_title": "PIN-koodi",
+  "guide_three_body": "PIN-koodi on vain vuoron aloittamista ja lopettamista varten. Se ei salaa tiedostoja eikä tarvita vientiin.",
+  "guide_four_title": "Myös viestit",
+  "guide_four_body": "Tuo WhatsApp-keskustelun vienti tai valittujen yhteystietojen SMS-viestit: ne tulevat samaan päivään kuin puhelut.",
+  "guide_five_title": "Ota todiste mukaan",
+  "guide_five_body": "Valitse päivä tai yhteystieto ja käytä ”Ota mukaan”: saat ZIP-paketin, jossa on ääni, CSV, JSON ja hash-tiivisteiden manifesti.",
+  "guide_action_targets": "Valitse tallennettavat yhteystiedot"
+}

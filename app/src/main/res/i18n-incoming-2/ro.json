@@ -1,0 +1,12 @@
+{
+  "messages_title": "Mesaje",
+  "messages_day_subtitle": "Doar mesajele din această zi",
+  "messages_import_whatsapp": "Importă WhatsApp",
+  "messages_import_sms": "Importă SMS",
+  "messages_hint": "WhatsApp se importă din exportul conversației (Exportă conversația). SMS-urile vin doar de la contactele alese pentru tură.",
+  "messages_empty": "Niciun mesaj importat",
+  "messages_empty_hint": "Importă un export WhatsApp sau SMS-urile contactelor alese: rămân pe telefon, cu data și ora.",
+  "messages_system": "Sistem",
+  "messages_media_only": "Doar media",
+  "messages_media": "Media: %1$s"
+}

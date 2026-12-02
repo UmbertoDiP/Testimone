@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Bỏ qua",
+  "guide_back": "Quay lại",
+  "guide_next": "Tiếp",
+  "guide_start": "Bắt đầu",
+  "guide_step": "Bước %1$d / %2$d",
+  "guide_one_title": "Chào mừng đến với Testimone",
+  "guide_one_body": "Ghi âm các cuộc gọi trong ca và giữ mọi thứ trên điện thoại. Không bắt buộc dùng đám mây, không cần tài khoản.",
+  "guide_two_title": "Bạn sẽ thấy gì",
+  "guide_two_body": "Sổ ghi là một lịch: chọn một ngày, xem các mục chia theo liên hệ, nghe và chọn. Kho lưu giữ lại qua nhiều năm.",
+  "guide_three_title": "PIN",
+  "guide_three_body": "PIN chỉ dùng để bắt đầu và kết thúc ca. Không mã hóa tệp và không cần khi xuất.",
+  "guide_four_title": "Cả tin nhắn",
+  "guide_four_body": "Nhập bản xuất cuộc trò chuyện WhatsApp hoặc SMS của những liên hệ đã chọn: chúng vào cùng ngày với các cuộc gọi.",
+  "guide_five_title": "Mang theo bằng chứng",
+  "guide_five_body": "Chọn một ngày hoặc một liên hệ và dùng “Mang theo”: bạn nhận được ZIP gồm âm thanh, CSV, JSON và tệp kê khai mã băm.",
+  "guide_action_targets": "Chọn liên hệ cần ghi âm"
+}

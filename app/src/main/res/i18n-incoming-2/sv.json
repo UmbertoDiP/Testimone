@@ -1,0 +1,12 @@
+{
+  "messages_title": "Meddelanden",
+  "messages_day_subtitle": "Bara meddelandena från den här dagen",
+  "messages_import_whatsapp": "Importera WhatsApp",
+  "messages_import_sms": "Importera SMS",
+  "messages_hint": "WhatsApp importeras från chattexporten (Exportera chatt). SMS kommer bara från kontakterna du valde för passet.",
+  "messages_empty": "Inga meddelanden importerade",
+  "messages_empty_hint": "Importera en WhatsApp-export eller SMS från kontakterna du valde: de stannar på telefonen, med datum och tid.",
+  "messages_system": "System",
+  "messages_media_only": "Endast media",
+  "messages_media": "Media: %1$s"
+}

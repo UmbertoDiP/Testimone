@@ -1,0 +1,12 @@
+{
+  "messages_title": "الرسائل",
+  "messages_day_subtitle": "رسائل هذا اليوم فقط",
+  "messages_import_whatsapp": "استيراد WhatsApp",
+  "messages_import_sms": "استيراد SMS",
+  "messages_hint": "يُستورد WhatsApp من تصدير المحادثة (تصدير الدردشة). أما رسائل SMS فتصل فقط من جهات الاتصال المحددة للوردية.",
+  "messages_empty": "لا توجد رسائل مستوردة",
+  "messages_empty_hint": "استورد تصدير WhatsApp أو رسائل SMS من جهات الاتصال المحددة: تبقى على الهاتف، مع التاريخ والوقت.",
+  "messages_system": "النظام",
+  "messages_media_only": "وسائط فقط",
+  "messages_media": "وسائط: %1$s"
+}

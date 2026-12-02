@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_label">Shift Recorder - stato chiamate</string>
+    <string name="accessibility_service_description">Rileva quando l\'app Telefono o WhatsApp passano in primo piano durante il turno. Non legge il contenuto dello schermo e non registra nulla da solo.</string>
+    <string name="notification_listener_label">Shift Recorder - chiamate VoIP</string>
+
+    <string name="shift_channel_name">Turno attivo</string>
+    <string name="shift_channel_description">Notifica persistente del turno lavorativo</string>
+    <string name="shift_notification_title">Turno in corso</string>
+    <string name="shift_notification_idle">In attesa di chiamate</string>
+    <string name="shift_action_stop">Termina turno</string>
+    <string name="shift_action_ambient">Ambientale</string>
+    <string name="shift_action_stop_recording">Ferma</string>
+</resources>

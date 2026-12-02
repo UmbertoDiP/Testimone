@@ -1,0 +1,17 @@
+{
+  "live_title": "자유 녹음",
+  "live_entry_hint": "화면이 꺼져 있어도 현장 대화를 녹음합니다.",
+  "live_screen_title": "녹음기",
+  "live_intro": "통화 없이 현장 대화를 녹음합니다. 파일은 휴대폰에 남고 다른 기록처럼 기록부에 들어갑니다.",
+  "live_name_label": "녹음 이름",
+  "live_name_hint": "상사와의 면담",
+  "live_start": "녹음 시작",
+  "live_stop": "중지하고 저장",
+  "live_active": "녹음 중",
+  "live_parts": "저장된 부분: %1$d",
+  "live_chunk_note": "10분마다 녹음이 부분으로 저장됩니다. 앱이 종료돼도 전부 잃지는 않습니다.",
+  "live_consent": "본인이 참여한 대화만 해당 국가의 규정을 지켜 녹음하세요.",
+  "live_past": "저장된 녹음",
+  "live_empty": "녹음이 없습니다. 처음 녹음하면 여기에 표시됩니다.",
+  "live_pin_needed": "녹음하려면 PIN으로 근무 잠금을 해제하세요."
+}

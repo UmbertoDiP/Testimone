@@ -1,0 +1,18 @@
+{
+  "guide_skip": "跳过",
+  "guide_back": "返回",
+  "guide_next": "下一步",
+  "guide_start": "开始",
+  "guide_step": "第 %1$d 步，共 %2$d 步",
+  "guide_one_title": "欢迎使用 Testimone",
+  "guide_one_body": "录制班次中的通话，把一切保存在手机上。无需强制使用云端，也无需账号。",
+  "guide_two_title": "你能看到什么",
+  "guide_two_body": "记录簿就是日历：选择一天，按联系人查看分组的记录，试听并勾选。存档会保留多年。",
+  "guide_three_title": "PIN",
+  "guide_three_body": "PIN 只用于开始和结束班次。它不会加密文件，导出时也不需要。",
+  "guide_four_title": "消息也能进来",
+  "guide_four_body": "导入 WhatsApp 聊天导出文件或所选联系人的 SMS：它们会和通话归入同一天。",
+  "guide_five_title": "带走证据",
+  "guide_five_body": "选择一天或一个联系人，然后使用“带走”：你会得到一个 ZIP，内含音频、CSV、JSON 和哈希清单。",
+  "guide_action_targets": "选择要录制的联系人"
+}

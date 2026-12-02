@@ -1,0 +1,17 @@
+{
+  "live_title": "Fri optagelse",
+  "live_entry_hint": "Optag en samtale live, også med skærmen slukket.",
+  "live_screen_title": "Optager",
+  "live_intro": "Optager en samtale live, uden opkald. Optagelsen bliver på telefonen og ender i logbogen som de andre poster.",
+  "live_name_label": "Optagelsens navn",
+  "live_name_hint": "Samtale med chefen",
+  "live_start": "Start optagelse",
+  "live_stop": "Stop og gem",
+  "live_active": "Optagelse i gang",
+  "live_parts": "Gemte dele: %1$d",
+  "live_chunk_note": "Hvert tiende minut gemmes optagelsen som en del: hvis appen lukker, mister du ikke alt.",
+  "live_consent": "Optag kun samtaler, du deltager i, og efter reglerne i dit land.",
+  "live_past": "Tidligere optagelser",
+  "live_empty": "Ingen optagelse endnu: den første, du optager, vises her.",
+  "live_pin_needed": "Lås vagten op med PIN-koden for at optage."
+}

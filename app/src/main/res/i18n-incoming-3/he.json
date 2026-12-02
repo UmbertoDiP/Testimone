@@ -1,0 +1,18 @@
+{
+  "guide_skip": "דלג",
+  "guide_back": "חזרה",
+  "guide_next": "הבא",
+  "guide_start": "התחל",
+  "guide_step": "שלב %1$d מתוך %2$d",
+  "guide_one_title": "ברוך הבא אל Testimone",
+  "guide_one_body": "מקליט את השיחות של המשמרת ושומר הכול בטלפון. בלי ענן חובה ובלי חשבון.",
+  "guide_two_title": "מה תמצא",
+  "guide_two_body": "היומן הוא לוח שנה: בחר יום, ראה את הרשומות מחולקות לפי איש קשר, האזן ובחר. הארכיון שומר את השנים.",
+  "guide_three_title": "קוד PIN",
+  "guide_three_body": "קוד PIN משמש רק להתחלת המשמרת ולסיומה. הוא לא מצפין את הקבצים ולא נדרש לייצוא שלהם.",
+  "guide_four_title": "גם ההודעות",
+  "guide_four_body": "ייבא ייצוא של שיחת WhatsApp או את הודעות SMS של אנשי הקשר שנבחרו: הן נכנסות לאותו יום של השיחות.",
+  "guide_five_title": "קח איתך את הראיה",
+  "guide_five_body": "בחר יום או איש קשר ולחץ על «קח איתך»: תקבל ZIP עם שמע, CSV, JSON ו-Manifest עם ערכי hash.",
+  "guide_action_targets": "בחר את אנשי הקשר להקלטה"
+}

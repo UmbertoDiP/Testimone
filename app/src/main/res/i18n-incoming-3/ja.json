@@ -1,0 +1,18 @@
+{
+  "guide_skip": "スキップ",
+  "guide_back": "戻る",
+  "guide_next": "次へ",
+  "guide_start": "開始",
+  "guide_step": "ステップ %1$d / %2$d",
+  "guide_one_title": "Testimone へようこそ",
+  "guide_one_body": "シフト中の通話を録音し、すべてをスマートフォンに保存します。クラウドの必須利用もアカウントもありません。",
+  "guide_two_title": "できること",
+  "guide_two_body": "記録簿はカレンダーです。日を選び、連絡先ごとに分かれた記録を見て、再生して選べます。アーカイブは年をまたいで残ります。",
+  "guide_three_title": "PIN について",
+  "guide_three_body": "PIN はシフトの開始と終了だけに使います。ファイルを暗号化するものではなく、書き出しにも要りません。",
+  "guide_four_title": "メッセージも",
+  "guide_four_body": "WhatsApp のチャットのエクスポートや、選んだ連絡先の SMS をインポートできます。通話と同じ日に入ります。",
+  "guide_five_title": "証拠を持ち出す",
+  "guide_five_body": "日または連絡先を選んで「持ち出す」を使うと、音声・CSV・JSON・ハッシュのマニフェストが入った ZIP ができます。",
+  "guide_action_targets": "録音する連絡先を選ぶ"
+}

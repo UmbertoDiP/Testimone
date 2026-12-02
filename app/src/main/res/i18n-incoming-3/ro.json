@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Sari peste",
+  "guide_back": "Înapoi",
+  "guide_next": "Înainte",
+  "guide_start": "Începe",
+  "guide_step": "Pasul %1$d din %2$d",
+  "guide_one_title": "Bine ai venit în Testimone",
+  "guide_one_body": "Înregistrează apelurile turei și păstrează totul pe telefon. Fără cloud obligatoriu, fără cont.",
+  "guide_two_title": "Ce găsești",
+  "guide_two_body": "Registrul este un calendar: alege o zi, vezi intrările împărțite pe contact, ascultă și selectează. Arhiva păstrează anii.",
+  "guide_three_title": "PIN-ul",
+  "guide_three_body": "PIN-ul servește doar la pornirea și oprirea turei. Nu criptează fișierele și nu este necesar pentru export.",
+  "guide_four_title": "Și mesajele",
+  "guide_four_body": "Importă exportul unei conversații WhatsApp sau SMS-urile de la contactele alese: intră în aceeași zi cu apelurile.",
+  "guide_five_title": "Ia dovada cu tine",
+  "guide_five_body": "Selectează o zi sau un contact și folosește „Ia cu tine”: obții un ZIP cu audio, CSV, JSON și manifest cu hash-uri.",
+  "guide_action_targets": "Alege contactele de înregistrat"
+}

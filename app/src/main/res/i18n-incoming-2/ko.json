@@ -1,0 +1,12 @@
+{
+  "messages_title": "메시지",
+  "messages_day_subtitle": "이 날의 메시지만",
+  "messages_import_whatsapp": "WhatsApp 가져오기",
+  "messages_import_sms": "SMS 가져오기",
+  "messages_hint": "WhatsApp은 채팅 내보내기로 가져옵니다. SMS는 근무에 선택한 연락처에서만 들어옵니다.",
+  "messages_empty": "가져온 메시지가 없습니다",
+  "messages_empty_hint": "WhatsApp 내보내기 파일이나 선택한 연락처의 SMS를 가져오세요. 날짜와 시간과 함께 휴대폰에 남습니다.",
+  "messages_system": "시스템",
+  "messages_media_only": "미디어만",
+  "messages_media": "미디어: %1$s"
+}

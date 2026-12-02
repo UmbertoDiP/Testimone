@@ -1,0 +1,40 @@
+# Testimone — API su Cloudflare Worker.
+# Gli id NON sono inventati: i due valori sotto sono SEGNAPOSTO e vanno sostituiti con quelli veri
+# prodotti dai comandi indicati (altrimenti `wrangler dev`/`deploy` fallisce: e' voluto).
+
+name = "testimone-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# --- D1 (metadati: account, backup, versioni, incidenti) -------------------------------------
+# Creazione:
+#   npx wrangler d1 create testimone
+# Poi incolla qui il `database_id` REALE restituito dal comando.
+[[d1_databases]]
+binding = "DB"
+database_name = "testimone"
+database_id = "39b4eacb-faa2-4bd9-8da6-c83b487f5577"
+
+# --- R2 (ciphertext dei backup; il Worker non lo legge mai dal pannello) ----------------------
+# Bucket creato il 2026-12-02 dalla dashboard (il token API non ha il permesso di crearne).
+[[r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "testimone-backups"
+
+[vars]
+APP_VERSION = "0.1.0"
+# Quota dichiarata dello storage per il calcolo `usedPct` (byte). 5 GiB = 5368709120.
+STORAGE_QUOTA_BYTES = "5368709120"
+
+# --- SEGRETI (mai in questo file, mai nel repo) ----------------------------------------------
+#   npx wrangler secret put GOOGLE_CLIENT_ID   # audience del token Google (client id OAuth)
+#   npx wrangler secret put ADMIN_SUBS         # identificativi `sub` degli admin, separati da virgola
+#   (alternativa: ADMIN_EMAILS, sempre come secret: il codice non contiene email — regola 97)
+#
+# NOTA: finche' GOOGLE_CLIENT_ID/ADMIN_SUBS mancano, /api/accounts, /api/backups e /api/state
+# rispondono 501 con il motivo. E' il comportamento voluto (fail-closed): non esiste un accesso
+# "finto" che sembra verificato.
+
+# --- Migrazioni ------------------------------------------------------------------------------
+#   npx wrangler d1 execute testimone --local  --file migrations/0001_init.sql
+#   npx wrangler d1 execute testimone --remote --file migrations/0001_init.sql

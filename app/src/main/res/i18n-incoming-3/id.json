@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Lewati",
+  "guide_back": "Kembali",
+  "guide_next": "Lanjut",
+  "guide_start": "Mulai",
+  "guide_step": "Langkah %1$d dari %2$d",
+  "guide_one_title": "Selamat datang di Testimone",
+  "guide_one_body": "Rekam panggilan selama shift dan simpan semuanya di ponsel. Tanpa cloud wajib, tanpa akun.",
+  "guide_two_title": "Apa yang akan kamu temukan",
+  "guide_two_body": "Catatan adalah kalender: pilih satu hari, lihat entri yang dipisah per kontak, dengarkan lalu pilih. Arsip menyimpan tahun-tahunnya.",
+  "guide_three_title": "PIN",
+  "guide_three_body": "PIN hanya untuk memulai dan menghentikan shift. Tidak mengenkripsi file dan tidak diperlukan untuk ekspor.",
+  "guide_four_title": "Pesan juga",
+  "guide_four_body": "Impor ekspor chat WhatsApp atau SMS dari kontak yang dipilih: keduanya masuk ke hari yang sama dengan panggilan.",
+  "guide_five_title": "Bawa buktinya",
+  "guide_five_body": "Pilih satu hari atau satu kontak lalu gunakan “Bawa serta”: kamu mendapat ZIP berisi audio, CSV, JSON, dan manifes hash.",
+  "guide_action_targets": "Pilih kontak yang akan direkam"
+}

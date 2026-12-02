@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Preskoči",
+  "guide_back": "Nazaj",
+  "guide_next": "Naprej",
+  "guide_start": "Začni",
+  "guide_step": "Korak %1$d od %2$d",
+  "guide_one_title": "Dobrodošli v Testimone",
+  "guide_one_body": "Snema klice iz izmene in vse shrani v telefon. Nobenega obveznega oblaka, nobenega računa.",
+  "guide_two_title": "Kaj najdeš",
+  "guide_two_body": "Dnevnik je koledar: izberi dan, vidiš vnose, razdeljene po stiku, poslušaj in izberi. Arhiv ohrani leta.",
+  "guide_three_title": "PIN",
+  "guide_three_body": "PIN služi samo za začetek in ustavitev izmene. Ne šifrira datotek in ni potreben za izvoz.",
+  "guide_four_title": "Tudi sporočila",
+  "guide_four_body": "Uvozi izvoz klepeta WhatsApp ali SMS izbranih stikov: pridružijo se istemu dnevu kot klici.",
+  "guide_five_title": "Vzemi dokaz s seboj",
+  "guide_five_body": "Izberi dan ali stik in uporabi »Vzemi s seboj«: dobiš ZIP z zvokom, CSV, JSON in manifestom hashov.",
+  "guide_action_targets": "Izberi stike za snemanje"
+}

@@ -1,0 +1,18 @@
+{
+  "guide_skip": "건너뛰기",
+  "guide_back": "뒤로",
+  "guide_next": "다음",
+  "guide_start": "시작",
+  "guide_step": "%2$d단계 중 %1$d단계",
+  "guide_one_title": "Testimone에 오신 것을 환영합니다",
+  "guide_one_body": "근무 중 통화를 녹음하고 모든 것을 휴대폰에 보관합니다. 클라우드는 필수가 아니고 계정도 필요 없습니다.",
+  "guide_two_title": "여기에서 볼 수 있는 것",
+  "guide_two_body": "기록부는 달력입니다. 날짜를 고르고 연락처별로 나뉜 기록을 보고, 들어 보고 선택하세요. 보관함은 연도별로 남습니다.",
+  "guide_three_title": "PIN",
+  "guide_three_body": "PIN은 근무를 시작하고 끝낼 때만 씁니다. 파일을 암호화하지 않고 내보낼 때도 필요 없습니다.",
+  "guide_four_title": "메시지도",
+  "guide_four_body": "WhatsApp 채팅 내보내기 파일이나 선택한 연락처의 SMS를 가져옵니다. 통화와 같은 날에 들어갑니다.",
+  "guide_five_title": "증거를 가지고 가기",
+  "guide_five_body": "날짜나 연락처를 고르고 ‘가지고 가기’를 사용하세요. 오디오, CSV, JSON, 해시 목록이 담긴 ZIP을 받습니다.",
+  "guide_action_targets": "녹음할 연락처 선택"
+}

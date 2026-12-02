@@ -1,0 +1,12 @@
+{
+  "messages_title": "Mensajes",
+  "messages_day_subtitle": "Solo los mensajes de este día",
+  "messages_import_whatsapp": "Importar WhatsApp",
+  "messages_import_sms": "Importar SMS",
+  "messages_hint": "WhatsApp se importa desde la exportación del chat (Exportar chat). Los SMS llegan solo de los contactos elegidos para el turno.",
+  "messages_empty": "Ningún mensaje importado",
+  "messages_empty_hint": "Importa una exportación de WhatsApp o los SMS de los contactos elegidos: se quedan en el teléfono, con fecha y hora.",
+  "messages_system": "Sistema",
+  "messages_media_only": "Solo multimedia",
+  "messages_media": "Multimedia: %1$s"
+}

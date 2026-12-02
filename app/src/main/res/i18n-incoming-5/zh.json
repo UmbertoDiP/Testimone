@@ -1,0 +1,17 @@
+{
+  "live_title": "自由录音",
+  "live_entry_hint": "随时录制身边的对话，锁屏也能继续。",
+  "live_screen_title": "录音机",
+  "live_intro": "无需通话，直接录制现场对话。录音留在手机上，并像其他记录一样进入记录簿。",
+  "live_name_label": "录音名称",
+  "live_name_hint": "与主管的谈话",
+  "live_start": "开始录音",
+  "live_stop": "停止并保存",
+  "live_active": "正在录音",
+  "live_parts": "已保存的片段：%1$d",
+  "live_chunk_note": "每十分钟录音会保存为一段：即使应用关闭，也不会全部丢失。",
+  "live_consent": "只录制你参与的对话，并遵守你所在国家的规定。",
+  "live_past": "已保存的录音",
+  "live_empty": "还没有录音：第一次录制后会显示在这里。",
+  "live_pin_needed": "用 PIN 解锁班次后才能录音。"
+}

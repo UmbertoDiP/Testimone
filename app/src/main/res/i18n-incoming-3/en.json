@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Skip",
+  "guide_back": "Back",
+  "guide_next": "Next",
+  "guide_start": "Start",
+  "guide_step": "Step %1$d of %2$d",
+  "guide_one_title": "Welcome to Testimone",
+  "guide_one_body": "It records your shift calls and keeps everything on your phone. No mandatory cloud, no account.",
+  "guide_two_title": "What you’ll find",
+  "guide_two_body": "The log is a calendar: pick a day, see entries grouped by contact, listen and select. The archive keeps the years.",
+  "guide_three_title": "The PIN",
+  "guide_three_body": "The PIN only starts and stops the shift. It doesn’t encrypt your files and isn’t needed to export them.",
+  "guide_four_title": "Messages too",
+  "guide_four_body": "Import a WhatsApp chat export or the SMS from the contacts you chose: they join the same day as your calls.",
+  "guide_five_title": "Bring the proof",
+  "guide_five_body": "Select a day or a contact and use “Bring it with you”: you get a ZIP with audio, CSV, JSON and a manifest of the hashes.",
+  "guide_action_targets": "Choose the contacts to record"
+}

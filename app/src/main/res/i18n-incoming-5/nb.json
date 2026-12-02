@@ -1,0 +1,17 @@
+{
+  "live_title": "Fritt opptak",
+  "live_entry_hint": "Ta opp en samtale live, også med skjermen av.",
+  "live_screen_title": "Opptaker",
+  "live_intro": "Tar opp en samtale live, uten anrop. Opptaket blir liggende på telefonen og havner i loggen som de andre oppføringene.",
+  "live_name_label": "Navn på opptaket",
+  "live_name_hint": "Samtale med sjefen",
+  "live_start": "Start opptak",
+  "live_stop": "Stopp og lagre",
+  "live_active": "Opptak pågår",
+  "live_parts": "Lagrede deler: %1$d",
+  "live_chunk_note": "Hvert tiende minutt lagres opptaket som en del: hvis appen lukkes, mister du ikke alt.",
+  "live_consent": "Ta bare opp samtaler du deltar i, og i tråd med reglene i landet ditt.",
+  "live_past": "Tidligere opptak",
+  "live_empty": "Ingen opptak ennå: det første du tar opp vises her.",
+  "live_pin_needed": "Lås opp skiftet med PIN-koden for å ta opp."
+}

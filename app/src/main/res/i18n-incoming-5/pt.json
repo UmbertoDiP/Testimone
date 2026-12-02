@@ -1,0 +1,17 @@
+{
+  "live_title": "Gravação livre",
+  "live_entry_hint": "Grave uma conversa ao vivo, mesmo com o ecrã desligado.",
+  "live_screen_title": "Gravador",
+  "live_intro": "Grava uma conversa ao vivo, sem chamada. Fica no telemóvel e entra no registo como as outras entradas.",
+  "live_name_label": "Nome da sessão",
+  "live_name_hint": "Conversa com o chefe",
+  "live_start": "Iniciar gravação",
+  "live_stop": "Parar e guardar",
+  "live_active": "Gravação em curso",
+  "live_parts": "Partes guardadas: %1$d",
+  "live_chunk_note": "A cada dez minutos a gravação é guardada numa parte: se a app fechar, não perde tudo.",
+  "live_consent": "Grave apenas conversas em que participa e respeitando as regras do seu país.",
+  "live_past": "Sessões gravadas",
+  "live_empty": "Nenhuma sessão: a primeira que gravar aparece aqui.",
+  "live_pin_needed": "Desbloqueie o turno com o PIN para gravar."
+}

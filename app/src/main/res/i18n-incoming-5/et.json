@@ -1,0 +1,17 @@
+{
+  "live_title": "Vaba salvestus",
+  "live_entry_hint": "Salvesta vestlus otse, ka siis, kui ekraan on väljas.",
+  "live_screen_title": "Salvestaja",
+  "live_intro": "Salvesta vestlus otse, ilma kõneta. See jääb telefoni ja jõuab registrisse nagu teised kirjed.",
+  "live_name_label": "Salvestuse nimi",
+  "live_name_hint": "Vestlus ülemusega",
+  "live_start": "Alusta salvestamist",
+  "live_stop": "Peata ja salvesta",
+  "live_active": "Salvestamine käib",
+  "live_parts": "Salvestatud osad: %1$d",
+  "live_chunk_note": "Iga kümne minuti järel salvestatakse salvestus osadena: kui rakendus sulgub, ei kaota sa kõike.",
+  "live_consent": "Salvesta ainult vestlusi, milles osaled, ja järgi oma riigi reegleid.",
+  "live_past": "Salvestatud vestlused",
+  "live_empty": "Salvestusi pole: esimene, mille salvestad, ilmub siia.",
+  "live_pin_needed": "Ava vahetuse lukustus PIN-iga, et salvestada."
+}

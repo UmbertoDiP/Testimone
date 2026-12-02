@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Pomiń",
+  "guide_back": "Wstecz",
+  "guide_next": "Dalej",
+  "guide_start": "Zacznij",
+  "guide_step": "Krok %1$d z %2$d",
+  "guide_one_title": "Witaj w Testimone",
+  "guide_one_body": "Nagrywa rozmowy ze zmiany i zachowuje wszystko na telefonie. Żadnej obowiązkowej chmury, żadnego konta.",
+  "guide_two_title": "Co znajdziesz",
+  "guide_two_body": "Rejestr to kalendarz: wybierz dzień, zobacz wpisy podzielone według kontaktu, słuchaj i zaznaczaj. Archiwum zachowuje lata.",
+  "guide_three_title": "PIN",
+  "guide_three_body": "PIN służy tylko do rozpoczynania i zatrzymywania zmiany. Nie szyfruje plików i nie jest potrzebny do eksportu.",
+  "guide_four_title": "Także wiadomości",
+  "guide_four_body": "Importuj eksport czatu WhatsApp lub SMS-y wybranych kontaktów: trafiają do tego samego dnia co rozmowy.",
+  "guide_five_title": "Zabierz dowód",
+  "guide_five_body": "Wybierz dzień lub kontakt i użyj „Zabierz ze sobą”: otrzymasz ZIP z audio, CSV, JSON i manifestem hashy.",
+  "guide_action_targets": "Wybierz kontakty do nagrania"
+}

@@ -1,0 +1,17 @@
+{
+  "live_title": "Vrije opname",
+  "live_entry_hint": "Neem een livegesprek op, ook met het scherm uit.",
+  "live_screen_title": "Recorder",
+  "live_intro": "Neemt een livegesprek op, zonder oproep. De opname blijft op de telefoon en komt net als de andere vermeldingen in het logboek.",
+  "live_name_label": "Naam van de opname",
+  "live_name_hint": "Gesprek met de baas",
+  "live_start": "Opname starten",
+  "live_stop": "Stoppen en opslaan",
+  "live_active": "Opname loopt",
+  "live_parts": "Opgeslagen delen: %1$d",
+  "live_chunk_note": "Elke tien minuten wordt de opname als deel opgeslagen: als de app sluit, verlies je niet alles.",
+  "live_consent": "Neem alleen gesprekken op waaraan je deelneemt, en volgens de regels van je land.",
+  "live_past": "Eerdere opnamen",
+  "live_empty": "Nog geen opname: de eerste die je maakt verschijnt hier.",
+  "live_pin_needed": "Ontgrendel de dienst met de PIN om op te nemen."
+}

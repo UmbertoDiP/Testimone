@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Saltar",
+  "guide_back": "Atrás",
+  "guide_next": "Siguiente",
+  "guide_start": "Empezar",
+  "guide_step": "Paso %1$d de %2$d",
+  "guide_one_title": "Bienvenido a Testimone",
+  "guide_one_body": "Graba las llamadas del turno y guarda todo en el teléfono. Sin nube obligatoria, sin cuenta.",
+  "guide_two_title": "Lo que encontrarás",
+  "guide_two_body": "El registro es un calendario: elige un día, ves las entradas divididas por contacto, escucha y selecciona. El archivo guarda los años.",
+  "guide_three_title": "El PIN",
+  "guide_three_body": "El PIN solo sirve para iniciar y detener el turno. No cifra los archivos ni hace falta para exportarlos.",
+  "guide_four_title": "También los mensajes",
+  "guide_four_body": "Importa la exportación de un chat de WhatsApp o los SMS de los contactos elegidos: entran en el mismo día que las llamadas.",
+  "guide_five_title": "Llévate la prueba",
+  "guide_five_body": "Selecciona un día o un contacto y usa «Llévatelo»: obtienes un ZIP con audio, CSV, JSON y manifiesto de los hashes.",
+  "guide_action_targets": "Elige los contactos que quieres grabar"
+}

@@ -1,0 +1,12 @@
+{
+  "messages_title": "消息",
+  "messages_day_subtitle": "只显示这一天的消息",
+  "messages_import_whatsapp": "导入 WhatsApp",
+  "messages_import_sms": "导入 SMS",
+  "messages_hint": "WhatsApp 通过聊天导出（导出聊天）导入。SMS 只来自为班次选择的联系人。",
+  "messages_empty": "尚未导入消息",
+  "messages_empty_hint": "导入 WhatsApp 导出文件或所选联系人的 SMS：它们留在手机上，带有日期和时间。",
+  "messages_system": "系统",
+  "messages_media_only": "仅媒体",
+  "messages_media": "媒体：%1$s"
+}

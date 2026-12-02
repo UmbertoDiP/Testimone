@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Overslaan",
+  "guide_back": "Terug",
+  "guide_next": "Verder",
+  "guide_start": "Beginnen",
+  "guide_step": "Stap %1$d van %2$d",
+  "guide_one_title": "Welkom bij Testimone",
+  "guide_one_body": "Neemt de gesprekken van je dienst op en bewaart alles op de telefoon. Geen verplichte cloud, geen account.",
+  "guide_two_title": "Wat je vindt",
+  "guide_two_body": "Het logboek is een kalender: kies een dag, bekijk de vermeldingen per contact, luister en selecteer. Het archief bewaart de jaren.",
+  "guide_three_title": "De PIN",
+  "guide_three_body": "De PIN dient alleen om de dienst te starten en te stoppen. Hij versleutelt de bestanden niet en is niet nodig om te exporteren.",
+  "guide_four_title": "Ook berichten",
+  "guide_four_body": "Importeer de export van een WhatsApp-chat of de SMS’jes van de gekozen contacten: ze komen op dezelfde dag als de gesprekken.",
+  "guide_five_title": "Neem het bewijs mee",
+  "guide_five_body": "Selecteer een dag of een contact en gebruik “Meenemen”: je krijgt een ZIP met audio, CSV, JSON en een manifest van de hashes.",
+  "guide_action_targets": "Kies de contacten om op te nemen"
+}

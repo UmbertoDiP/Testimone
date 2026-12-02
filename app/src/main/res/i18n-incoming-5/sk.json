@@ -1,0 +1,17 @@
+{
+  "live_title": "Voľná nahrávka",
+  "live_entry_hint": "Nahrajte rozhovor naživo, aj s vypnutou obrazovkou.",
+  "live_screen_title": "Diktafon",
+  "live_intro": "Nahrá rozhovor naživo, bez volania. Zostane v telefóne a do denníka sa zapíše ako ostatné záznamy.",
+  "live_name_label": "Názov nahrávky",
+  "live_name_hint": "Rozhovor so šéfom",
+  "live_start": "Spustiť nahrávanie",
+  "live_stop": "Zastaviť a uložiť",
+  "live_active": "Nahrávanie prebieha",
+  "live_parts": "Uložené časti: %1$d",
+  "live_chunk_note": "Každých desať minút sa nahrávka uloží ako časť: keď sa aplikácia zavrie, neprídete o všetko.",
+  "live_consent": "Nahrávajte len rozhovory, ktorých sa zúčastňujete, a v súlade s pravidlami svojej krajiny.",
+  "live_past": "Uložené nahrávky",
+  "live_empty": "Žiadna nahrávka: prvá, ktorú nahrajte, sa objaví tu.",
+  "live_pin_needed": "Odomknite zmenu pomocou PIN, aby ste mohli nahrávať."
+}

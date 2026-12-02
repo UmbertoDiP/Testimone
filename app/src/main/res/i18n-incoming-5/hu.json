@@ -1,0 +1,17 @@
+{
+  "live_title": "Szabad felvétel",
+  "live_entry_hint": "Vegyél fel egy beszélgetést élőben, akár kikapcsolt kijelzővel is.",
+  "live_screen_title": "Felvevő",
+  "live_intro": "Élőben rögzít egy beszélgetést, hívás nélkül. A telefonon marad, és a naplóba kerül, mint a többi bejegyzés.",
+  "live_name_label": "A felvétel neve",
+  "live_name_hint": "Beszélgetés a főnökkel",
+  "live_start": "Felvétel indítása",
+  "live_stop": "Leállítás és mentés",
+  "live_active": "Felvétel folyamatban",
+  "live_parts": "Mentett részek: %1$d",
+  "live_chunk_note": "Tízpercenként a felvétel egy részbe mentődik: ha az alkalmazás bezárul, nem veszíted el az egészet.",
+  "live_consent": "Csak olyan beszélgetéseket vegyél fel, amelyekben részt veszel, és a hazád szabályainak megfelelően.",
+  "live_past": "Korábbi felvételek",
+  "live_empty": "Még nincs felvétel: az első, amit készítesz, itt jelenik meg.",
+  "live_pin_needed": "Oldd fel a műszakot a PIN-kóddal a felvételhez."
+}

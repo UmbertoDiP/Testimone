@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Spring over",
+  "guide_back": "Tilbage",
+  "guide_next": "Videre",
+  "guide_start": "Begynd",
+  "guide_step": "Trin %1$d af %2$d",
+  "guide_one_title": "Velkommen til Testimone",
+  "guide_one_body": "Optager vagtens opkald og beholder alt på telefonen. Ingen obligatorisk cloud, ingen konto.",
+  "guide_two_title": "Det finder du",
+  "guide_two_body": "Logbogen er en kalender: vælg en dag, se posterne delt per kontakt, lyt og vælg. Arkivet beholder årene.",
+  "guide_three_title": "PIN-koden",
+  "guide_three_body": "PIN-koden bruges kun til at starte og stoppe vagten. Den krypterer ikke filerne og er ikke nødvendig for at eksportere.",
+  "guide_four_title": "Også beskeder",
+  "guide_four_body": "Importér en eksport af en WhatsApp-chat eller SMS fra de valgte kontakter: de lander samme dag som opkaldene.",
+  "guide_five_title": "Tag beviset med",
+  "guide_five_body": "Vælg en dag eller en kontakt, og brug ”Tag med”: du får en ZIP med lyd, CSV, JSON og et manifest med hashværdierne.",
+  "guide_action_targets": "Vælg kontakterne, der skal optages"
+}

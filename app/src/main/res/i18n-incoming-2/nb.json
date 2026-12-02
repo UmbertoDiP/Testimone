@@ -1,0 +1,12 @@
+{
+  "messages_title": "Meldinger",
+  "messages_day_subtitle": "Bare meldingene fra denne dagen",
+  "messages_import_whatsapp": "Importer WhatsApp",
+  "messages_import_sms": "Importer SMS",
+  "messages_hint": "WhatsApp importeres fra chatteksporten (Eksporter chat). SMS kommer bare fra kontaktene du valgte for skiftet.",
+  "messages_empty": "Ingen meldinger importert",
+  "messages_empty_hint": "Importer en WhatsApp-eksport eller SMS-ene fra kontaktene du valgte: de blir liggende på telefonen, med dato og klokkeslett.",
+  "messages_system": "System",
+  "messages_media_only": "Bare media",
+  "messages_media": "Media: %1$s"
+}

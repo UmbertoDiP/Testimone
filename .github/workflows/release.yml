@@ -1,0 +1,123 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versione da pubblicare (es. 0.1.0)"
+        required: true
+        default: "0.1.0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK (verifica)
+        run: |
+          set -uo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT"
+          ls -1 "$SDK_ROOT/platforms" 2>/dev/null || true
+          ls -1 "$SDK_ROOT/build-tools" 2>/dev/null || true
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Versione
+        id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION_NAME="${GITHUB_REF_NAME#v}"
+          else
+            VERSION_NAME="${{ inputs.version }}"
+          fi
+          echo "name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          # Il codice nasce dalla versione, non dal numero di run: cosi' cresce sempre
+          # con la release (0.10.1 -> 1001) e un APK ufficiale aggiorna sempre il precedente.
+          MAJOR=$(echo "$VERSION_NAME" | cut -d. -f1)
+          MINOR=$(echo "$VERSION_NAME" | cut -d. -f2)
+          PATCH=$(echo "$VERSION_NAME" | cut -d. -f3)
+          CODE=$(( MAJOR * 10000 + ${MINOR:-0} * 100 + ${PATCH:-0} ))
+          echo "code=${CODE}" >> "$GITHUB_OUTPUT"
+          echo "Versione: ${VERSION_NAME} (${CODE})"
+
+      - name: Keystore di release
+        run: |
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > "$GITHUB_WORKSPACE/release.keystore"
+            test -s "$GITHUB_WORKSPACE/release.keystore"
+            echo "Keystore di release caricato"
+          else
+            echo "Nessun keystore nei secret: la build usera' la chiave di debug" >&2
+          fi
+
+      - name: Parita' traduzioni
+        run: node scripts/check-i18n.cjs
+
+      - name: Test unitari
+        run: bash ./gradlew testDebugUnitTest --no-daemon --console=plain
+
+      - name: Build APK release
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          KEYSTORE_FILE: ${{ github.workspace }}/release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: bash ./gradlew :app:assembleRelease --no-daemon --console=plain
+
+      - name: Verifica firma e raccolta artefatti
+        run: |
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          test -n "$APK"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+          mkdir -p out
+          cp "$APK" "out/ShiftRecorder-${{ steps.version.outputs.name }}.apk"
+          (cd out && sha256sum ./*.apk > SHA256SUMS.txt)
+          cat out/SHA256SUMS.txt
+
+      - name: Pubblica la release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.name }}
+          name: Shift Recorder v${{ steps.version.outputs.name }}
+          generate_release_notes: true
+          body: |
+            APK firmato per installazione diretta.
+
+            Aggiornamento automatico con Obtainium:
+            aggiungi l'URL di questo repository in Obtainium e riceverai le nuove versioni.
+
+            Verifica integrita':
+            `sha256sum ShiftRecorder-${{ steps.version.outputs.name }}.apk`
+          files: |
+            out/ShiftRecorder-${{ steps.version.outputs.name }}.apk
+            out/SHA256SUMS.txt
+
+      - name: Pulizia keystore
+        if: always()
+        run: rm -f "$GITHUB_WORKSPACE/release.keystore"

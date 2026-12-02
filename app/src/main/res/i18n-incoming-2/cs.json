@@ -1,0 +1,12 @@
+{
+  "messages_title": "Zprávy",
+  "messages_day_subtitle": "Pouze zprávy z tohoto dne",
+  "messages_import_whatsapp": "Importovat WhatsApp",
+  "messages_import_sms": "Importovat SMS",
+  "messages_hint": "WhatsApp se importuje z exportu chatu (Exportovat chat). SMS přicházejí pouze od kontaktů vybraných pro směnu.",
+  "messages_empty": "Žádné importované zprávy",
+  "messages_empty_hint": "Importujte export WhatsApp nebo SMS vybraných kontaktů: zůstávají v telefonu, s datem a časem.",
+  "messages_system": "Systém",
+  "messages_media_only": "Pouze média",
+  "messages_media": "Média: %1$s"
+}

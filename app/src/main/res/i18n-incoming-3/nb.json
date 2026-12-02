@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Hopp over",
+  "guide_back": "Tilbake",
+  "guide_next": "Neste",
+  "guide_start": "Start",
+  "guide_step": "Trinn %1$d av %2$d",
+  "guide_one_title": "Velkommen til Testimone",
+  "guide_one_body": "Tar opp samtalene i skiftet og beholder alt på telefonen. Ingen påkrevd sky, ingen konto.",
+  "guide_two_title": "Dette finner du",
+  "guide_two_body": "Loggen er en kalender: velg en dag, se oppføringene delt per kontakt, lytt og velg. Arkivet beholder årene.",
+  "guide_three_title": "PIN-koden",
+  "guide_three_body": "PIN-koden brukes bare til å starte og stoppe skiftet. Den krypterer ikke filene og trengs ikke for å eksportere.",
+  "guide_four_title": "Også meldinger",
+  "guide_four_body": "Importer en eksport av en WhatsApp-chat eller SMS fra de valgte kontaktene: de havner samme dag som samtalene.",
+  "guide_five_title": "Ta med beviset",
+  "guide_five_body": "Velg en dag eller en kontakt og bruk «Ta med»: du får en ZIP med lyd, CSV, JSON og et manifest med hash-verdiene.",
+  "guide_action_targets": "Velg kontaktene som skal tas opp"
+}

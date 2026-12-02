@@ -1,0 +1,17 @@
+{
+  "live_title": "Serbest kayıt",
+  "live_entry_hint": "Ekran kapalıyken bile canlı bir konuşmayı kaydet.",
+  "live_screen_title": "Kayıt cihazı",
+  "live_intro": "Arama olmadan canlı bir konuşmayı kaydet. Telefonda kalır ve diğer kayıtlar gibi kayıt defterine girer.",
+  "live_name_label": "Kayıt adı",
+  "live_name_hint": "Patronla görüşme",
+  "live_start": "Kaydı başlat",
+  "live_stop": "Durdur ve kaydet",
+  "live_active": "Kayıt sürüyor",
+  "live_parts": "Kaydedilen parçalar: %1$d",
+  "live_chunk_note": "Her on dakikada bir kayıt bir parça olarak kaydedilir: uygulama kapanırsa her şeyi kaybetmezsin.",
+  "live_consent": "Yalnızca katıldığın konuşmaları ve ülkenin kurallarına uyarak kaydet.",
+  "live_past": "Kaydedilen görüşmeler",
+  "live_empty": "Kayıt yok: ilk kaydettiğin burada görünür.",
+  "live_pin_needed": "Kayıt yapmak için vardiyayı PIN ile aç."
+}

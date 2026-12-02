@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<!-- Pannello ADMIN: non deve essere indicizzato ne' condiviso. L'accesso reale e' lato server
+     (segreto del Worker), non questo meta tag. -->
+<meta name="robots" content="noindex, nofollow">
+<title>Testimone - pannello</title>
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<meta name="description" content="Pannello di controllo del servizio Testimone: account, backup cifrati, spazio usato, versioni, incidenti.">
+<!-- TEMA: precedenza DICHIARATA `?theme=dark|light` > scelta salvata (`testimone-theme`) > sistema.
+     Lo script gira PRIMA del foglio di stile: nessun lampo chiaro/scuro. Stessa logica di
+     shared/theme.mjs (`pickTheme`). -->
+<script>(function(){try{
+  var k = 'testimone-theme';
+  var m = /[?&]theme=(dark|light)/.exec(location.search || '');
+  var stored = null;
+  try { stored = localStorage.getItem(k); } catch (e) { stored = null; }
+  var t = m ? m[1] : stored;
+  if (m) { try { localStorage.setItem(k, m[1]); } catch (e) {} }
+  if (t === 'light' || t === 'dark') { document.documentElement.setAttribute('data-theme', t); }
+}catch(e){}})();</script>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript><p class="noscript">Il pannello richiede JavaScript per mostrare lo stato letto dal servizio.</p></noscript>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

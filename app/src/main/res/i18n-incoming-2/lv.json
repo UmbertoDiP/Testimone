@@ -1,0 +1,12 @@
+{
+  "messages_title": "Ziņojumi",
+  "messages_day_subtitle": "Tikai šīs dienas ziņojumi",
+  "messages_import_whatsapp": "Importēt WhatsApp",
+  "messages_import_sms": "Importēt SMS",
+  "messages_hint": "WhatsApp importē no sarakstes eksporta (Eksportēt saraksti). SMS ienāk tikai no kontaktiem, kas izvēlēti maiņai.",
+  "messages_empty": "Nav importētu ziņojumu",
+  "messages_empty_hint": "Importē WhatsApp eksportu vai izvēlēto kontaktu SMS: tie paliek tālrunī, ar datumu un laiku.",
+  "messages_system": "Sistēma",
+  "messages_media_only": "Tikai multivide",
+  "messages_media": "Multivide: %1$s"
+}

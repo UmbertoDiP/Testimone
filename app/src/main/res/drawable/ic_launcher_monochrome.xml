@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Layer monochrome per le icone a tema di Android 13+: un solo colore. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,20 L80,31 L80,52 C80,68 69,79 54,88 C39,79 28,68 28,52 L28,31 Z M44,46 a2,2 0 0 0 -2,2 v12 a2,2 0 0 0 2,2 h4 a2,2 0 0 0 2,-2 v-12 a2,2 0 0 0 -2,-2 z M54,39 a2,2 0 0 0 -2,2 v26 a2,2 0 0 0 2,2 h4 a2,2 0 0 0 2,-2 v-26 a2,2 0 0 0 -2,-2 z M64,49 a2,2 0 0 0 -2,2 v6 a2,2 0 0 0 2,2 h4 a2,2 0 0 0 2,-2 v-6 a2,2 0 0 0 -2,-2 z" />
+</vector>

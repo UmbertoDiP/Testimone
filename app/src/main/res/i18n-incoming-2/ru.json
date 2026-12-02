@@ -1,0 +1,12 @@
+{
+  "messages_title": "Сообщения",
+  "messages_day_subtitle": "Только сообщения за этот день",
+  "messages_import_whatsapp": "Импортировать WhatsApp",
+  "messages_import_sms": "Импортировать SMS",
+  "messages_hint": "WhatsApp импортируется из экспорта чата (Экспорт чата). SMS поступают только от контактов, выбранных на смену.",
+  "messages_empty": "Нет импортированных сообщений",
+  "messages_empty_hint": "Импортируйте экспорт WhatsApp или SMS выбранных контактов: они остаются в телефоне, с датой и временем.",
+  "messages_system": "Система",
+  "messages_media_only": "Только медиа",
+  "messages_media": "Медиа: %1$s"
+}

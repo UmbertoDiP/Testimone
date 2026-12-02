@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Jäta vahele",
+  "guide_back": "Tagasi",
+  "guide_next": "Edasi",
+  "guide_start": "Alusta",
+  "guide_step": "Samm %1$d / %2$d",
+  "guide_one_title": "Tere tulemast Testimone",
+  "guide_one_body": "Salvestab vahetuse kõned ja hoiab kõik telefonis. Kohustuslikku pilve pole, kontot pole.",
+  "guide_two_title": "Mida leiad",
+  "guide_two_body": "Register on kalender: vali päev, näed salvestisi kontaktide kaupa, kuula ja vali. Arhiiv hoiab aastaid.",
+  "guide_three_title": "PIN",
+  "guide_three_body": "PIN on vajalik ainult vahetuse alustamiseks ja lõpetamiseks. See ei krüpteeri faile ja pole nende eksportimiseks vajalik.",
+  "guide_four_title": "Ka sõnumid",
+  "guide_four_body": "Impordi WhatsAppi vestluse eksport või valitud kontaktide SMS-id: need lähevad samasse päeva nagu kõned.",
+  "guide_five_title": "Võta tõestus kaasa",
+  "guide_five_body": "Vali päev või kontakt ja kasuta „Võta kaasa”: saad ZIP-faili audio, CSV, JSON-i ja hashide manifestiga.",
+  "guide_action_targets": "Vali salvestatavad kontaktid"
+}

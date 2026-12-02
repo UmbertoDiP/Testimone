@@ -1,0 +1,12 @@
+{
+  "messages_title": "Pesan",
+  "messages_day_subtitle": "Hanya pesan hari ini",
+  "messages_import_whatsapp": "Impor WhatsApp",
+  "messages_import_sms": "Impor SMS",
+  "messages_hint": "WhatsApp diimpor dari ekspor chat (Ekspor chat). SMS hanya masuk dari kontak yang dipilih untuk shift.",
+  "messages_empty": "Belum ada pesan yang diimpor",
+  "messages_empty_hint": "Impor hasil ekspor WhatsApp atau SMS dari kontak yang dipilih: tetap tersimpan di ponsel, lengkap dengan tanggal dan waktu.",
+  "messages_system": "Sistem",
+  "messages_media_only": "Hanya media",
+  "messages_media": "Media: %1$s"
+}

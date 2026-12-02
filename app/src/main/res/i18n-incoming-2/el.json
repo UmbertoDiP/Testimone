@@ -1,0 +1,12 @@
+{
+  "messages_title": "Μηνύματα",
+  "messages_day_subtitle": "Μόνο τα μηνύματα αυτής της ημέρας",
+  "messages_import_whatsapp": "Εισαγωγή WhatsApp",
+  "messages_import_sms": "Εισαγωγή SMS",
+  "messages_hint": "Το WhatsApp εισάγεται από την εξαγωγή της συνομιλίας (Εξαγωγή συνομιλίας). Τα SMS έρχονται μόνο από τις επαφές που διάλεξες για τη βάρδια.",
+  "messages_empty": "Κανένα μήνυμα δεν έχει εισαχθεί",
+  "messages_empty_hint": "Εισήγαγε μια εξαγωγή WhatsApp ή τα SMS των επαφών που διάλεξες: μένουν στο τηλέφωνο, με ημερομηνία και ώρα.",
+  "messages_system": "Σύστημα",
+  "messages_media_only": "Μόνο πολυμέσα",
+  "messages_media": "Πολυμέσα: %1$s"
+}

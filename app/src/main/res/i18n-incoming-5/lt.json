@@ -1,0 +1,17 @@
+{
+  "live_title": "Laisvas įrašymas",
+  "live_entry_hint": "Įrašyk pokalbį gyvai, net kai ekranas išjungtas.",
+  "live_screen_title": "Diktofonas",
+  "live_intro": "Įrašyk pokalbį gyvai, be skambučio. Jis lieka telefone ir patenka į registrą kaip kiti įrašai.",
+  "live_name_label": "Įrašymo pavadinimas",
+  "live_name_hint": "Pokalbis su viršininku",
+  "live_start": "Pradėti įrašymą",
+  "live_stop": "Sustabdyti ir išsaugoti",
+  "live_active": "Vyksta įrašymas",
+  "live_parts": "Išsaugotos dalys: %1$d",
+  "live_chunk_note": "Kas dešimt minučių įrašymas išsaugomas dalimis: jei programa užsidaro, neprarandi visko.",
+  "live_consent": "Įrašyk tik pokalbius, kuriuose dalyvauji, ir laikykis savo šalies taisyklių.",
+  "live_past": "Įrašyti pokalbiai",
+  "live_empty": "Nėra įrašų: pirmasis, kurį įrašysi, pasirodys čia.",
+  "live_pin_needed": "Atrakink pamainą su PIN, kad galėtum įrašinėti."
+}

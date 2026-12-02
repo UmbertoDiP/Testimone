@@ -1,0 +1,17 @@
+{
+  "live_title": "Enregistrement libre",
+  "live_entry_hint": "Enregistrez une conversation en direct, même avec l’écran éteint.",
+  "live_screen_title": "Enregistreur",
+  "live_intro": "Enregistre une conversation en direct, sans appel. Elle reste sur le téléphone et rejoint le registre comme les autres entrées.",
+  "live_name_label": "Nom de l’enregistrement",
+  "live_name_hint": "Entretien avec le chef",
+  "live_start": "Démarrer l’enregistrement",
+  "live_stop": "Arrêter et enregistrer",
+  "live_active": "Enregistrement en cours",
+  "live_parts": "Parties enregistrées : %1$d",
+  "live_chunk_note": "Toutes les dix minutes, l’enregistrement est conservé dans une partie : si l’app se ferme, vous ne perdez pas tout.",
+  "live_consent": "N’enregistrez que les conversations auxquelles vous participez, dans le respect des règles de votre pays.",
+  "live_past": "Enregistrements réalisés",
+  "live_empty": "Aucun enregistrement : le premier que vous réalisez apparaît ici.",
+  "live_pin_needed": "Déverrouillez le poste avec le PIN pour enregistrer."
+}

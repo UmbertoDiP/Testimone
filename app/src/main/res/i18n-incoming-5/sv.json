@@ -1,0 +1,17 @@
+{
+  "live_title": "Fri inspelning",
+  "live_entry_hint": "Spela in ett samtal live, även med skärmen avstängd.",
+  "live_screen_title": "Inspelare",
+  "live_intro": "Spelar in ett samtal live, utan att ringa. Det stannar på telefonen och hamnar i loggboken som de andra posterna.",
+  "live_name_label": "Inspelningens namn",
+  "live_name_hint": "Samtal med chefen",
+  "live_start": "Starta inspelning",
+  "live_stop": "Stoppa och spara",
+  "live_active": "Inspelning pågår",
+  "live_parts": "Sparade delar: %1$d",
+  "live_chunk_note": "Var tionde minut sparas inspelningen som en del: om appen stängs förlorar du inte allt.",
+  "live_consent": "Spela bara in samtal som du deltar i, och enligt reglerna i ditt land.",
+  "live_past": "Tidigare inspelningar",
+  "live_empty": "Ingen inspelning: den första du spelar in visas här.",
+  "live_pin_needed": "Lås upp passet med PIN-koden för att spela in."
+}

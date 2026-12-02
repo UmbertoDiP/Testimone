@@ -1,0 +1,12 @@
+{
+  "messages_title": "Sporočila",
+  "messages_day_subtitle": "Samo sporočila tega dne",
+  "messages_import_whatsapp": "Uvozi WhatsApp",
+  "messages_import_sms": "Uvozi SMS",
+  "messages_hint": "WhatsApp se uvozi iz izvoza klepeta (Izvozi klepet). SMS-ji prispejo samo od stikov, izbranih za izmeno.",
+  "messages_empty": "Ni uvoženih sporočil",
+  "messages_empty_hint": "Uvozi izvoz WhatsApp ali SMS-je izbranih stikov: ostanejo v telefonu, z datumom in uro.",
+  "messages_system": "Sistem",
+  "messages_media_only": "Samo mediji",
+  "messages_media": "Mediji: %1$s"
+}

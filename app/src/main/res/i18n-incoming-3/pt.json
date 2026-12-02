@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Saltar",
+  "guide_back": "Voltar",
+  "guide_next": "Seguinte",
+  "guide_start": "Começar",
+  "guide_step": "Passo %1$d de %2$d",
+  "guide_one_title": "Bem-vindo ao Testimone",
+  "guide_one_body": "Grava as chamadas do turno e guarda tudo no telemóvel. Sem nuvem obrigatória, sem conta.",
+  "guide_two_title": "O que encontras",
+  "guide_two_body": "O registo é um calendário: escolhe um dia, vês as entradas divididas por contacto, ouves e selecionas. O arquivo guarda os anos.",
+  "guide_three_title": "O PIN",
+  "guide_three_body": "O PIN serve apenas para iniciar e parar o turno. Não cifra os ficheiros e não é necessário para os exportar.",
+  "guide_four_title": "Também as mensagens",
+  "guide_four_body": "Importa a exportação de uma conversa de WhatsApp ou os SMS dos contactos escolhidos: entram no mesmo dia das chamadas.",
+  "guide_five_title": "Leva a prova",
+  "guide_five_body": "Seleciona um dia ou um contacto e usa «Leva contigo»: obténs um ZIP com áudio, CSV, JSON e manifesto dos hashes.",
+  "guide_action_targets": "Escolhe os contactos a gravar"
+}

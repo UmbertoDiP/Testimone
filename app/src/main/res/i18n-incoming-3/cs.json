@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Přeskočit",
+  "guide_back": "Zpět",
+  "guide_next": "Další",
+  "guide_start": "Začít",
+  "guide_step": "Krok %1$d z %2$d",
+  "guide_one_title": "Vítejte v Testimone",
+  "guide_one_body": "Nahrává hovory ze směny a uchovává vše v telefonu. Žádný povinný cloud, žádný účet.",
+  "guide_two_title": "Co najdete",
+  "guide_two_body": "Deník je kalendář: vyberte den, uvidíte záznamy rozdělené podle kontaktu, poslouchejte a vybírejte. Archiv uchovává roky.",
+  "guide_three_title": "PIN",
+  "guide_three_body": "PIN slouží jen ke spuštění a zastavení směny. Nešifruje soubory a není potřeba k exportu.",
+  "guide_four_title": "Také zprávy",
+  "guide_four_body": "Importujte export chatu WhatsApp nebo SMS vybraných kontaktů: přidají se ke stejnému dni jako hovory.",
+  "guide_five_title": "Vezměte si důkaz",
+  "guide_five_body": "Vyberte den nebo kontakt a použijte „Vezměte si s sebou”: získáte ZIP s audiem, CSV, JSON a manifestem hashů.",
+  "guide_action_targets": "Vyberte kontakty k nahrávání"
+}

@@ -1,0 +1,17 @@
+{
+  "live_title": "Free recording",
+  "live_entry_hint": "Record a live conversation, even with the screen off.",
+  "live_screen_title": "Recorder",
+  "live_intro": "Records a live conversation without a call. It stays on your phone and lands in the log like any other entry.",
+  "live_name_label": "Session name",
+  "live_name_hint": "Meeting with the boss",
+  "live_start": "Start recording",
+  "live_stop": "Stop and save",
+  "live_active": "Recording in progress",
+  "live_parts": "Saved parts: %1$d",
+  "live_chunk_note": "Every ten minutes the recording is saved as a part: if the app closes, you don’t lose everything.",
+  "live_consent": "Record only conversations you take part in, and in line with the rules of your country.",
+  "live_past": "Recorded sessions",
+  "live_empty": "No sessions yet: the first one you record appears here.",
+  "live_pin_needed": "Unlock the shift with the PIN to record."
+}

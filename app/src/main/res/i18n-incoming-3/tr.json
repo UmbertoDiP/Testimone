@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Atla",
+  "guide_back": "Geri",
+  "guide_next": "İleri",
+  "guide_start": "Başla",
+  "guide_step": "Adım %1$d / %2$d",
+  "guide_one_title": "Testimone’ye hoş geldin",
+  "guide_one_body": "Vardiyadaki aramaları kaydeder ve her şeyi telefonda tutar. Zorunlu bulut yok, hesap yok.",
+  "guide_two_title": "Neler bulacaksın",
+  "guide_two_body": "Kayıt defteri bir takvimdir: bir gün seç, kayıtları kişiye göre ayrılmış gör, dinle ve seç. Arşiv yılları saklar.",
+  "guide_three_title": "PIN",
+  "guide_three_body": "PIN yalnızca vardiyayı başlatmak ve bitirmek içindir. Dosyaları şifrelemez ve dışa aktarmak için gerekmez.",
+  "guide_four_title": "Mesajlar da var",
+  "guide_four_body": "Bir WhatsApp sohbetinin dışa aktarımını ya da seçtiğin kişilerin SMS’lerini içe aktar: aramalarla aynı güne girer.",
+  "guide_five_title": "Kanıtı yanına al",
+  "guide_five_body": "Bir gün ya da bir kişi seç ve “Yanında götür”ü kullan: ses, CSV, JSON ve hash değerleriyle manifest içeren bir ZIP alırsın.",
+  "guide_action_targets": "Kaydedilecek kişileri seç"
+}

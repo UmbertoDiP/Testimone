@@ -1,0 +1,557 @@
+package com.genoma.shiftrecorder.ui
+
+import android.app.Application
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.genoma.shiftrecorder.R
+import com.genoma.shiftrecorder.cloud.CloudBackupCoordinator
+import com.genoma.shiftrecorder.cloud.CloudRuntime
+import com.genoma.shiftrecorder.data.vault.FolderContactEntity
+import com.genoma.shiftrecorder.data.vault.FolderEntity
+import com.genoma.shiftrecorder.data.vault.FoldersRepository
+import com.genoma.shiftrecorder.data.vault.NumberMatcher
+import com.genoma.shiftrecorder.data.vault.RecordingPolicy
+import com.genoma.shiftrecorder.data.vault.RecordingTargetEntity
+import com.genoma.shiftrecorder.data.vault.ImportBatchEntity
+import com.genoma.shiftrecorder.data.vault.ImportSummary
+import com.genoma.shiftrecorder.data.vault.MessageCountByThread
+import com.genoma.shiftrecorder.data.vault.MessageEntity
+import com.genoma.shiftrecorder.data.vault.RecordingEntity
+import com.genoma.shiftrecorder.data.vault.RecordingGrouping
+import com.genoma.shiftrecorder.engine.audio.shizuku.ShizukuGuide
+import com.genoma.shiftrecorder.importer.SmsImporter
+import com.genoma.shiftrecorder.service.shift.ContactEntry
+import com.genoma.shiftrecorder.service.shift.ShiftForegroundService
+import com.genoma.shiftrecorder.service.shift.ShiftRuntime
+import com.genoma.shiftrecorder.service.shift.ShiftState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class ShiftViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val appContext = application.applicationContext
+    private val runtime = ShiftRuntime
+
+    val state: StateFlow<ShiftState> = runtime.coordinator.state
+
+    val recordings: StateFlow<List<RecordingEntity>> = runtime.vault.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val targets: StateFlow<List<RecordingTargetEntity>> = runtime.targets.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val folders: StateFlow<List<FolderEntity>> = runtime.vault.observeFolders()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
+     * Fascicolo di ogni contatto (chiave contatto -> id fascicolo). Il calendario filtra
+     * su questa mappa, quindi si aggiorna da sola appena un contatto cambia fascicolo.
+     */
+    val contactFolders: StateFlow<Map<String, String>> = folders
+        .flatMapLatest { list ->
+            if (list.isEmpty()) {
+                flowOf(emptyMap())
+            } else {
+                combine(
+                    list.map { folder ->
+                        runtime.vault.observeFolderContacts(folder.id)
+                            .map { links -> links.associate { it.contactKey to folder.id } }
+                    },
+                ) { maps ->
+                    maps.fold(emptyMap<String, String>()) { acc, map -> acc + map }
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    private val _contacts = MutableStateFlow<List<ContactEntry>>(emptyList())
+    val contacts: StateFlow<List<ContactEntry>> = _contacts.asStateFlow()
+
+    private val _contactsLoaded = MutableStateFlow(false)
+    val contactsLoaded: StateFlow<Boolean> = _contactsLoaded.asStateFlow()
+
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    private val _export = MutableStateFlow<File?>(null)
+    val export: StateFlow<File?> = _export.asStateFlow()
+
+    private val _rangeExportBusy = MutableStateFlow(false)
+    val rangeExportBusy: StateFlow<Boolean> = _rangeExportBusy.asStateFlow()
+
+    private val _rangeExportFile = MutableStateFlow<File?>(null)
+    val rangeExportFile: StateFlow<File?> = _rangeExportFile.asStateFlow()
+
+    private val _rangeExportError = MutableStateFlow<String?>(null)
+    val rangeExportError: StateFlow<String?> = _rangeExportError.asStateFlow()
+
+    fun startLive(title: String) {
+        ShiftForegroundService.live(appContext, title)
+    }
+
+    fun stopLive() {
+        ShiftForegroundService.stopLive(appContext)
+    }
+
+    val messageThreads: StateFlow<List<MessageCountByThread>> = runtime.vault.observeThreads()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val messages: StateFlow<List<MessageEntity>> = runtime.vault.observeMessages()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val smsImporter = SmsImporter(appContext)
+
+    init {
+        viewModelScope.launch {
+            runCatching { runtime.autoImportIfNeeded() }
+            // Un avvio "nuovo" crea lo schema senza migrazione: il predefinito va garantito qui.
+            runCatching { runtime.vault.ensureDefaultFolder(appContext.getString(R.string.folders_default_name)) }
+            loadContactsInternal()
+        }
+    }
+
+    fun configurePin(pin: String, confirm: String): Boolean {
+        val ok = pin == confirm && runtime.pinGate.configure(pin)
+        runtime.coordinator.refresh()
+        return ok
+    }
+
+    fun unlock(pin: String): Boolean {
+        val ok = runtime.pinGate.unlock(pin)
+        runtime.coordinator.refresh()
+        return ok
+    }
+
+    fun changePin(currentPin: String, newPin: String): Boolean {
+        val ok = runtime.pinGate.change(currentPin, newPin)
+        runtime.coordinator.refresh()
+        return ok
+    }
+
+    fun resetPin(newPin: String): Boolean {
+        val ok = runtime.pinGate.reset(newPin)
+        runtime.coordinator.refresh()
+        return ok
+    }
+
+    /** Crea l'archivio di un sottoinsieme scelto dal calendario (giorno, contatto, selezione). */
+    suspend fun buildArchive(
+        records: List<RecordingEntity>,
+        baseName: String,
+        includeAudio: Boolean,
+        includeCsv: Boolean,
+        includeJson: Boolean,
+        includeManifest: Boolean,
+    ): File? = runCatching {
+        runtime.vault.exportSelection(
+            records = records,
+            baseName = baseName,
+            includeAudio = includeAudio,
+            includeCsv = includeCsv,
+            includeJson = includeJson,
+            includeManifest = includeManifest,
+        )
+    }.getOrNull()
+
+    fun shareArchive(file: File, title: String): Boolean =
+        ShareGateway.shareArchive(appContext, file, title)
+
+    /** Riepilogo prima di creare lo ZIP: voci, messaggi con media e byte stimati. */
+    suspend fun previewRange(fromMs: Long, toMs: Long): RangeExportPreview {
+        if (toMs < fromMs) return RangeExportPreview(0, 0, 0, 0L)
+        val recs = runCatching { runtime.vault.between(fromMs, toMs) }.getOrDefault(emptyList())
+        val msgs = runCatching { runtime.vault.messagesBetween(fromMs, toMs) }.getOrDefault(emptyList())
+        val audioBytes = recs.sumOf { it.fileSizeBytes }
+        val mediaBytes = msgs.sumOf { it.mediaBytes }
+        val metadataOverhead = (recs.size * 512L) + (msgs.size * 384L) + 2048L
+        val empty = recs.isEmpty() && msgs.isEmpty()
+        return RangeExportPreview(
+            recordingCount = recs.size,
+            messageCount = msgs.size,
+            mediaCount = msgs.count { it.media || it.mediaPath != null },
+            estimatedBytes = if (empty) 0L else audioBytes + mediaBytes + metadataOverhead,
+        )
+    }
+
+    /** Crea lo ZIP del periodo scelto nel calendario. */
+    fun exportRange(preset: CalendarExportPreset, fromMs: Long, toMs: Long) {
+        if (_rangeExportBusy.value) return
+        viewModelScope.launch {
+            _rangeExportBusy.value = true
+            _rangeExportError.value = null
+            _rangeExportFile.value = null
+            runCatching {
+                val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                runtime.vault.exportRange(
+                    fromMs = fromMs,
+                    toMs = toMs,
+                    baseName = "shift-range-${preset.slug}-$stamp",
+                    includeAudio = true,
+                )
+            }.onSuccess { file ->
+                if (file == null) _rangeExportError.value = "EMPTY_RANGE"
+                else _rangeExportFile.value = file
+            }.onFailure { err ->
+                _rangeExportError.value = err.message ?: "EXPORT_ERROR"
+            }
+            _rangeExportBusy.value = false
+        }
+    }
+
+    fun clearRangeExport() {
+        _rangeExportFile.value = null
+        _rangeExportError.value = null
+        _rangeExportBusy.value = false
+    }
+
+    // ------------------------------------------------------------- ARCHIVIO
+
+    suspend fun yearStats(): List<com.genoma.shiftrecorder.data.vault.YearStat> =
+        runCatching { runtime.vault.statsByYear() }.getOrDefault(emptyList())
+
+    suspend fun vaultBytes(): Long = runCatching { runtime.vault.totalBytes() }.getOrDefault(0L)
+
+    fun freeSpaceBytes(): Long = runCatching {
+        android.os.StatFs(appContext.filesDir.absolutePath).availableBytes
+    }.getOrDefault(0L)
+
+    suspend fun deleteRecords(ids: List<Long>): Pair<Int, Long> =
+        runCatching { runtime.vault.deleteRecords(ids) }.getOrDefault(0 to 0L)
+
+    suspend fun verifyIntegrity(): com.genoma.shiftrecorder.data.vault.IntegrityReport =
+        runCatching { runtime.vault.verifyIntegrity() }
+            .getOrDefault(com.genoma.shiftrecorder.data.vault.IntegrityReport(0, 0, 0, 0))
+
+    suspend fun recordsByLabel(label: String): List<RecordingEntity> =
+        runCatching { runtime.vault.byLabel(label) }.getOrDefault(emptyList())
+
+    suspend fun setLabel(id: Long, label: String, enabled: Boolean): Boolean {
+        val ok = if (enabled) runtime.vault.addLabel(id, label) else runtime.vault.removeLabel(id, label)
+        return ok
+    }
+
+    // ------------------------------------------------------------- FASCICOLI
+
+    /** Crea un fascicolo con nome gia' ripulito; `reserved` resta com'era (la UI non lo tocca). */
+    fun createFolder(name: String, colorIndex: Int) {
+        val clean = name.trim().take(FoldersRepository.MAX_NAME)
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            runCatching { runtime.vault.createFolder(clean, colorIndex) }
+        }
+    }
+
+    /** Rinomina e cambio colore: il flag "riservato" non si cambia da qui. */
+    fun renameFolder(id: String, name: String, colorIndex: Int) {
+        val clean = name.trim().take(FoldersRepository.MAX_NAME)
+        if (clean.isEmpty()) return
+        val reserved = folders.value.firstOrNull { it.id == id }?.reserved ?: false
+        viewModelScope.launch {
+            runCatching { runtime.vault.renameFolder(id, clean, colorIndex, reserved) }
+        }
+    }
+
+    fun archiveFolder(id: String) {
+        viewModelScope.launch {
+            runCatching { runtime.vault.archiveFolder(id) }
+        }
+    }
+
+    /** Il contatto passa a un solo fascicolo: il repository scollega prima di collegare. */
+    fun assignContactToFolder(
+        folderId: String,
+        contactKey: String,
+        contactKind: String = FoldersRepository.KIND_PHONE,
+    ) {
+        viewModelScope.launch {
+            runCatching { runtime.vault.assignContact(folderId, contactKey, contactKind) }
+        }
+    }
+
+    fun clearContactFolder(
+        contactKey: String,
+        contactKind: String = FoldersRepository.KIND_PHONE,
+    ) {
+        viewModelScope.launch {
+            runCatching { runtime.vault.unassignContact(contactKey, contactKind) }
+        }
+    }
+
+    suspend fun folderOfContact(
+        contactKey: String,
+        contactKind: String = FoldersRepository.KIND_PHONE,
+    ): String? = runCatching { runtime.vault.folderOfContact(contactKey, contactKind) }.getOrNull()
+
+    fun folderContacts(folderId: String): Flow<List<FolderContactEntity>> =
+        runtime.vault.observeFolderContacts(folderId)
+
+    // ------------------------------------------------------------- MESSAGGI
+
+    /** Import di un'esportazione WhatsApp scelta con il file picker. */
+    fun importWhatsApp(uri: Uri) {
+        viewModelScope.launch {
+            _busy.value = true
+            runCatching {
+                val name = displayName(uri) ?: "WhatsApp Chat.txt"
+                val target = File(appContext.cacheDir, "imports").apply { mkdirs() }
+                val copy = File(target, name.substringAfterLast('/'))
+                appContext.contentResolver.openInputStream(uri)?.use { input ->
+                    copy.outputStream().use { output -> input.copyTo(output) }
+                } ?: error("file non leggibile")
+                val summary = runtime.vault.importWhatsApp(copy)
+                _message.value = importMessage(summary)
+                copy.delete()
+            }.onFailure { _message.value = "Import non riuscito: ${it.message}" }
+            _busy.value = false
+        }
+    }
+
+    /** Import degli SMS dai soli contatti scelti per il turno. */
+    fun importSms() {
+        viewModelScope.launch {
+            _busy.value = true
+            runCatching {
+                if (!smsImporter.hasPermission()) {
+                    _message.value = "Serve il permesso SMS per importare i messaggi."
+                    return@runCatching
+                }
+                val selected = targets.value.map { it.normalizedNumber }
+                val names = _contacts.value.associate { entry ->
+                    (RecordingGrouping.normalizeNumber(entry.number) ?: entry.number) to
+                        (entry.displayName ?: entry.number)
+                }
+                val bulk = smsImporter.read(selected, names)
+                if (bulk.messages.isEmpty()) {
+                    _message.value = "Nessun SMS dai contatti scelti."
+                    return@runCatching
+                }
+                val summary = runtime.vault.importMessages(
+                    kind = "SMS",
+                    sourceName = "SMS del dispositivo",
+                    sourceSha256 = bulk.sha256,
+                    sourceBytes = bulk.bytes,
+                    messages = bulk.messages,
+                )
+                _message.value = importMessage(summary)
+            }.onFailure { _message.value = "Import SMS non riuscito: ${it.message}" }
+            _busy.value = false
+        }
+    }
+
+    suspend fun threadMessages(threadKey: String): List<MessageEntity> =
+        runCatching { runtime.vault.threadMessages(threadKey) }.getOrDefault(emptyList())
+
+    suspend fun threadsBetween(fromMs: Long, toMs: Long): List<MessageCountByThread> =
+        runCatching { runtime.vault.threadCountsBetween(fromMs, toMs) }.getOrDefault(emptyList())
+
+    suspend fun importBatches(): List<ImportBatchEntity> =
+        runCatching { runtime.vault.importBatches() }.getOrDefault(emptyList())
+
+    suspend fun messageCount(): Int = runCatching { runtime.vault.messageCount() }.getOrDefault(0)
+
+    private fun importMessage(summary: ImportSummary): String {
+        val parts = buildList {
+            add("${summary.inserted} nuovi messaggi")
+            if (summary.skippedDuplicates > 0) add("${summary.skippedDuplicates} gia' presenti")
+            if (summary.media > 0) add("${summary.media} media")
+        }
+        return parts.joinToString(" · ")
+    }
+
+    private fun displayName(uri: Uri): String? = runCatching {
+        appContext.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+    }.getOrNull()
+
+    fun lock() {
+        // Con un turno o una cattura in corso il blocco lascerebbe l'audio attivo senza
+        // comandi: prima si chiude la sessione (il servizio ferma e salva), poi si blocca.
+        val snapshot = runtime.coordinator.state.value
+        if (snapshot.shiftRunning || snapshot.engineActive) {
+            ShiftForegroundService.stop(appContext)
+        }
+        runtime.pinGate.lock()
+        runtime.coordinator.refresh()
+    }
+
+    fun startShift() = ShiftForegroundService.start(appContext)
+
+    fun stopShift() = ShiftForegroundService.stop(appContext)
+
+    fun ambient() = ShiftForegroundService.ambient(appContext)
+
+    fun stopRecording() = runtime.coordinator.stopActive()
+
+    private val _shizukuGuide = MutableStateFlow<ShizukuGuide.State?>(null)
+    val shizukuGuide: StateFlow<ShizukuGuide.State?> = _shizukuGuide.asStateFlow()
+
+    /** Non chiede piu' a vuoto: prima dice in che stato e' Shizuku, poi porta dentro l'app. */
+    fun requestShizuku() {
+        val status = ShizukuGuide.state(appContext)
+        if (status.ready) {
+            runtime.requestShizukuPermission()
+            refreshEngine()
+            _shizukuGuide.value = null
+            return
+        }
+        if (status.running && !status.granted) {
+            ShizukuGuide.requestPermission()
+        }
+        _shizukuGuide.value = status
+    }
+
+    fun openShizukuApp() {
+        ShizukuGuide.openShizuku(appContext)
+        _shizukuGuide.value = ShizukuGuide.state(appContext)
+    }
+
+    fun recheckShizuku() {
+        _shizukuGuide.value = ShizukuGuide.state(appContext)
+        refreshEngine()
+    }
+
+    fun dismissShizukuGuide() {
+        _shizukuGuide.value = null
+    }
+
+    fun refreshEngine() {
+        viewModelScope.launch { runCatching { runtime.engines.refreshShellAvailability() } }
+    }
+
+    fun updatePolicy(policy: RecordingPolicy) {
+        runtime.settings.setPolicy(policy)
+        runtime.coordinator.refresh()
+    }
+
+    fun updateAutoImport(enabled: Boolean) {
+        runtime.settings.setAutoImportWhatsApp(enabled)
+        runtime.coordinator.refresh()
+    }
+
+    fun addNumber(number: String, name: String?) {
+        viewModelScope.launch {
+            val ok = runtime.targets.add(number, name, "MANUAL")
+            _message.value = if (ok) "Numero aggiunto" else "Numero non valido o gia' presente"
+            runtime.coordinator.refresh()
+        }
+    }
+
+    fun removeTarget(number: String) {
+        viewModelScope.launch {
+            runtime.targets.removeByNumber(number)
+            runtime.coordinator.refresh()
+        }
+    }
+
+    fun toggleContact(entry: ContactEntry) {
+        viewModelScope.launch {
+            val existing = runtime.targets.numbers()
+            val alreadySelected = existing.any { NumberMatcher.matches(it, entry.number) }
+            if (alreadySelected) {
+                existing.firstOrNull { NumberMatcher.matches(it, entry.number) }?.let {
+                    runtime.targets.removeByNumber(it)
+                }
+            } else {
+                runtime.targets.add(entry.number, entry.displayName, "CONTACT")
+            }
+            runtime.coordinator.refresh()
+        }
+    }
+
+    fun importWhatsApp() {
+        viewModelScope.launch {
+            _busy.value = true
+            val imported = runCatching {
+                val entries = runtime.directory.whatsAppContacts()
+                val source = if (entries.isNotEmpty()) "WHATSAPP" else "CONTACT"
+                val list = if (entries.isNotEmpty()) entries else runtime.directory.contacts()
+                runtime.targets.addAll(list.map { Triple(it.number, it.displayName, source) })
+            }.getOrDefault(0)
+            runtime.settings.markAutoImportAt()
+            runtime.coordinator.refresh()
+            _busy.value = false
+            _message.value = "Importati $imported contatti"
+        }
+    }
+
+    fun importAddressBook() {
+        viewModelScope.launch {
+            _busy.value = true
+            val imported = runCatching {
+                runtime.targets.addAll(
+                    runtime.directory.contacts().map { Triple(it.number, it.displayName, "CONTACT") },
+                )
+            }.getOrDefault(0)
+            runtime.coordinator.refresh()
+            _busy.value = false
+            _message.value = "Importati $imported contatti dalla rubrica"
+        }
+    }
+
+    fun loadContacts() {
+        viewModelScope.launch { loadContactsInternal() }
+    }
+
+    fun clearMessage() {
+        _message.value = null
+    }
+
+    fun exportVault() {
+        viewModelScope.launch {
+            runCatching { runtime.export(includeAudio = true) }
+                .onSuccess { _export.value = it }
+        }
+    }
+
+    fun clearExport() {
+        _export.value = null
+    }
+
+    // ------------------------------------------------------------- CLOUD
+
+    val cloudState: StateFlow<CloudBackupCoordinator.State> = CloudRuntime.coordinator.state
+
+    fun cloudStartEnrollment(uiContext: android.content.Context) =
+        CloudRuntime.coordinator.startEnrollment(uiContext)
+
+    fun cloudConfirmRecovery() = CloudRuntime.coordinator.confirmRecoverySaved()
+
+    fun cloudCancelEnrollment() = CloudRuntime.coordinator.cancelEnrollment()
+
+    fun cloudBackupNow() = CloudRuntime.coordinator.backupNow()
+
+    fun cloudDisable() = CloudRuntime.coordinator.disable()
+
+    fun cloudSignInAgain(uiContext: android.content.Context) =
+        CloudRuntime.coordinator.signInAgain(uiContext)
+
+    fun cloudRevealCode(): String? = CloudRuntime.coordinator.revealRecoveryCode()
+
+    fun cloudRestore(uiContext: android.content.Context, code: String) =
+        CloudRuntime.coordinator.restore(uiContext, code)
+
+    private suspend fun loadContactsInternal() {
+        _contacts.value = runCatching { runtime.directory.contacts() }.getOrDefault(emptyList())
+        _contactsLoaded.value = true
+    }
+}

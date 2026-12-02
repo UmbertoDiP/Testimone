@@ -1,0 +1,12 @@
+{
+  "messages_title": "メッセージ",
+  "messages_day_subtitle": "この日のメッセージのみ",
+  "messages_import_whatsapp": "WhatsApp をインポート",
+  "messages_import_sms": "SMS をインポート",
+  "messages_hint": "WhatsApp はチャットのエクスポート（チャットをエクスポート）からインポートします。SMS はシフトで選んだ連絡先からのみ取り込みます。",
+  "messages_empty": "インポートしたメッセージはありません",
+  "messages_empty_hint": "WhatsApp のエクスポートまたは選んだ連絡先の SMS をインポートしてください。日時とともに端末に残ります。",
+  "messages_system": "システム",
+  "messages_media_only": "メディアのみ",
+  "messages_media": "メディア：%1$s"
+}

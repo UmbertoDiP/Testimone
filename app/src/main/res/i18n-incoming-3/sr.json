@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Preskoči",
+  "guide_back": "Nazad",
+  "guide_next": "Dalje",
+  "guide_start": "Počni",
+  "guide_step": "Korak %1$d od %2$d",
+  "guide_one_title": "Dobro došli u Testimone",
+  "guide_one_body": "Snima pozive sa smene i čuva sve na telefonu. Bez obaveznog oblaka, bez naloga.",
+  "guide_two_title": "Šta ćeš naći",
+  "guide_two_body": "Dnevnik je kalendar: izaberi dan, vidiš unose podeljene po kontaktu, slušaj i izaberi. Arhiva čuva godine.",
+  "guide_three_title": "PIN",
+  "guide_three_body": "PIN služi samo za pokretanje i zaustavljanje smene. Ne šifruje fajlove i nije potreban za izvoz.",
+  "guide_four_title": "I poruke",
+  "guide_four_body": "Uvezi izvoz razgovora WhatsApp ili SMS izabranih kontakata: pridružuju se istom danu kao pozivi.",
+  "guide_five_title": "Ponesi dokaz sa sobom",
+  "guide_five_body": "Izaberi dan ili kontakt i koristi „Ponesi sa sobom”: dobijaš ZIP sa zvukom, CSV, JSON i manifestom heševa.",
+  "guide_action_targets": "Izaberi kontakte za snimanje"
+}

@@ -1,0 +1,17 @@
+{
+  "live_title": "Swobodne nagrywanie",
+  "live_entry_hint": "Nagraj rozmowę na żywo, nawet przy wyłączonym ekranie.",
+  "live_screen_title": "Dyktafon",
+  "live_intro": "Nagrywa rozmowę na żywo, bez połączenia. Zostaje na telefonie i trafia do rejestru jak pozostałe wpisy.",
+  "live_name_label": "Nazwa nagrania",
+  "live_name_hint": "Rozmowa z szefem",
+  "live_start": "Rozpocznij nagrywanie",
+  "live_stop": "Zatrzymaj i zapisz",
+  "live_active": "Nagrywanie w toku",
+  "live_parts": "Zapisane części: %1$d",
+  "live_chunk_note": "Co dziesięć minut nagranie jest zapisywane jako część: jeśli aplikacja się zamknie, nie tracisz wszystkiego.",
+  "live_consent": "Nagrywaj tylko rozmowy, w których uczestniczysz, i zgodnie z przepisami swojego kraju.",
+  "live_past": "Zapisane nagrania",
+  "live_empty": "Brak nagrań: pierwsze, które nagrasz, pojawi się tutaj.",
+  "live_pin_needed": "Odblokuj zmianę PIN-em, aby nagrywać."
+}

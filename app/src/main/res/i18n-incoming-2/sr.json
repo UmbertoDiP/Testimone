@@ -1,0 +1,12 @@
+{
+  "messages_title": "Poruke",
+  "messages_day_subtitle": "Samo poruke ovog dana",
+  "messages_import_whatsapp": "Uvezi WhatsApp",
+  "messages_import_sms": "Uvezi SMS",
+  "messages_hint": "WhatsApp se uvozi iz izvoza razgovora (Izvezi razgovor). SMS poruke stižu samo od kontakata izabranih za smenu.",
+  "messages_empty": "Nema uvezenih poruka",
+  "messages_empty_hint": "Uvezi izvoz WhatsApp ili SMS poruke izabranih kontakata: ostaju na telefonu, sa datumom i vremenom.",
+  "messages_system": "Sistem",
+  "messages_media_only": "Samo mediji",
+  "messages_media": "Mediji: %1$s"
+}

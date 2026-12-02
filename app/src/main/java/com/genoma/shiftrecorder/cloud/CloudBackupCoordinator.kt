@@ -1,0 +1,598 @@
+package com.genoma.shiftrecorder.cloud
+
+import android.content.Context
+import android.util.Log
+import com.genoma.shiftrecorder.BuildConfig
+import com.genoma.shiftrecorder.data.backup.BackupApiClient
+import com.genoma.shiftrecorder.data.backup.BackupApiException
+import com.genoma.shiftrecorder.data.backup.BackupBatchEntry
+import com.genoma.shiftrecorder.data.backup.BackupKeyFile
+import com.genoma.shiftrecorder.data.backup.CloudBackupEngine
+import com.genoma.shiftrecorder.data.backup.CloudBackupException
+import com.genoma.shiftrecorder.data.backup.CloudBackupPlan
+import com.genoma.shiftrecorder.data.backup.CloudCandidate
+import com.genoma.shiftrecorder.data.backup.CloudIndex
+import com.genoma.shiftrecorder.data.backup.CloudIndexEntry
+import com.genoma.shiftrecorder.data.backup.CloudRestoreEngine
+import com.genoma.shiftrecorder.data.backup.RestoreException
+import com.genoma.shiftrecorder.data.backup.RecoveryCode
+import com.genoma.shiftrecorder.data.vault.ExportPackager
+import com.genoma.shiftrecorder.data.vault.VaultRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.text.SimpleDateFormat
+import java.time.Instant
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Consenso, chiave e caricamento del backup cifrato.
+ *
+ * Regola: senza consenso non parte nessuna richiesta di rete. La chiave del vault non
+ * lascia mai il telefono in chiaro; il server riceve solo ciphertext e i metadati minimi
+ * per sapere quanti byte ha ricevuto.
+ */
+class CloudBackupCoordinator(
+    context: Context,
+    private val vault: VaultRepository,
+    private val prefs: CloudPrefs = CloudPrefs(context),
+    private val apiClient: BackupApiClient = BackupApiClient(BuildConfig.API_BASE_URL),
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+) {
+
+    data class CloudError(val code: String, val detail: String? = null)
+
+    data class State(
+        val consentGiven: Boolean = false,
+        val enabled: Boolean = false,
+        val busy: Boolean = false,
+        val canResume: Boolean = false,
+        val emailMasked: String? = null,
+        val lastBackupAtMs: Long = 0L,
+        val lastFiles: Int = 0,
+        val lastBytes: Long = 0L,
+        val uploadedFiles: Int = 0,
+        val uploadedBytes: Long = 0L,
+        val recoveryCode: String? = null,
+        val needsLogin: Boolean = false,
+        val error: CloudError? = null,
+        val restoring: Boolean = false,
+        val restoreDone: Int = 0,
+        val restoreTotal: Int = 0,
+        val restoreSummary: VaultRestore.Summary? = null,
+        val restoreError: CloudError? = null,
+        val restoredAtMs: Long = 0L,
+    )
+
+    private val _state = MutableStateFlow(readState())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private val mutex = Mutex()
+    private val appContext = context.applicationContext
+
+    private var pendingSession: String? = null
+    private var pendingVmk: ByteArray? = null
+    private var pendingKeyFile: ByteArray? = null
+
+    val isEnabled: Boolean get() = prefs.enabled && prefs.consentAcknowledged
+
+    fun refresh() {
+        _state.value = readState()
+    }
+
+    /** Accetta il consenso e prepara il primo backup con un codice nuovo. */
+    fun startEnrollment(uiContext: Context) {
+        if (_state.value.busy) return
+        if (prefs.enabled) return
+        val existing = loadVmk()
+        if (existing != null && prefs.keyFile != null) {
+            // Chiave gia' creata: si riattiva senza cambiare codice, altrimenti i backup
+            // gia' caricati non sarebbero piu' riapribili.
+            _state.value = _state.value.copy(busy = true, error = null)
+            scope.launch {
+                val resumed = signIn(uiContext)
+                if (resumed != null) prefs.sessionToken = resumed
+                _state.value = readState().copy(busy = false, canResume = true)
+                if (resumed != null) {
+                    prefs.enabled = true
+                    prefs.consentAcknowledged = true
+                    _state.value = readState()
+                    CloudBackupScheduler.runNow(appContext)
+                    backupNowInternal()
+                }
+            }
+            return
+        }
+        _state.value = _state.value.copy(busy = true, error = null)
+        scope.launch {
+            val session = signIn(uiContext) ?: return@launch
+            val vmk = BackupKeyFile.newVmk()
+            val code = RecoveryCode.generate()
+            val keyFile = BackupKeyFile.seal(vmk, code.toCharArray(), epoch = 1)
+            pendingSession = session
+            pendingVmk = vmk
+            pendingKeyFile = keyFile
+            _state.value = _state.value.copy(
+                busy = false,
+                recoveryCode = code,
+                error = null,
+            )
+        }
+    }
+
+    /** L'utente ha scritto il codice: si salva la chiave e parte il primo backup. */
+    fun confirmRecoverySaved() {
+        val session = pendingSession ?: return
+        val vmk = pendingVmk ?: return
+        val keyFile = pendingKeyFile ?: return
+        val code = _state.value.recoveryCode ?: return
+        _state.value = _state.value.copy(busy = true, error = null)
+        scope.launch {
+            val sealedVmk = CloudSecretBox.seal(vmk)
+            val sealedCode = CloudSecretBox.seal(code.toByteArray())
+            if (sealedVmk == null || sealedCode == null) {
+                _state.value = _state.value.copy(
+                    busy = false,
+                    error = CloudError("keystore_unavailable"),
+                )
+                return@launch
+            }
+            prefs.sessionToken = session
+            prefs.role = "user"
+            prefs.keyFile = keyFile
+            prefs.sealedVmk = sealedVmk
+            prefs.sealedRecoveryCode = sealedCode
+            prefs.epoch = 1
+            prefs.consentAcknowledged = true
+            prefs.enabled = true
+            pendingSession = null
+            pendingVmk = null
+            pendingKeyFile = null
+            _state.value = readState()
+            CloudBackupScheduler.schedule(appContext)
+            CloudBackupScheduler.runNow(appContext)
+            backupNowInternal()
+        }
+    }
+
+    fun cancelEnrollment() {
+        pendingSession = null
+        pendingVmk = null
+        pendingKeyFile = null
+        _state.value = _state.value.copy(recoveryCode = null, busy = false)
+    }
+
+    fun backupNow() {
+        if (!isEnabled) return
+        scope.launch { backupNowInternal() }
+    }
+
+    /** Versione per il worker: attende la fine, cosi' il job non viene chiuso a meta'. */
+    suspend fun backupNowSuspending() {
+        if (!isEnabled) return
+        backupNowInternal()
+    }
+
+    /**
+     * Ripristina il backup piu' recente con il codice di recupero.
+     *
+     * Serve l'accesso Google solo per leggere i propri blob: se la sessione non c'e'
+     * si fa il login adesso. Il vault si popola a file verificati, mai a meta'.
+     */
+    fun restore(uiContext: Context, code: String) {
+        if (code.isBlank() || _state.value.restoring) return
+        _state.value = _state.value.copy(
+            restoring = true,
+            busy = true,
+            restoreDone = 0,
+            restoreTotal = 0,
+            restoreSummary = null,
+            restoreError = null,
+            error = null,
+        )
+        scope.launch {
+            try {
+                val session = prefs.sessionToken ?: signIn(uiContext)
+                    ?: throw RestoreException("login", "accesso non riuscito")
+                prefs.sessionToken = session
+                val api = BackupApiClient(BuildConfig.API_BASE_URL)
+                val engine = CloudRestoreEngine(api, session)
+                val rows = withContext(Dispatchers.IO) { api.myBackups(session) }
+                val opened = withContext(Dispatchers.IO) { engine.open(rows, code) }
+                _state.value = _state.value.copy(restoreTotal = opened.entries.size)
+                val target = File(appContext.filesDir, "restore/" + System.currentTimeMillis())
+                val result = withContext(Dispatchers.IO) {
+                    engine.restore(opened, target) { done, total ->
+                        _state.value = _state.value.copy(restoreDone = done, restoreTotal = total)
+                    }
+                }
+                val summary = withContext(Dispatchers.IO) {
+                    VaultRestore.apply(vault, appContext.filesDir, result.restored)
+                }
+                _state.value = _state.value.copy(
+                    restoring = false,
+                    busy = false,
+                    restoreSummary = summary,
+                    restoredAtMs = System.currentTimeMillis(),
+                )
+            } catch (error: RestoreException) {
+                _state.value = _state.value.copy(
+                    restoring = false,
+                    busy = false,
+                    restoreError = CloudError(error.code),
+                )
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(
+                    restoring = false,
+                    busy = false,
+                    restoreError = mapError(error),
+                )
+            }
+        }
+    }
+
+    fun disable() {
+        prefs.enabled = false
+        prefs.clearSession()
+        CloudBackupScheduler.cancel(appContext)
+        _state.value = readState().copy(busy = false)
+    }
+
+    fun signInAgain(uiContext: Context) {
+        if (_state.value.busy) return
+        _state.value = _state.value.copy(busy = true, error = null)
+        scope.launch {
+            val session = signIn(uiContext)
+            _state.value = _state.value.copy(busy = false)
+            if (session != null) {
+                prefs.sessionToken = session
+                prefs.enabled = true
+                _state.value = readState()
+                CloudBackupScheduler.schedule(appContext)
+                backupNowInternal()
+            }
+        }
+    }
+
+    fun revealRecoveryCode(): String? {
+        val sealed = prefs.sealedRecoveryCode ?: return null
+        val bytes = CloudSecretBox.open(sealed) ?: return null
+        return String(bytes, Charsets.UTF_8)
+    }
+
+    // ---------------------------------------------------------------------------------------
+
+    private suspend fun signIn(uiContext: Context): String? {
+        val google = GoogleSignIn(uiContext)
+        return when (val result = google.signIn()) {
+            is GoogleSignIn.Result.Success -> {
+                try {
+                    val session = withContext(Dispatchers.IO) {
+                        apiClient.loginWithIdToken(result.idToken)
+                    }
+                    prefs.emailMasked = session.emailMasked
+                    prefs.expiresAt = session.expiresAt
+                    prefs.role = session.role
+                    session.token
+                } catch (error: Exception) {
+                    _state.value = _state.value.copy(busy = false, error = mapError(error))
+                    null
+                }
+            }
+            GoogleSignIn.Result.Cancelled -> {
+                _state.value = _state.value.copy(busy = false, error = CloudError("login_cancelled"))
+                null
+            }
+            GoogleSignIn.Result.NoAccount -> {
+                _state.value = _state.value.copy(busy = false, error = CloudError("login_no_account"))
+                null
+            }
+            is GoogleSignIn.Result.Failed -> {
+                _state.value = _state.value.copy(
+                    busy = false,
+                    error = CloudError("login_failed", result.reason),
+                )
+                null
+            }
+        }
+    }
+
+    private suspend fun backupNowInternal() {
+        if (!mutex.tryLock()) return
+        try {
+            val token = prefs.sessionToken
+            if (token.isNullOrBlank() || isExpired(prefs.expiresAt)) {
+                prefs.clearSession()
+                _state.value = readState().copy(needsLogin = true)
+                return
+            }
+            val vmk = loadVmk()
+            if (vmk == null) {
+                _state.value = readState().copy(error = CloudError("key_unavailable"))
+                return
+            }
+            val keyFile = prefs.keyFile
+            if (keyFile == null) {
+                _state.value = readState().copy(error = CloudError("key_unavailable"))
+                return
+            }
+            _state.value = readState().copy(
+                busy = true,
+                uploadedFiles = 0,
+                uploadedBytes = 0,
+                error = null,
+            )
+            withContext(Dispatchers.IO) {
+                runBackup(token, vmk, keyFile)
+            }
+        } catch (error: Exception) {
+            Log.w(TAG, "backup: ${error.javaClass.simpleName} ${error.message} ${error.cause?.message}")
+            _state.value = readState().copy(
+                busy = false,
+                error = mapError(error),
+            )
+        } finally {
+            mutex.unlock()
+        }
+    }
+
+    private suspend fun runBackup(token: String, vmk: ByteArray, keyFile: ByteArray) {
+        val engine = CloudBackupEngine(
+            api = apiClient,
+            session = token,
+            vmk = vmk,
+            epoch = prefs.epoch,
+            tempDir = File(appContext.cacheDir, "cloud"),
+        )
+        // La chiave si ricarica a ogni giro: 98 byte, e cosi' un primo invio fallito
+        // non lascia un backup che nessuno puo' riaprire.
+        engine.uploadRaw("k", keyFile)
+
+        val records = vault.all()
+        val messages = vault.messagesBetween(0, Long.MAX_VALUE)
+        val folders = vault.allFolders()
+        val links = vault.allFolderContacts()
+        val batches = vault.importBatches()
+        val candidates = buildCandidates(records, messages, folders, links)
+
+        val entries = CloudIndex.parse(prefs.indexFile.takeIf { it.exists() }?.readText()).toMutableList()
+        val uploaded = entries.map { it.sha256 }.toSet()
+        val newOnes = CloudBackupPlan.select(candidates, uploaded)
+        var files = _state.value.uploadedFiles
+        var bytes = _state.value.uploadedBytes
+        for (candidate in newOnes) {
+            val result = engine.uploadFile("f", File(candidate.sourcePath), candidate.sha256)
+            // Lo stesso percorso non puo' comparire due volte nel manifest: vince la versione
+            // appena caricata (es. i metadati cambiano, i file audio no).
+            entries.removeAll { it.path == candidate.path }
+            entries += CloudIndexEntry(
+                id = result.id,
+                path = candidate.path,
+                kind = candidate.kind,
+                sizeBytes = candidate.sizeBytes,
+                sha256 = result.sha256,
+                chunks = result.chunks,
+                startedAtEpochMs = candidate.startedAtEpochMs,
+                contactName = candidate.contactName,
+                phoneNumber = candidate.phoneNumber,
+                labels = candidate.labels,
+                importBatchSha256 = candidate.importBatchSha256,
+            )
+            prefs.indexFile.writeText(CloudIndex.toJson(entries))
+            files += 1
+            bytes += candidate.sizeBytes
+            _state.value = _state.value.copy(uploadedFiles = files, uploadedBytes = bytes)
+        }
+
+        val now = System.currentTimeMillis()
+        val snapshotId = snapshotId(now)
+        val snapshot = CloudIndex.snapshot(
+            entries = entries,
+            batches = batches.map { batch ->
+                BackupBatchEntry(
+                    kind = batch.kind,
+                    sourceName = batch.sourceName,
+                    sourceSha256 = batch.sourceSha256,
+                    entries = batch.entryCount,
+                )
+            },
+            epoch = prefs.epoch,
+            deviceId = prefs.deviceId,
+            createdAtEpochMs = now,
+            snapshotId = snapshotId,
+            dedupSavedBytes = (candidates.sumOf { it.sizeBytes } - newOnes.sumOf { it.sizeBytes }).coerceAtLeast(0L),
+        )
+        engine.uploadBytes("m", com.genoma.shiftrecorder.data.backup.BackupManifest.pretty(snapshot).toByteArray())
+
+        prefs.lastBackupAtMs = now
+        prefs.lastFiles = entries.size
+        prefs.lastBytes = entries.sumOf { it.sizeBytes }
+        _state.value = readState().copy(busy = false, error = null)
+    }
+
+    private fun buildCandidates(
+        records: List<com.genoma.shiftrecorder.data.vault.RecordingEntity>,
+        messages: List<com.genoma.shiftrecorder.data.vault.MessageEntity>,
+        folders: List<com.genoma.shiftrecorder.data.vault.FolderEntity>,
+        links: List<com.genoma.shiftrecorder.data.vault.FolderContactEntity>,
+    ): List<CloudCandidate> {
+        val out = ArrayList<CloudCandidate>()
+        records.forEach { record ->
+            val file = File(record.filePath)
+            if (!file.isFile || record.sha256.isBlank()) return@forEach
+            out += CloudCandidate(
+                path = "audio/" + record.sessionId + "-s" + (record.segmentIndex + 1) + "-" + file.name,
+                kind = "audio",
+                sourcePath = record.filePath,
+                sizeBytes = file.length(),
+                sha256 = record.sha256,
+                startedAtEpochMs = record.startedAtEpochMs,
+                contactName = record.contactName,
+                phoneNumber = record.phoneNumber,
+                labels = record.labelList,
+            )
+        }
+        messages.forEach { message ->
+            val path = message.mediaPath ?: return@forEach
+            val file = File(path)
+            if (!file.isFile) return@forEach
+            out += CloudCandidate(
+                path = "media/" + message.id + "-" + file.name,
+                kind = "media",
+                sourcePath = path,
+                sizeBytes = file.length(),
+                sha256 = sha256(file),
+                startedAtEpochMs = message.sentAtEpochMs,
+                contactName = message.threadTitle,
+            )
+        }
+        out += metadataCandidates(records, messages, folders, links)
+        return out
+    }
+
+    private fun metadataCandidates(
+        records: List<com.genoma.shiftrecorder.data.vault.RecordingEntity>,
+        messages: List<com.genoma.shiftrecorder.data.vault.MessageEntity>,
+        folders: List<com.genoma.shiftrecorder.data.vault.FolderEntity>,
+        links: List<com.genoma.shiftrecorder.data.vault.FolderContactEntity>,
+    ): List<CloudCandidate> {
+        val dir = File(appContext.cacheDir, "cloud-meta").apply { mkdirs() }
+        val files = listOf(
+            "recordings.json" to stableRecordingsJson(records),
+            "messages.json" to ExportPackager.messagesJson(messages).toByteArray(),
+            "folders.json" to foldersJson(folders, links).toByteArray(),
+        )
+        return files.map { (name, bytes) ->
+            val file = File(dir, name)
+            file.writeBytes(bytes)
+            CloudCandidate(
+                path = "metadata/$name",
+                kind = "metadata",
+                sourcePath = file.absolutePath,
+                sizeBytes = bytes.size.toLong(),
+                sha256 = sha256(bytes),
+            )
+        }
+    }
+
+    /**
+     * I metadati non devono cambiare solo perche' e' cambiata l'ora: un export con
+     * "exported_at" diverso produrrebbe un file nuovo a ogni giro.
+     */
+    private fun stableRecordingsJson(
+        records: List<com.genoma.shiftrecorder.data.vault.RecordingEntity>,
+    ): ByteArray {
+        val json = JSONObject(ExportPackager.json(records))
+        json.remove("exported_at")
+        return json.toString().toByteArray()
+    }
+
+    private fun foldersJson(
+        folders: List<com.genoma.shiftrecorder.data.vault.FolderEntity>,
+        links: List<com.genoma.shiftrecorder.data.vault.FolderContactEntity>,
+    ): String {
+        val root = JSONObject()
+        root.put("schema", "shiftrecorder.folders.v1")
+        root.put("folders", JSONArray().apply {
+            folders.forEach { folder ->
+                put(JSONObject().apply {
+                    put("id", folder.id)
+                    put("name", folder.name)
+                    put("colorIndex", folder.colorIndex)
+                    put("reserved", folder.reserved)
+                    put("archived", folder.archived)
+                })
+            }
+        })
+        root.put("contacts", JSONArray().apply {
+            links.forEach { link ->
+                put(JSONObject().apply {
+                    put("folderId", link.folderId)
+                    put("contactKey", link.contactKey)
+                    put("contactKind", link.contactKind)
+                })
+            }
+        })
+        return root.toString()
+    }
+
+    private fun loadVmk(): ByteArray? {
+        val sealed = prefs.sealedVmk ?: return null
+        return CloudSecretBox.open(sealed)
+    }
+
+    private fun readState(): State = State(
+        consentGiven = prefs.consentAcknowledged,
+        enabled = prefs.enabled && prefs.consentAcknowledged,
+        busy = false,
+        canResume = prefs.keyFile != null,
+        emailMasked = prefs.emailMasked,
+        lastBackupAtMs = prefs.lastBackupAtMs,
+        lastFiles = prefs.lastFiles,
+        lastBytes = prefs.lastBytes,
+        needsLogin = prefs.enabled && prefs.sessionToken == null,
+    )
+
+    private fun mapError(error: Exception): CloudError = when (error) {
+        is BackupApiException -> when (error.status) {
+            401, 403 -> {
+                prefs.clearSession()
+                CloudError("session_expired")
+            }
+            else -> CloudError("server_error", error.code)
+        }
+        is CloudBackupException -> CloudError("hash_mismatch", error.message)
+        is java.net.SocketTimeoutException -> CloudError("network_timeout")
+        is java.io.IOException -> CloudError("network")
+        else -> CloudError("upload_failed", error.message)
+    }
+
+    private fun isExpired(text: String?): Boolean {
+        if (text.isNullOrBlank()) return false
+        return runCatching { Instant.parse(text).isBefore(Instant.now()) }.getOrDefault(false)
+    }
+
+    private companion object {
+        const val TAG = "ShiftRecorderCloud"
+    }
+
+    private fun snapshotId(now: Long): String {
+        val fmt = SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val token = ByteArray(4).also { SecureRandom().nextBytes(it) }
+            .joinToString("") { "%02x".format(it) }
+        return fmt.format(Date(now)) + "-" + token
+    }
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+}

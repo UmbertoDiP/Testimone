@@ -1,0 +1,17 @@
+{
+  "live_title": "Prosto snemanje",
+  "live_entry_hint": "Posnemi pogovor v živo, tudi z ugasnjenim zaslonom.",
+  "live_screen_title": "Snemalnik",
+  "live_intro": "Posnemi pogovor v živo, brez klica. Ostane na telefonu in se v dnevniku znajde med drugimi vnosi.",
+  "live_name_label": "Ime snemanja",
+  "live_name_hint": "Razgovor z vodjo",
+  "live_start": "Začni snemanje",
+  "live_stop": "Ustavi in shrani",
+  "live_active": "Snemanje poteka",
+  "live_parts": "Shranjeni deli: %1$d",
+  "live_chunk_note": "Vsakih deset minut se snemanje shrani v del: če se aplikacija zapre, ne izgubiš vsega.",
+  "live_consent": "Snemaj samo pogovore, pri katerih sodeluješ, in v skladu s pravili svoje države.",
+  "live_past": "Shranjena snemanja",
+  "live_empty": "Ni snemanj: prvo, ki ga posnameš, se pojavi tukaj.",
+  "live_pin_needed": "Odkleni izmeno s PIN, da lahko snemaš."
+}

@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Kihagyás",
+  "guide_back": "Vissza",
+  "guide_next": "Tovább",
+  "guide_start": "Kezdés",
+  "guide_step": "%1$d. lépés a %2$dból",
+  "guide_one_title": "Üdvözöl a Testimone",
+  "guide_one_body": "Rögzíti a műszak hívásait, és mindent a telefonon tart. Nincs kötelező felhő, nincs fiók.",
+  "guide_two_title": "Mit találsz itt",
+  "guide_two_body": "A napló egy naptár: válassz egy napot, látod a bejegyzéseket névjegy szerint, hallgasd meg és jelöld ki. Az archívum megőrzi az éveket.",
+  "guide_three_title": "A PIN",
+  "guide_three_body": "A PIN csak a műszak indítására és leállítására szolgál. Nem titkosítja a fájlokat, és az exporthoz sem kell.",
+  "guide_four_title": "Az üzenetek is",
+  "guide_four_body": "Importáld egy WhatsApp-csevegés exportját vagy a kiválasztott névjegyek SMS-eit: ugyanarra a napra kerülnek, mint a hívások.",
+  "guide_five_title": "Vidd magaddal a bizonyítékot",
+  "guide_five_body": "Válassz egy napot vagy egy névjegyet, és használd a „Vidd magaddal” lehetőséget: ZIP-et kapsz hanggal, CSV-vel, JSON-nal és a hash-ek jegyzékével.",
+  "guide_action_targets": "Válaszd ki a rögzítendő névjegyeket"
+}

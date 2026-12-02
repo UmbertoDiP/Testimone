@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <application>
+        <!--
+            User service eseguito da Shizuku nel processo shell (UID 2000).
+            Deve essere exported: Shizuku lo bind a dal proprio processo.
+        -->
+        <service
+            android:name="com.genoma.shiftrecorder.engine.audio.shizuku.ShizukuShellAudioService"
+            android:enabled="true"
+            android:exported="true" />
+    </application>
+
+</manifest>

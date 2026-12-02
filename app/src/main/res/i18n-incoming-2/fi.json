@@ -1,0 +1,12 @@
+{
+  "messages_title": "Viestit",
+  "messages_day_subtitle": "Vain tämän päivän viestit",
+  "messages_import_whatsapp": "Tuo WhatsApp",
+  "messages_import_sms": "Tuo SMS",
+  "messages_hint": "WhatsApp tuodaan keskustelun viennistä (Vie keskustelu). SMS-viestit tulevat vain vuorolle valitsemiltasi yhteystiedoilta.",
+  "messages_empty": "Ei tuotuja viestejä",
+  "messages_empty_hint": "Tuo WhatsApp-vienti tai valitsemiesi yhteystietojen SMS-viestit: ne pysyvät puhelimessa, päivämäärä ja kellonaika mukana.",
+  "messages_system": "Järjestelmä",
+  "messages_media_only": "Vain media",
+  "messages_media": "Media: %1$s"
+}

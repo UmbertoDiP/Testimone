@@ -1,0 +1,12 @@
+{
+  "messages_title": "ข้อความ",
+  "messages_day_subtitle": "เฉพาะข้อความของวันนี้",
+  "messages_import_whatsapp": "นำเข้า WhatsApp",
+  "messages_import_sms": "นำเข้า SMS",
+  "messages_hint": "WhatsApp นำเข้าจากไฟล์ส่งออกแชท (ส่งออกแชท) ส่วน SMS มาจากรายชื่อผู้ติดต่อที่เลือกไว้สำหรับกะเท่านั้น",
+  "messages_empty": "ยังไม่มีข้อความที่นำเข้า",
+  "messages_empty_hint": "นำเข้าไฟล์ส่งออก WhatsApp หรือ SMS ของรายชื่อผู้ติดต่อที่เลือกไว้ ข้อความจะอยู่บนโทรศัพท์พร้อมวันที่และเวลา",
+  "messages_system": "ระบบ",
+  "messages_media_only": "เฉพาะสื่อ",
+  "messages_media": "สื่อ: %1$s"
+}

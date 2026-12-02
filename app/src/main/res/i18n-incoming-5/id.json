@@ -1,0 +1,17 @@
+{
+  "live_title": "Rekaman bebas",
+  "live_entry_hint": "Rekam percakapan langsung, bahkan saat layar mati.",
+  "live_screen_title": "Perekam",
+  "live_intro": "Rekam percakapan langsung, tanpa panggilan. Tersimpan di ponsel dan masuk ke catatan seperti entri lainnya.",
+  "live_name_label": "Nama rekaman",
+  "live_name_hint": "Bincang dengan atasan",
+  "live_start": "Mulai merekam",
+  "live_stop": "Hentikan dan simpan",
+  "live_active": "Sedang merekam",
+  "live_parts": "Bagian tersimpan: %1$d",
+  "live_chunk_note": "Setiap sepuluh menit rekaman disimpan sebagai satu bagian: jika aplikasi tertutup, kamu tidak kehilangan semuanya.",
+  "live_consent": "Rekam hanya percakapan yang kamu ikuti, dan patuhi aturan di negaramu.",
+  "live_past": "Rekaman tersimpan",
+  "live_empty": "Belum ada rekaman: rekaman pertama akan muncul di sini.",
+  "live_pin_needed": "Buka kunci shift dengan PIN untuk merekam."
+}

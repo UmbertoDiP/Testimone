@@ -1,0 +1,17 @@
+{
+  "live_title": "Ghi âm tự do",
+  "live_entry_hint": "Ghi lại cuộc trò chuyện trực tiếp, kể cả khi màn hình tắt.",
+  "live_screen_title": "Máy ghi âm",
+  "live_intro": "Ghi lại cuộc trò chuyện trực tiếp, không cần gọi điện. Bản ghi ở lại trên điện thoại và vào sổ ghi như các mục khác.",
+  "live_name_label": "Tên bản ghi",
+  "live_name_hint": "Trao đổi với sếp",
+  "live_start": "Bắt đầu ghi âm",
+  "live_stop": "Dừng và lưu",
+  "live_active": "Đang ghi âm",
+  "live_parts": "Phần đã lưu: %1$d",
+  "live_chunk_note": "Cứ mười phút bản ghi lại được lưu thành một phần: nếu ứng dụng đóng, bạn không mất tất cả.",
+  "live_consent": "Chỉ ghi những cuộc trò chuyện bạn tham gia và tuân thủ quy định của nước bạn.",
+  "live_past": "Bản ghi đã lưu",
+  "live_empty": "Chưa có bản ghi: bản ghi đầu tiên sẽ hiện ở đây.",
+  "live_pin_needed": "Mở khóa ca làm bằng PIN để ghi âm."
+}

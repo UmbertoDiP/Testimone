@@ -1,0 +1,12 @@
+{
+  "messages_title": "Wiadomości",
+  "messages_day_subtitle": "Tylko wiadomości z tego dnia",
+  "messages_import_whatsapp": "Importuj WhatsApp",
+  "messages_import_sms": "Importuj SMS",
+  "messages_hint": "WhatsApp importuje się z eksportu czatu (Eksportuj czat). SMS-y trafiają tylko od kontaktów wybranych na zmianę.",
+  "messages_empty": "Brak zaimportowanych wiadomości",
+  "messages_empty_hint": "Zaimportuj eksport WhatsApp lub SMS-y wybranych kontaktów: zostają na telefonie, z datą i godziną.",
+  "messages_system": "System",
+  "messages_media_only": "Tylko multimedia",
+  "messages_media": "Multimedia: %1$s"
+}

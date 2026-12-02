@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Praleisti",
+  "guide_back": "Atgal",
+  "guide_next": "Toliau",
+  "guide_start": "Pradėti",
+  "guide_step": "Žingsnis %1$d iš %2$d",
+  "guide_one_title": "Sveiki atvykę į Testimone",
+  "guide_one_body": "Įrašo pamainos skambučius ir viską laiko telefone. Jokios privalomos debesijos, jokios paskyros.",
+  "guide_two_title": "Ką rasi",
+  "guide_two_body": "Registras yra kalendorius: pasirink dieną, matysi įrašus, suskirstytus pagal kontaktą, klausyk ir žymėk. Archyvas saugo metus.",
+  "guide_three_title": "PIN",
+  "guide_three_body": "PIN reikalingas tik pamainai pradėti ir baigti. Jis neužšifruoja failų ir nereikalingas jiems eksportuoti.",
+  "guide_four_title": "Taip pat žinutės",
+  "guide_four_body": "Importuok WhatsApp pokalbio eksportą arba pasirinktų kontaktų SMS: jie patenka į tą pačią dieną kaip skambučiai.",
+  "guide_five_title": "Pasilik įrodymą",
+  "guide_five_body": "Pasirink dieną arba kontaktą ir naudok „Pasilik sau”: gausi ZIP su garso įrašais, CSV, JSON ir manifestu su hash.",
+  "guide_action_targets": "Pasirink įrašytinus kontaktus"
+}

@@ -1,0 +1,17 @@
+{
+  "live_title": "Înregistrare liberă",
+  "live_entry_hint": "Înregistrează o conversație live, chiar și cu ecranul stins.",
+  "live_screen_title": "Reportofon",
+  "live_intro": "Înregistrează o conversație live, fără apel. Rămâne pe telefon și ajunge în registru ca celelalte intrări.",
+  "live_name_label": "Numele sesiunii",
+  "live_name_hint": "Discuție cu șeful",
+  "live_start": "Pornește înregistrarea",
+  "live_stop": "Oprește și salvează",
+  "live_active": "Înregistrare în curs",
+  "live_parts": "Părți salvate: %1$d",
+  "live_chunk_note": "La fiecare zece minute, înregistrarea este salvată într-o parte: dacă aplicația se închide, nu pierzi tot.",
+  "live_consent": "Înregistrează doar conversații la care participi și respectând regulile din țara ta.",
+  "live_past": "Sesiuni înregistrate",
+  "live_empty": "Nicio sesiune: prima pe care o înregistrezi apare aici.",
+  "live_pin_needed": "Deblochează tura cu PIN-ul pentru a înregistra."
+}

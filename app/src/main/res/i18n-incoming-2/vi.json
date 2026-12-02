@@ -1,0 +1,12 @@
+{
+  "messages_title": "Tin nhắn",
+  "messages_day_subtitle": "Chỉ tin nhắn của ngày này",
+  "messages_import_whatsapp": "Nhập WhatsApp",
+  "messages_import_sms": "Nhập SMS",
+  "messages_hint": "WhatsApp được nhập từ bản xuất cuộc trò chuyện (Xuất cuộc trò chuyện). SMS chỉ đến từ những liên hệ đã chọn cho ca.",
+  "messages_empty": "Chưa nhập tin nhắn nào",
+  "messages_empty_hint": "Nhập bản xuất WhatsApp hoặc SMS của những liên hệ đã chọn: chúng ở lại trên điện thoại, kèm ngày và giờ.",
+  "messages_system": "Hệ thống",
+  "messages_media_only": "Chỉ media",
+  "messages_media": "Media: %1$s"
+}

@@ -1,0 +1,396 @@
+package com.genoma.shiftrecorder.data.vault
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Locale
+
+data class RecordingDraft(
+    val sessionId: String,
+    val shiftId: String,
+    val startedAtEpochMs: Long,
+    val endedAtEpochMs: Long,
+    val phoneNumber: String?,
+    val contactName: String?,
+    val contactSource: String?,
+    val engine: String,
+    val source: String,
+    val segmentIndex: Int,
+    val interrupted: Boolean,
+    val notes: String?,
+    val file: File,
+    val labels: List<String> = emptyList(),
+    val callType: String = "UNKNOWN",
+    val simSlot: Int = -1,
+    val phoneAccount: String? = null,
+    val metadataJson: String = "{}",
+    val liveGroupId: String? = null,
+    val liveTitle: String? = null,
+)
+
+/**
+ * Punto unico di accesso al vault. L'hash viene calcolato qui, alla scrittura,
+ * cosi' nessun chiamante puo' dimenticarlo.
+ */
+class VaultRepository(
+    private val dao: RecordingDao,
+    private val messageDao: MessageDao,
+    private val appContext: Context,
+    private val folderDao: FolderDao? = null,
+) {
+
+    private val folders: FolderDao
+        get() = requireNotNull(folderDao) { "folderDao non collegato" }
+
+    // Le regole dei fascicoli vivono in FoldersRepository: qui solo l'accesso dal vault.
+    private val folderStore: FoldersRepository by lazy { FoldersRepository(folders) }
+
+    fun observeFolders(): Flow<List<FolderEntity>> = folderStore.observeActive()
+
+    suspend fun allFolders(): List<FolderEntity> = folders.all()
+
+    suspend fun allFolderContacts(): List<FolderContactEntity> = folders.allContacts()
+
+    fun observeFolderContacts(folderId: String): Flow<List<FolderContactEntity>> =
+        folderStore.observeContacts(folderId)
+
+    suspend fun ensureDefaultFolder(defaultName: String? = null): FolderEntity =
+        folderStore.ensureDefault(defaultName ?: FoldersRepository.DEFAULT_NAME)
+
+    suspend fun createFolder(name: String, colorIndex: Int, reserved: Boolean = false): FolderEntity =
+        folderStore.create(name, colorIndex, reserved)
+
+    suspend fun renameFolder(id: String, name: String, colorIndex: Int, reserved: Boolean) =
+        folderStore.rename(id, name, colorIndex, reserved)
+
+    suspend fun archiveFolder(id: String): Boolean = folderStore.archive(id)
+
+    suspend fun assignContact(folderId: String, contactKey: String, contactKind: String) =
+        folderStore.assign(folderId, contactKey, contactKind)
+
+    suspend fun unassignContact(contactKey: String, contactKind: String) =
+        folderStore.unassign(contactKey, contactKind)
+
+    suspend fun folderOfContact(contactKey: String, contactKind: String): String? =
+        folderStore.folderOf(contactKey, contactKind)
+
+    fun observeAll(): Flow<List<RecordingEntity>> = dao.observeAll()
+
+    suspend fun all(): List<RecordingEntity> = dao.all()
+
+    suspend fun insert(draft: RecordingDraft): Long = withContext(Dispatchers.IO) {
+        // Un segmento senza byte non e' una prova: si scarta (e si rimuove il residuo)
+        // invece di creare una riga con hash del vuoto.
+        if (!draft.file.exists() || draft.file.length() <= 0L) {
+            runCatching { draft.file.delete() }
+            return@withContext -1L
+        }
+        val hash = ForensicHasher.sha256(draft.file)
+        val entity = RecordingEntity(
+            sessionId = draft.sessionId,
+            shiftId = draft.shiftId,
+            startedAtEpochMs = draft.startedAtEpochMs,
+            endedAtEpochMs = draft.endedAtEpochMs,
+            durationMs = (draft.endedAtEpochMs - draft.startedAtEpochMs).coerceAtLeast(0L),
+            phoneNumber = draft.phoneNumber,
+            contactName = draft.contactName,
+            contactSource = draft.contactSource,
+            engine = draft.engine,
+            source = draft.source,
+            filePath = draft.file.absolutePath,
+            fileSizeBytes = draft.file.length(),
+            sha256 = hash,
+            segmentIndex = draft.segmentIndex,
+            interrupted = draft.interrupted,
+            notes = draft.notes,
+            createdAtEpochMs = System.currentTimeMillis(),
+            labels = Labels.canonical(draft.labels),
+            callType = draft.callType,
+            simSlot = draft.simSlot,
+            phoneAccount = draft.phoneAccount,
+            metadataJson = draft.metadataJson,
+            liveGroupId = draft.liveGroupId,
+            liveTitle = draft.liveTitle,
+        )
+        dao.insert(entity)
+    }
+
+    suspend fun count(): Int = dao.count()
+
+    /** Registrazioni di una finestra temporale (giorno o mese), dal piu' recente. */
+    suspend fun between(fromMs: Long, toMs: Long): List<RecordingEntity> = dao.between(fromMs, toMs)
+
+    suspend fun export(includeAudio: Boolean = true): File = withContext(Dispatchers.IO) {
+        val records = dao.all()
+        ExportPackager.export(
+            records = records,
+            outputDir = File(appContext.cacheDir, "exports"),
+            includeAudio = includeAudio,
+        )
+    }
+
+    /**
+     * Export di un sottoinsieme (giorno, contatto, selezione) con nome leggibile e
+     * contenuto scelto: l'utente decide cosa portare con se'.
+     */
+    suspend fun exportSelection(
+        records: List<RecordingEntity>,
+        baseName: String,
+        includeAudio: Boolean = true,
+        includeCsv: Boolean = true,
+        includeJson: Boolean = true,
+        includeManifest: Boolean = true,
+        messages: List<MessageEntity> = emptyList(),
+    ): File = withContext(Dispatchers.IO) {
+        ExportPackager.export(
+            records = records,
+            outputDir = File(appContext.cacheDir, "exports"),
+            includeAudio = includeAudio,
+            baseName = baseName,
+            includeCsv = includeCsv,
+            includeJson = includeJson,
+            includeManifest = includeManifest,
+            messages = messages,
+            batches = if (messages.isEmpty()) emptyList() else messageDao.batches(),
+        )
+    }
+
+    /**
+     * Export di un intervallo [fromMs, toMs] dal calendario: raccoglie registrazioni e messaggi del
+     * periodo e include sempre il manifest SHA-256. Null se il periodo e' vuoto: nessun file inutile.
+     */
+    suspend fun exportRange(
+        fromMs: Long,
+        toMs: Long,
+        baseName: String,
+        includeAudio: Boolean = true,
+    ): File? = withContext(Dispatchers.IO) {
+        if (toMs < fromMs) return@withContext null
+        val records = dao.between(fromMs, toMs)
+        val rangeMessages = messageDao.between(fromMs, toMs)
+        if (records.isEmpty() && rangeMessages.isEmpty()) return@withContext null
+        exportSelection(
+            records = records,
+            baseName = baseName,
+            includeAudio = includeAudio,
+            messages = rangeMessages,
+        )
+    }
+
+    suspend fun statsByYear(): List<YearStat> = dao.statsByYear()
+
+    suspend fun totalBytes(): Long = dao.totalBytes()
+
+    suspend fun byLabel(label: String): List<RecordingEntity> = dao.byLabel(Labels.normalize(label))
+
+    /** Aggiunge un'etichetta senza toccare hash e audio. */
+    suspend fun addLabel(id: Long, label: String): Boolean {
+        val record = dao.all().firstOrNull { it.id == id } ?: return false
+        val next = Labels.canonical(record.labelList + label)
+        if (next == record.labels) return false
+        dao.updateLabels(id, next)
+        return true
+    }
+
+    suspend fun removeLabel(id: Long, label: String): Boolean {
+        val record = dao.all().firstOrNull { it.id == id } ?: return false
+        val next = Labels.canonical(record.labelList - Labels.normalize(label))
+        dao.updateLabels(id, next)
+        return true
+    }
+
+    /**
+     * Cancellazione esplicita (mai automatica): rimuove righe e file audio.
+     * Restituisce quante righe e quanti byte sono stati liberati davvero.
+     */
+    suspend fun deleteRecords(ids: Collection<Long>): Pair<Int, Long> = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext 0 to 0L
+        val targets = dao.all().filter { it.id in ids }
+        var freed = 0L
+        targets.forEach { record ->
+            val file = File(record.filePath)
+            if (file.exists()) {
+                val size = file.length()
+                if (runCatching { file.delete() }.getOrDefault(false)) freed += size
+            }
+        }
+        val removed = dao.deleteByIds(targets.map { it.id })
+        removed to freed
+    }
+
+    /** Verifica che ogni audio dichiarato esista e che l'hash corrisponda ancora. */
+    suspend fun verifyIntegrity(): IntegrityReport = withContext(Dispatchers.IO) {
+        val records = dao.all()
+        var ok = 0
+        var missing = 0
+        var mismatch = 0
+        records.forEach { record ->
+            val file = File(record.filePath)
+            when {
+                !file.exists() -> missing++
+                ForensicHasher.sha256(file) != record.sha256 -> mismatch++
+                else -> ok++
+            }
+        }
+        IntegrityReport(total = records.size, ok = ok, missing = missing, mismatch = mismatch)
+    }
+
+    // ---------------------------------------------------------------- messaggi (WhatsApp/SMS)
+
+    fun observeMessages(): Flow<List<MessageEntity>> = messageDao.observeAll()
+
+    fun observeThreads(): Flow<List<MessageCountByThread>> = messageDao.observeThreads()
+
+    suspend fun messagesBetween(fromMs: Long, toMs: Long): List<MessageEntity> = messageDao.between(fromMs, toMs)
+
+    suspend fun threadMessages(threadKey: String): List<MessageEntity> = messageDao.byThread(threadKey)
+
+    suspend fun threadCountsBetween(fromMs: Long, toMs: Long): List<MessageCountByThread> =
+        messageDao.threadsBetween(fromMs, toMs)
+
+    suspend fun importBatches(): List<ImportBatchEntity> = messageDao.batches()
+
+    suspend fun messageCount(): Int = messageDao.count()
+
+    suspend fun messageBytes(): Long = messageDao.totalBodyBytes()
+
+    /**
+     * Import di un'esportazione WhatsApp (testo o ZIP con i media). Lo SHA-256 del file
+     * importato resta nel batch: se lo stesso file viene reimportato non nasce un doppione.
+     */
+    suspend fun importWhatsApp(file: File, displayName: String? = null): ImportSummary =
+        withContext(Dispatchers.IO) {
+            val sha = ForensicHasher.sha256(file)
+            messageDao.batchByHash(sha)?.let { existing ->
+                return@withContext ImportSummary(
+                    kind = existing.kind,
+                    sourceName = existing.sourceName,
+                    sourceSha256 = sha,
+                    batchId = existing.id,
+                    inserted = 0,
+                    skippedDuplicates = existing.entryCount,
+                    media = 0,
+                    system = 0,
+                    firstAtEpochMs = null,
+                    lastAtEpochMs = null,
+                )
+            }
+
+            val mediaDir = File(appContext.filesDir, "vault/messages/${System.currentTimeMillis()}")
+            val extracted = WhatsAppArchive.extract(file, mediaDir)
+            val chatName = displayName?.trim()?.takeIf { it.isNotEmpty() }
+                ?: WhatsAppExportParser.chatNameFromFileName(file.name)
+                ?: "WhatsApp"
+            val parsed = WhatsAppExportParser.parse(extracted.text, chatName)
+            val threadKey = "wa:" + chatName.lowercase(Locale.ROOT)
+
+            val imported = parsed.messages.map { message ->
+                // Il nome si cerca sempre: su iOS il media e' citato come "file.jpg (file attached)".
+                val mediaName = WhatsAppArchive.mediaName(message.body)
+                val media = mediaName?.let { extracted.media[WhatsAppArchive.mediaKey(it)] }
+                ImportedMessage(
+                    threadKey = threadKey,
+                    threadTitle = chatName,
+                    sender = message.sender,
+                    outgoing = message.outgoing,
+                    body = message.body,
+                    media = message.media,
+                    mediaName = mediaName,
+                    mediaPath = media?.file?.absolutePath,
+                    mediaSha256 = media?.sha256,
+                    mediaBytes = media?.bytes ?: 0L,
+                    system = message.system,
+                    sentAtEpochMs = message.sentAtEpochMs,
+                )
+            }
+            insertMessages("WHATSAPP", file.name, sha, extracted.sourceBytes, imported)
+        }
+
+    /** Import generico (SMS): il chiamante fornisce gia' thread e direzione. */
+    suspend fun importMessages(
+        kind: String,
+        sourceName: String,
+        sourceSha256: String,
+        sourceBytes: Long,
+        messages: List<ImportedMessage>,
+    ): ImportSummary = withContext(Dispatchers.IO) {
+        messageDao.batchByHash(sourceSha256)?.let { existing ->
+            return@withContext ImportSummary(
+                kind = existing.kind,
+                sourceName = existing.sourceName,
+                sourceSha256 = sourceSha256,
+                batchId = existing.id,
+                inserted = 0,
+                skippedDuplicates = existing.entryCount,
+                media = 0,
+                system = 0,
+                firstAtEpochMs = null,
+                lastAtEpochMs = null,
+            )
+        }
+        insertMessages(kind, sourceName, sourceSha256, sourceBytes, messages)
+    }
+
+    private suspend fun insertMessages(
+        kind: String,
+        sourceName: String,
+        sourceSha256: String,
+        sourceBytes: Long,
+        messages: List<ImportedMessage>,
+    ): ImportSummary {
+        val now = System.currentTimeMillis()
+        val batchId = messageDao.insertBatch(
+            ImportBatchEntity(
+                kind = kind,
+                sourceName = sourceName,
+                sourceSha256 = sourceSha256,
+                sourceBytes = sourceBytes,
+                entryCount = messages.size,
+                importedAtEpochMs = now,
+            ),
+        )
+        val rows = messages.map { message ->
+            MessageEntity(
+                kind = kind,
+                threadKey = message.threadKey,
+                threadTitle = message.threadTitle,
+                sender = message.sender,
+                outgoing = message.outgoing,
+                body = message.body,
+                media = message.media,
+                mediaName = message.mediaName,
+                mediaPath = message.mediaPath,
+                mediaSha256 = message.mediaSha256,
+                mediaBytes = message.mediaBytes,
+                system = message.system,
+                sentAtEpochMs = message.sentAtEpochMs,
+                importId = batchId,
+                fingerprint = ForensicHasher.sha256(
+                    (
+                        "$kind|${message.threadKey}|${message.sentAtEpochMs}|" +
+                            "${message.sender.orEmpty()}|${message.outgoing}|${message.body}"
+                        ).toByteArray(Charsets.UTF_8),
+                ),
+                labels = "",
+                createdAtEpochMs = now,
+            )
+        }
+        val inserted = messageDao.insertAll(rows).count { it > 0L }
+        return ImportSummary(
+            kind = kind,
+            sourceName = sourceName,
+            sourceSha256 = sourceSha256,
+            batchId = batchId,
+            inserted = inserted,
+            skippedDuplicates = rows.size - inserted,
+            media = rows.count { it.mediaPath != null },
+            system = rows.count { it.system },
+            firstAtEpochMs = rows.minOfOrNull { it.sentAtEpochMs },
+            lastAtEpochMs = rows.maxOfOrNull { it.sentAtEpochMs },
+        )
+    }
+
+    suspend fun delete(id: Long) = dao.deleteById(id)
+}

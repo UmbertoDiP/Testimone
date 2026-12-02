@@ -1,0 +1,17 @@
+{
+  "live_title": "Brīvs ieraksts",
+  "live_entry_hint": "Ieraksti sarunu dzīvē, arī ar izslēgtu ekrānu.",
+  "live_screen_title": "Diktofons",
+  "live_intro": "Ieraksti sarunu dzīvē, bez zvana. Tas paliek telefonā un nonāk reģistrā kā citi ieraksti.",
+  "live_name_label": "Ieraksta nosaukums",
+  "live_name_hint": "Saruna ar priekšnieku",
+  "live_start": "Sākt ierakstīšanu",
+  "live_stop": "Apturēt un saglabāt",
+  "live_active": "Notiek ierakstīšana",
+  "live_parts": "Saglabātās daļas: %1$d",
+  "live_chunk_note": "Ik pēc desmit minūtēm ieraksts tiek saglabāts daļās: ja lietotne aizveras, tu nezaudē visu.",
+  "live_consent": "Ieraksti tikai sarunas, kurās piedalies, un ievēro savas valsts noteikumus.",
+  "live_past": "Ierakstītās sarunas",
+  "live_empty": "Nav ierakstu: pirmais, ko ierakstīsi, parādīsies šeit.",
+  "live_pin_needed": "Atbloķē maiņu ar PIN, lai varētu ierakstīt."
+}

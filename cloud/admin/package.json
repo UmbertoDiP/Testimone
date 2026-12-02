@@ -1,0 +1,6 @@
+{
+  "name": "testimone-admin",
+  "private": true,
+  "type": "module",
+  "description": "Pannello admin statico di Testimone (mappa + motore, nessuna dipendenza)."
+}

@@ -1,0 +1,17 @@
+{
+  "live_title": "Slobodno snimanje",
+  "live_entry_hint": "Snimi razgovor uživo, i kada je ekran isključen.",
+  "live_screen_title": "Snimač",
+  "live_intro": "Snimi razgovor uživo, bez poziva. Ostaje na telefonu i u dnevniku se pojavljuje među ostalim unosima.",
+  "live_name_label": "Naziv snimanja",
+  "live_name_hint": "Razgovor sa šefom",
+  "live_start": "Pokreni snimanje",
+  "live_stop": "Zaustavi i sačuvaj",
+  "live_active": "Snimanje je u toku",
+  "live_parts": "Sačuvani delovi: %1$d",
+  "live_chunk_note": "Svakih deset minuta snimanje se čuva u deo: ako se aplikacija zatvori, ne gubiš sve.",
+  "live_consent": "Snimaj samo razgovore u kojima učestvuješ i u skladu s pravilima svoje zemlje.",
+  "live_past": "Sačuvana snimanja",
+  "live_empty": "Nema snimanja: prvo koje snimiš pojavljuje se ovde.",
+  "live_pin_needed": "Otključaj smenu PIN-om da bi snimao."
+}

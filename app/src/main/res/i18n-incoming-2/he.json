@@ -1,0 +1,12 @@
+{
+  "messages_title": "הודעות",
+  "messages_day_subtitle": "רק ההודעות של היום הזה",
+  "messages_import_whatsapp": "ייבא WhatsApp",
+  "messages_import_sms": "ייבא SMS",
+  "messages_hint": "WhatsApp מיובא מקובץ ייצוא של השיחה (ייצוא שיחה). הודעות SMS מגיעות רק מאנשי הקשר שנבחרו למשמרת.",
+  "messages_empty": "לא יובאו הודעות",
+  "messages_empty_hint": "ייבא קובץ ייצוא של WhatsApp או את הודעות ה-SMS של אנשי הקשר שנבחרו: הן נשארות בטלפון, עם תאריך ושעה.",
+  "messages_system": "מערכת",
+  "messages_media_only": "מדיה בלבד",
+  "messages_media": "מדיה: %1$s"
+}

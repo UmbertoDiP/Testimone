@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Überspringen",
+  "guide_back": "Zurück",
+  "guide_next": "Weiter",
+  "guide_start": "Starten",
+  "guide_step": "Schritt %1$d von %2$d",
+  "guide_one_title": "Willkommen bei Testimone",
+  "guide_one_body": "Zeichnet die Anrufe deiner Schicht auf und behält alles auf dem Telefon. Keine Cloud-Pflicht, kein Konto.",
+  "guide_two_title": "Was dich erwartet",
+  "guide_two_body": "Das Protokoll ist ein Kalender: Wähle einen Tag, sieh die Einträge nach Kontakt getrennt, höre zu und wähle aus. Das Archiv behält die Jahre.",
+  "guide_three_title": "Die PIN",
+  "guide_three_body": "Die PIN dient nur zum Starten und Beenden der Schicht. Sie verschlüsselt keine Dateien und ist für den Export nicht nötig.",
+  "guide_four_title": "Auch Nachrichten",
+  "guide_four_body": "Importiere den Export eines WhatsApp-Chats oder die SMS der gewählten Kontakte: Sie landen am selben Tag wie die Anrufe.",
+  "guide_five_title": "Den Beweis mitnehmen",
+  "guide_five_body": "Wähle einen Tag oder einen Kontakt und nutze „Mitnehmen“: Du erhältst ein ZIP mit Audio, CSV, JSON und Manifest der Hashwerte.",
+  "guide_action_targets": "Wähle die Kontakte zum Aufnehmen"
+}

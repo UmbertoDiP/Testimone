@@ -1,0 +1,12 @@
+{
+  "messages_title": "Žinutės",
+  "messages_day_subtitle": "Tik šios dienos žinutės",
+  "messages_import_whatsapp": "Importuoti WhatsApp",
+  "messages_import_sms": "Importuoti SMS",
+  "messages_hint": "WhatsApp importuojamas iš pokalbio eksporto (Eksportuoti pokalbį). SMS gaunami tik iš kontaktų, pasirinktų pamainai.",
+  "messages_empty": "Nėra importuotų žinučių",
+  "messages_empty_hint": "Importuokite WhatsApp eksportą arba pasirinktų kontaktų SMS: jie lieka telefone, su data ir laiku.",
+  "messages_system": "Sistema",
+  "messages_media_only": "Tik medija",
+  "messages_media": "Medija: %1$s"
+}

@@ -1,0 +1,18 @@
+{
+  "guide_skip": "Passer",
+  "guide_back": "Retour",
+  "guide_next": "Suivant",
+  "guide_start": "Commencer",
+  "guide_step": "Étape %1$d sur %2$d",
+  "guide_one_title": "Bienvenue dans Testimone",
+  "guide_one_body": "Enregistre les appels du poste et garde tout sur le téléphone. Aucun cloud obligatoire, aucun compte.",
+  "guide_two_title": "Ce que vous trouverez",
+  "guide_two_body": "Le registre est un calendrier : choisissez un jour, voyez les entrées regroupées par contact, écoutez et sélectionnez. Les archives gardent les années.",
+  "guide_three_title": "Le PIN",
+  "guide_three_body": "Le PIN sert uniquement à démarrer et arrêter le poste. Il ne chiffre pas les fichiers et n’est pas nécessaire pour les exporter.",
+  "guide_four_title": "Les messages aussi",
+  "guide_four_body": "Importez l’export d’une discussion WhatsApp ou les SMS des contacts choisis : ils rejoignent la même journée que les appels.",
+  "guide_five_title": "Emportez la preuve",
+  "guide_five_body": "Sélectionnez un jour ou un contact et utilisez « À emporter » : vous obtenez un ZIP avec l’audio, le CSV, le JSON et le manifeste des empreintes.",
+  "guide_action_targets": "Choisissez les contacts à enregistrer"
+}

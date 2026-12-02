@@ -1,0 +1,185 @@
+package com.genoma.shiftrecorder.data.vault
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+@Database(
+    entities = [
+        RecordingEntity::class,
+        RecordingTargetEntity::class,
+        MessageEntity::class,
+        ImportBatchEntity::class,
+        FolderEntity::class,
+        FolderContactEntity::class,
+    ],
+    version = 6,
+    exportSchema = false,
+)
+abstract class VaultDatabase : RoomDatabase() {
+
+    abstract fun recordingDao(): RecordingDao
+
+    abstract fun recordingTargetDao(): RecordingTargetDao
+
+    abstract fun messageDao(): MessageDao
+
+    abstract fun folderDao(): FolderDao
+
+    companion object {
+        private const val DB_NAME = "shift-vault.db"
+
+        /** Aggiunge la tabella dei soggetti da registrare senza perdere le registrazioni esistenti. */
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `recording_targets` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`normalizedNumber` TEXT NOT NULL, " +
+                        "`displayName` TEXT, " +
+                        "`source` TEXT NOT NULL, " +
+                        "`createdAtEpochMs` INTEGER NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_recording_targets_normalizedNumber` " +
+                        "ON `recording_targets` (`normalizedNumber`)",
+                )
+            }
+        }
+
+        /**
+         * Aggiunge le etichette alle registrazioni esistenti: colonna vuota, nessun dato
+         * perso. Le etichette non decidono mai cosa cancellare, servono a ritrovare.
+         */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `recordings` ADD COLUMN `labels` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /** v4: metadati della chiamata e messaggi importati (WhatsApp/SMS), tutto additivo. */
+        /** v5: registratore libero, gruppo e titolo della sessione. Tutto additivo. */
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `recordings` ADD COLUMN `liveGroupId` TEXT")
+                db.execSQL("ALTER TABLE `recordings` ADD COLUMN `liveTitle` TEXT")
+            }
+        }
+
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `recordings` ADD COLUMN `callType` TEXT NOT NULL DEFAULT 'UNKNOWN'")
+                db.execSQL("ALTER TABLE `recordings` ADD COLUMN `simSlot` INTEGER NOT NULL DEFAULT -1")
+                db.execSQL("ALTER TABLE `recordings` ADD COLUMN `phoneAccount` TEXT")
+                db.execSQL("ALTER TABLE `recordings` ADD COLUMN `metadataJson` TEXT NOT NULL DEFAULT '{}'")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `messages` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`kind` TEXT NOT NULL, " +
+                        "`threadKey` TEXT NOT NULL, " +
+                        "`threadTitle` TEXT NOT NULL, " +
+                        "`sender` TEXT, " +
+                        "`outgoing` INTEGER NOT NULL, " +
+                        "`body` TEXT NOT NULL, " +
+                        "`media` INTEGER NOT NULL, " +
+                        "`mediaName` TEXT, " +
+                        "`mediaPath` TEXT, " +
+                        "`mediaSha256` TEXT, " +
+                        "`mediaBytes` INTEGER NOT NULL, " +
+                        "`system` INTEGER NOT NULL, " +
+                        "`sentAtEpochMs` INTEGER NOT NULL, " +
+                        "`importId` INTEGER NOT NULL, " +
+                        "`fingerprint` TEXT NOT NULL, " +
+                        "`labels` TEXT NOT NULL, " +
+                        "`createdAtEpochMs` INTEGER NOT NULL)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_sentAtEpochMs` ON `messages` (`sentAtEpochMs`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_threadKey` ON `messages` (`threadKey`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_importId` ON `messages` (`importId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_kind` ON `messages` (`kind`)")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_messages_fingerprint` ON `messages` (`fingerprint`)",
+                )
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `import_batches` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`kind` TEXT NOT NULL, " +
+                        "`sourceName` TEXT NOT NULL, " +
+                        "`sourceSha256` TEXT NOT NULL, " +
+                        "`sourceBytes` INTEGER NOT NULL, " +
+                        "`entryCount` INTEGER NOT NULL, " +
+                        "`importedAtEpochMs` INTEGER NOT NULL)",
+                )
+            }
+        }
+
+        /**
+         * v6: fascicoli per committente. Additiva: chi aggiorna ritrova tutto nel fascicolo
+         * predefinito, che viene creato qui per non lasciare voci senza casa.
+         */
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `folder` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`colorIndex` INTEGER NOT NULL, " +
+                        "`reserved` INTEGER NOT NULL, " +
+                        "`archived` INTEGER NOT NULL, " +
+                        "`createdAtEpochMs` INTEGER NOT NULL, " +
+                        "`updatedAtEpochMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_folder_archived` ON `folder` (`archived`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_folder_name` ON `folder` (`name`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `folder_contact` (" +
+                        "`folderId` TEXT NOT NULL, " +
+                        "`contactKey` TEXT NOT NULL, " +
+                        "`contactKind` TEXT NOT NULL, " +
+                        "`createdAtEpochMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`folderId`, `contactKey`, `contactKind`))",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_folder_contact_contactKey` " +
+                        "ON `folder_contact` (`contactKey`)",
+                )
+                val now = System.currentTimeMillis()
+                db.execSQL(
+                    "INSERT OR IGNORE INTO `folder` " +
+                        "(`id`, `name`, `colorIndex`, `reserved`, `archived`, `createdAtEpochMs`, `updatedAtEpochMs`) " +
+                        "VALUES ('folder_default_main', 'Lavoro principale', 1, 0, 0, $now, $now)",
+                )
+            }
+        }
+
+        /** Migrazioni in un unico punto: l'app e i test di migrazione usano le stesse. */
+        fun migrations(): Array<Migration> = arrayOf(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+        )
+
+        @Volatile
+        private var instance: VaultDatabase? = null
+
+        fun get(context: Context): VaultDatabase =
+            instance ?: synchronized(this) {
+                instance ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    VaultDatabase::class.java,
+                    DB_NAME,
+                )
+                    .addMigrations(*migrations())
+                    .build()
+                    .also { instance = it }
+            }
+    }
+}

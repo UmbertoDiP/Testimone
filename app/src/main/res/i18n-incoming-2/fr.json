@@ -1,0 +1,12 @@
+{
+  "messages_title": "Messages",
+  "messages_day_subtitle": "Uniquement les messages de ce jour",
+  "messages_import_whatsapp": "Importer WhatsApp",
+  "messages_import_sms": "Importer les SMS",
+  "messages_hint": "WhatsApp s’importe depuis l’export de la discussion (Exporter la discussion). Les SMS arrivent seulement des contacts choisis pour le poste.",
+  "messages_empty": "Aucun message importé",
+  "messages_empty_hint": "Importez un export WhatsApp ou les SMS des contacts choisis : ils restent sur le téléphone, avec la date et l’heure.",
+  "messages_system": "Système",
+  "messages_media_only": "Médias uniquement",
+  "messages_media": "Médias : %1$s"
+}

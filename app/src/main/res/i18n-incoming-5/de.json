@@ -1,0 +1,17 @@
+{
+  "live_title": "Freie Aufnahme",
+  "live_entry_hint": "Nimm ein Gespräch live auf, auch bei ausgeschaltetem Bildschirm.",
+  "live_screen_title": "Rekorder",
+  "live_intro": "Nimmt ein Gespräch live auf, ohne Anruf. Die Aufnahme bleibt auf dem Telefon und landet wie die anderen Einträge im Protokoll.",
+  "live_name_label": "Name der Aufnahme",
+  "live_name_hint": "Gespräch mit dem Chef",
+  "live_start": "Aufnahme starten",
+  "live_stop": "Stoppen und speichern",
+  "live_active": "Aufnahme läuft",
+  "live_parts": "Gespeicherte Teile: %1$d",
+  "live_chunk_note": "Alle zehn Minuten wird die Aufnahme als Teil gespeichert: wenn die App sich schließt, verlierst du nicht alles.",
+  "live_consent": "Nimm nur Gespräche auf, an denen du teilnimmst, und im Rahmen der Regeln deines Landes.",
+  "live_past": "Bisherige Aufnahmen",
+  "live_empty": "Keine Aufnahme: die erste, die du aufnimmst, erscheint hier.",
+  "live_pin_needed": "Entsperre die Schicht mit der PIN, um aufzunehmen."
+}

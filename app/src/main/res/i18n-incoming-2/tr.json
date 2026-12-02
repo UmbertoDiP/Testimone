@@ -1,0 +1,12 @@
+{
+  "messages_title": "Mesajlar",
+  "messages_day_subtitle": "Yalnızca bu günün mesajları",
+  "messages_import_whatsapp": "WhatsApp’ı içe aktar",
+  "messages_import_sms": "SMS’leri içe aktar",
+  "messages_hint": "WhatsApp, sohbetin dışa aktarımıyla içe aktarılır (Sohbeti dışa aktar). SMS’ler yalnızca vardiya için seçtiğin kişilerden gelir.",
+  "messages_empty": "İçe aktarılmış mesaj yok",
+  "messages_empty_hint": "Bir WhatsApp dışa aktarımını ya da seçtiğin kişilerin SMS’lerini içe aktar: telefonda kalır, tarih ve saatle birlikte.",
+  "messages_system": "Sistem",
+  "messages_media_only": "Yalnızca medya",
+  "messages_media": "Medya: %1$s"
+}

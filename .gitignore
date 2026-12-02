@@ -1,0 +1,40 @@
+*.iml
+.gradle/
+local.properties
+.idea/
+.DS_Store
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+keystore.properties
+/app/release/
+build-debug.log
+build-test.log
+build-e2e.log
+build-release.log
+gradle-info.log
+harness.log
+logcat-e2e.txt
+
+# artefatti locali
+nul
+*.log
+build-*.log
+
+# Materiale di lavoro della traduzione (rigenerabile da strings.xml con scripts/i18n-merge.py)
+app/src/main/res/i18n-incoming/
+app/src/main/res/i18n-source.json
+
+# Compilatore Kotlin
+.kotlin/
+
+# Evidenze di collaudo: contengono dati del dispositivo, mai nel repo pubblico
+docs/audit/
+docs/DEV-LOGIN.md
+forge/
+*.log
