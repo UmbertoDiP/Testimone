@@ -38,3 +38,12 @@ docs/audit/
 docs/DEV-LOGIN.md
 forge/
 *.log
+
+# Documenti interni: restano sul disco, non nel repo pubblico
+docs/*
+!docs/ARCHITECTURE.md
+!docs/CONTRATTO-DESIGN.md
+!docs/REQUISITI-ARCHIVIO.md
+!docs/REQUISITI-CALENDARIO.md
+!docs/REQUISITI-MESSAGGI-CLOUD.md
+!docs/REQUISITI-PIN.md
