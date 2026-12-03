@@ -10,6 +10,8 @@
 // ONESTA' (regola 80.4): se un binding manca o una tabella non esiste, la risposta e' un ERRORE
 // esplicito con `reason`. Mai uno zero che sembra un dato.
 
+import { handleTrackPost, queryTrackSummary } from './track.js';
+
 const PRODUCT = 'testimone';
 const API_VERSION = 1;
 
@@ -503,6 +505,7 @@ export async function panelState(env = {}) {
   const bak = await backupsList(env);
   const ver = await queryAll(env, 'SELECT channel, version, build, published_at, min_supported FROM versions ORDER BY published_at DESC LIMIT 50');
   const inc = await queryAll(env, 'SELECT id, code, severity, status, occurrences, first_seen_at, last_seen_at FROM incidents ORDER BY last_seen_at DESC LIMIT 100');
+  const trk = await queryTrackSummary(env, { ownerKey: '', isAdmin: true }, null, null);
 
   const quotaBytes = num(env.STORAGE_QUOTA_BYTES) || 0;
   const usedPct = quotaBytes > 0 ? Math.round((s.backups.bytes / quotaBytes) * 1000) / 1000 : null;
@@ -520,6 +523,27 @@ export async function panelState(env = {}) {
       rows: (bak.ok ? bak.rows : []).slice(0, 10).map((b) => ({ quando: b.creato, cosa: 'backup ' + b.stato, esito: b.stato })),
       generatedAt: s.generatedAt,
     }, 'D1 backups (ultime 10 righe)'),
+    trk.status === 200 && trk.body && trk.body.ok ? section('tracking', {
+      calls: trk.body.totals.calls,
+      minutes: Math.round(trk.body.totals.callsSeconds / 60),
+      messages: trk.body.totals.messages,
+      media: trk.body.totals.media,
+      lastEvent: trk.body.totals.lastEventMs
+        ? new Date(trk.body.totals.lastEventMs).toISOString().replace('T', ' ').slice(0, 16)
+        : null,
+      rows: (trk.body.days || []).map((d) => ({
+        day: d.day,
+        calls: d.calls,
+        minutes: Math.round(d.callsSeconds / 60),
+        messages: d.messages,
+        media: d.media,
+        lastEvent: d.lastEventMs
+          ? new Date(d.lastEventMs).toISOString().replace('T', ' ').slice(0, 16)
+          : '-',
+      })),
+      generatedAt: new Date().toISOString(),
+    }, 'D1 track_daily (contatori aggregati: zero PII)')
+      : unavailableSection('tracking', 'D1 track_daily', trk.body?.reason || 'lettura fallita'),
     acc.ok ? section('accounts', { total: s.accounts.total, suspended: s.accounts.suspended, rows: acc.rows }, 'D1 accounts')
       : unavailableSection('accounts', 'D1 accounts', acc.reason),
     bak.ok ? section('backups', { total: s.backups.total, bytes: s.backups.bytes, failed24h: s.backups.failed24h, unverified: s.backups.unverified, rows: bak.rows }, 'D1 backups')
@@ -722,6 +746,12 @@ export default {
         const r = await backupCreate(request, env, gate);
         return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
       }
+      if (path === '/api/track') {
+        const gate = await requireAccount(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        const r = await handleTrackPost(request, env, { ownerKey: gate.subject, isAdmin: gate.role === 'admin' });
+        return json(r.body, r.status);
+      }
       if (path === '/api/auth/google') {
         const r = await authGoogle(request, env);
         if (!r.ok) return fail(r.status || 401, r.code || 'auth_failed', r.reason || 'accesso non riuscito');
@@ -733,7 +763,7 @@ export default {
           email_masked: r.email_masked,
         });
       }
-      return fail(405, 'method_not_allowed', 'POST ammesso solo su /api/auth/google');
+      return fail(405, 'method_not_allowed', 'POST ammesso solo su /api/auth/google e /api/track');
     }
     if (request.method === 'PUT') {
       const blobPut = /^\/api\/backups\/([A-Za-z0-9_-]{1,64})\/blob$/.exec(path);
@@ -781,6 +811,15 @@ export default {
       if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
       const r = await daysList(env, gate.role === 'admin' ? null : gate.subject);
       return r.ok ? json({ ok: true, days: r.days }) : fail(r.status || 502, r.code || 'days_unavailable', r.reason || 'lettura fallita');
+    }
+
+    if (path === '/api/track') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const from = url.searchParams.get('from');
+      const to = url.searchParams.get('to');
+      const r = await queryTrackSummary(env, { ownerKey: gate.subject, isAdmin: gate.role === 'admin' }, from, to);
+      return json(r.body, r.status);
     }
 
     if (path === '/' || path === '/api' || path === '/api/health') return json(health(env));

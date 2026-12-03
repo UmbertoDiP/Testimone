@@ -6,6 +6,9 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.genoma.shiftrecorder.data.vault.wallet.CoinTransactionEntity
+import com.genoma.shiftrecorder.data.vault.wallet.CoinWalletDao
+import com.genoma.shiftrecorder.data.vault.wallet.CoinWalletEntity
 
 @Database(
     entities = [
@@ -15,8 +18,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ImportBatchEntity::class,
         FolderEntity::class,
         FolderContactEntity::class,
+        CoinWalletEntity::class,
+        CoinTransactionEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class VaultDatabase : RoomDatabase() {
@@ -28,6 +33,8 @@ abstract class VaultDatabase : RoomDatabase() {
     abstract fun messageDao(): MessageDao
 
     abstract fun folderDao(): FolderDao
+
+    abstract fun coinWalletDao(): CoinWalletDao
 
     companion object {
         private const val DB_NAME = "shift-vault.db"
@@ -158,6 +165,36 @@ abstract class VaultDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v7: wallet monete e registro transazioni idempotenti. Tutto additivo, nessuna
+         * tabella esistente modificata.
+         */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `coin_wallet` (" +
+                        "`ownerKey` TEXT PRIMARY KEY NOT NULL, " +
+                        "`balance` INTEGER NOT NULL DEFAULT 0, " +
+                        "`unlimited` INTEGER NOT NULL DEFAULT 0, " +
+                        "`updatedAtEpochMs` INTEGER NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `coin_transactions` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`ownerKey` TEXT NOT NULL, " +
+                        "`amount` INTEGER NOT NULL, " +
+                        "`reason` TEXT NOT NULL, " +
+                        "`idempotencyKey` TEXT NOT NULL, " +
+                        "`importSha256` TEXT, " +
+                        "`createdAtEpochMs` INTEGER NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_coin_transactions_ownerKey_idempotencyKey` " +
+                        "ON `coin_transactions` (`ownerKey`, `idempotencyKey`)",
+                )
+            }
+        }
+
         /** Migrazioni in un unico punto: l'app e i test di migrazione usano le stesse. */
         fun migrations(): Array<Migration> = arrayOf(
             MIGRATION_1_2,
@@ -165,6 +202,7 @@ abstract class VaultDatabase : RoomDatabase() {
             MIGRATION_3_4,
             MIGRATION_4_5,
             MIGRATION_5_6,
+            MIGRATION_6_7,
         )
 
         @Volatile
@@ -183,3 +221,4 @@ abstract class VaultDatabase : RoomDatabase() {
             }
     }
 }
+

@@ -140,11 +140,15 @@ test('gate admin: vale anche per /api/state e /api/backups', async () => {
 test('panelState: compone le sezioni del pannello con email mascherata e hash ridotto', async () => {
   const st = await panelState(fakeEnv());
   assert.equal(st.ok, true);
-  assert.equal(st.sections.length, 9);
+  assert.equal(st.sections.length, 10);
   const ids = st.sections.map((s) => s.id);
-  for (const id of ['service', 'storage', 'activity', 'accounts', 'backups', 'backupPolicy', 'versions', 'incidents', 'incidentPolicy']) {
+  for (const id of ['service', 'storage', 'activity', 'tracking', 'accounts', 'backups', 'backupPolicy', 'versions', 'incidents', 'incidentPolicy']) {
     assert.ok(ids.includes(id), id);
   }
+  const tracking = st.sections.find((s) => s.id === 'tracking');
+  assert.equal(tracking.status, 'ok');
+  assert.equal(tracking.data.calls, 0);
+  assert.equal(tracking.data.messages, 0);
   const accounts = st.sections.find((s) => s.id === 'accounts');
   assert.equal(accounts.status, 'ok');
   assert.ok(accounts.data.rows.every((r) => !String(r.account).includes('@example.com')));

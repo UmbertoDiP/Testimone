@@ -110,6 +110,22 @@ export const SECTIONS_MAP = {
       labels: { quando: 'quando', cosa: 'cosa', esito: 'esito' },
       // Nessuna regola: non c'e' una soglia su "ultime attivita"; la freschezza la copre la staleness.
     },
+    {
+      id: 'tracking',
+      title: 'Tracciamento',
+      icon: 'activity',
+      tab: 'panoramica',
+      order: 25,
+      wide: true,
+      renderer: 'generic',
+      source: 'D1 track_daily (contatori aggregati: chiamate, secondi, messaggi, media; zero PII)',
+      reasonPath: 'reason',
+      labels: {
+        calls: 'chiamate', minutes: 'minuti', messages: 'messaggi', media: 'media',
+        lastEvent: 'ultimo evento', day: 'giorno', generatedAt: 'letto',
+      },
+      // Nessuna soglia: un giorno senza traffico non e' un guasto. Fonte assente = unavailable.
+    },
 
     {
       id: 'accounts',

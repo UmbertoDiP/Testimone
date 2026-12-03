@@ -19,18 +19,36 @@ object CloudBackupScheduler {
 
     private const val PERIODIC = "testimone-cloud-backup"
     private const val ONCE = "testimone-cloud-backup-now"
+    private const val TRACK_PERIODIC = "testimone-cloud-track"
+    private const val TRACK_ONCE = "testimone-cloud-track-now"
 
     fun schedule(context: Context) {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
         val request = PeriodicWorkRequestBuilder<CloudBackupWorker>(6, TimeUnit.HOURS)
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .build(),
-            )
+            .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
             .build()
         WorkManager.getInstance(context)
             .enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+        scheduleTrack(context, constraints)
+    }
+
+    /** Tracciamento aggregato: una volta al giorno, stessa rete e stesso consenso del backup. */
+    private fun scheduleTrack(context: Context, constraints: Constraints) {
+        val request = PeriodicWorkRequestBuilder<CloudTrackWorker>(24, TimeUnit.HOURS)
+            .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
+            .build()
+        WorkManager.getInstance(context)
+            .enqueueUniquePeriodicWork(TRACK_PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+        // Un giro SUBITO all'avvio (idempotente lato Worker): i totali di oggi non aspettano 24h.
+        val now = OneTimeWorkRequestBuilder<CloudTrackWorker>()
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork(TRACK_ONCE, ExistingWorkPolicy.REPLACE, now)
     }
 
     fun runNow(context: Context) {
@@ -48,5 +66,7 @@ object CloudBackupScheduler {
     fun cancel(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)
         WorkManager.getInstance(context).cancelUniqueWork(ONCE)
+        WorkManager.getInstance(context).cancelUniqueWork(TRACK_PERIODIC)
+        WorkManager.getInstance(context).cancelUniqueWork(TRACK_ONCE)
     }
 }

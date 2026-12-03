@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.2",
-  "builtAt": "2026-12-03T17:40:00Z",
+  "version": "0.1.3",
+  "builtAt": "2026-12-03T21:10:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Login Google admin, contrasto AA 6.44, tab 44px, proxy API assoluto."
+  "notes": "Sezione Tracciamento (chiamate, minuti, messaggi, media, ultimo evento) dal D1 track_daily, senza PII."
 }
