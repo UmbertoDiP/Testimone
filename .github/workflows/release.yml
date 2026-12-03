@@ -103,6 +103,9 @@ jobs:
           (cd out && sha256sum ./*.apk > SHA256SUMS.txt)
           cat out/SHA256SUMS.txt
 
+      - name: Security scan (segreti e PII)
+        run: node scripts/security-scan.mjs --ref HEAD --apk "$(find out -name '*.apk' | head -n 1)"
+
       - name: Pubblica la release
         uses: softprops/action-gh-release@v2
         with:
