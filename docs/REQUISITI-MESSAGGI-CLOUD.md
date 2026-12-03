@@ -94,3 +94,24 @@ dei moduli Genoma (auth, Sentry/error-tracker, alerts, UI, dashboard) senza risc
 Domande ancora aperte (owner, una sola volta): dominio ufficiale; pacchetti monete; costo per 1.000
 messaggi/10 min audio; omaggio iniziale; cosa fare dell'audio dopo 7 giorni; UX import (una chat alla
 volta o tutte); orario del digest giornaliero.
+
+---
+
+## Stato implementazione — tracking totali cloud (R-895, 2026-12-03)
+
+- **D1**: `track_daily` (owner_key, day, calls, calls_seconds, messages, media, last_event_ms)
+  + `track_idempotency` (owner_key, idempotency_key). Migrazione `cloud/worker/migrations/0002_track.sql`
+  additiva: nessuna tabella esistente toccata, zero PII.
+- **Worker** (`testimone-api` 0.1.1): `POST /api/track` (auth account, upsert monotono con `MAX`,
+  dedup su `idempotencyKey`) e `GET /api/track?from&to` (admin vede tutti gli owner, utente solo se
+  stesso). `/api/state` espone la sezione `tracking` (ultimi 30 giorni) senza endpoint client nuovi.
+- **App** (0.11.2): `CloudTrackWorker` (`CoroutineWorker`, 24h + run immediato all'avvio) legge SOLO
+  aggregati dal vault (`COUNT(*)`/`SUM(durationMs)` per giorno, mai contenuti), usa la stessa sessione
+  Bearer del backup, rispetta consenso opt-in. `idempotencyKey = "track:<ownerHash>:<day>:<calls>-<messages>"`.
+- **Pannello** (0.1.3): sezione **Tracciamento** con chiamate, minuti, messaggi, media, ultimo evento
+  e tabella per giorno; responsive 360/390/768/1440, light/dark, nessun elemento flottante interattivo.
+- **Prova in produzione**: `/api/state` -> `{"calls":1,"minutes":1,"messages":4,"media":1}` (3 dic 2026,
+  ultimo evento 15:33 UTC); backup D1 22 file / 0,5 MB. Test: Worker 38/38, vault 115/115, APK debug e
+  release verdi. Commit `9e8471e`.
+- **Nota**: la prova VOICE_CALL reale resta un gate umano (l'owner chiama il Nothing; nessuna chiamata
+  in uscita, regola 191).
