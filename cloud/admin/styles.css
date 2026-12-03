@@ -2,7 +2,7 @@
    Palette LavoraUnBot + dark derivato (valori = shared/theme.mjs, un test fallisce se divergono).
    Regole UX (wireframe v2.1 §B-C): ritmo 4/8/12/16/24/32; card radius 14; ombra solo in dark;
    numeri tabular; stato mai solo colore (pill icona+parola); header sticky 56px; tabelle con header
-   sticky e righe 44px; niente flottanti; focus visibile; target 40px (44 su mobile); movimento
+   sticky e righe 44px; niente flottanti; focus visibile; target 44px a OGNI breakpoint (desktop incluso); movimento
    120-160ms con prefers-reduced-motion. Nessun design system nuovo: solo i token esistenti. */
 :root{
   /* colori (light = base) */
@@ -88,7 +88,7 @@ h1{font-size:20px;line-height:1.2;font-weight:700;margin:0;letter-spacing:.4px}
 .btn.is-error{border-color:var(--na);color:var(--na-text)}
 .btn:focus-visible,.iconbtn:focus-visible,.tab:focus-visible,summary:focus-visible,a:focus-visible,
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-width:40px;
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;
   border-radius:var(--r-md);border:1px solid var(--line);background:var(--panel);color:var(--fg);
   cursor:pointer;padding:0;transition:background .14s ease,border-color .14s ease}
 .iconbtn:active{background:var(--panel2)}
@@ -103,7 +103,7 @@ a.btn.has-gates{border-color:var(--alertline);color:var(--warn);font-weight:700}
 .menu-panel{position:absolute;right:0;top:calc(100% + var(--s2));z-index:30;min-width:220px;
   display:flex;flex-direction:column;padding:var(--s1);border:1px solid var(--line);
   border-radius:var(--r-md);background:var(--panel);box-shadow:var(--shadow)}
-.menu-panel a{display:flex;align-items:center;min-height:40px;padding:0 var(--s3);border-radius:var(--r-sm);
+.menu-panel a{display:flex;align-items:center;min-height:44px;padding:0 var(--s3);border-radius:var(--r-sm);
   color:var(--fg);text-decoration:none;font-size:13px}
 .menu-panel a:active{background:var(--panel2)}
 

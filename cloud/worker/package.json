@@ -2,5 +2,8 @@
   "name": "testimone-api",
   "private": true,
   "type": "module",
-  "description": "Worker API di Testimone (health, stats, accounts, backups, state)."
+  "description": "Worker API di Testimone (health, stats, accounts, backups, versions, state).",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
 }

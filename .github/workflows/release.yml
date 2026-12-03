@@ -127,3 +127,21 @@ jobs:
       - name: Pulizia keystore
         if: always()
         run: rm -f "$GITHUB_WORKSPACE/release.keystore"
+
+      # R-897 — la tabella D1 `versions` restava vuota: qui si registra la versione DAVVERO servita
+      # dal pannello (sorgente cloud/admin/version.json) sul Worker. Il deploy del pannello Pages e'
+      # un passo a parte (oggi manuale, vedi cloud/README.md §4): dopo quel deploy l'admin lancia lo
+      # stesso script, `scripts/register-version.mjs`. Secret richiesto: TESTIMONE_ADMIN_TOKEN
+      # (sessione admin del prodotto). MAI il valore nel repo: solo il nome, letto dai GitHub Secrets.
+      - name: Registra la versione servita (D1 versions)
+        env:
+          TESTIMONE_ADMIN_TOKEN: ${{ secrets.TESTIMONE_ADMIN_TOKEN }}
+          TESTIMONE_API_URL: ${{ vars.TESTIMONE_API_URL }}
+        run: |
+          set -uo pipefail
+          API="${TESTIMONE_API_URL:-https://testimone-api.dipuortoumberto.workers.dev}"
+          if [ -z "${TESTIMONE_ADMIN_TOKEN}" ]; then
+            echo "TESTIMONE_ADMIN_TOKEN assente: la versione servita non viene registrata (fail-closed)." >&2
+            exit 1
+          fi
+          node scripts/register-version.mjs --api "$API"

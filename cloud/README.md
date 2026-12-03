@@ -115,6 +115,8 @@ Tema: `?theme=dark` / `?theme=light` oppure il tasto in header (scelta salvata).
 | `GET /api/accounts` | **admin** | righe account con **email mascherata** (`m***@e***.com`) |
 | `GET /api/backups` | **admin** | metadati backup; `sha256` solo come prefisso; nessun ciphertext |
 | `GET /api/state` | **admin** | snapshot completo per il pannello (`summary` + 9 `sections`) |
+| `POST /api/versions` | **admin** | registra la versione servita: `{channel, version, build, publishedAt, minSupported}`. Idempotente su `(channel, version)`: 201 alla prima riga, 200 con `duplicate:true` se esiste gia'. |
+| `GET /api/versions` | **admin** | ultime 50 versioni registrate (piu' recenti prima); serve alla verifica a 2 segnali del passo di release |
 
 Fail-closed: binding assente → `502` con `reason`; gate admin non configurato → `501`; token assente →
 `401`. Mai uno zero presentato come dato.
@@ -144,6 +146,11 @@ cd cloud/worker
 npx wrangler d1 create testimone
 npx wrangler d1 execute testimone --local  --file migrations/0001_init.sql
 npx wrangler d1 execute testimone --remote --file migrations/0001_init.sql
+npx wrangler d1 execute testimone --local  --file migrations/0002_track.sql
+npx wrangler d1 execute testimone --remote --file migrations/0002_track.sql
+# R-897: indice unico (channel, version) per l'upsert idempotente di POST /api/versions
+npx wrangler d1 execute testimone --local  --file migrations/0003_versions_unique.sql
+npx wrangler d1 execute testimone --remote --file migrations/0003_versions_unique.sql
 
 # R2 (ciphertext dei backup: il pannello non lo legge mai)
 npx wrangler r2 bucket create testimone-backups
@@ -167,6 +174,23 @@ il deploy con un errore chiaro invece di scrivere sul database sbagliato.
 `incidents` (code, severity, status, occurrences, first_seen_at, last_seen_at).
 `status` usati dal codice: account `active|suspended`; backup `verified|unverified|failed`;
 incidenti `open|fixing|closed` (chiusi = `closed`).
+
+### Registrazione della versione servita (R-897)
+
+La tabella `versions` non si scrive a mano: la popola il passo di release, che legge
+`cloud/admin/version.json` (sorgente unica) e fa `POST /api/versions` sul Worker.
+
+```powershell
+# dopo il deploy del pannello (Pages) e del Worker
+$env:TESTIMONE_ADMIN_TOKEN = (Get-Content "$env:TEMP\opencode\testimone-session.txt" -Raw).Trim()
+node scripts/register-version.mjs            # POST + verifica GET (2 segnali)
+node scripts/register-version.mjs --dry-run  # mostra il corpo, nessun POST
+```
+
+Idempotente su `(channel, version)`: rilanciarlo sulla stessa versione non crea duplicati. In CI lo
+stesso script gira in `.github/workflows/release.yml` (step "Registra la versione servita") col secret
+`TESTIMONE_ADMIN_TOKEN`; il token non si stampa mai. Il deploy del pannello Pages resta un passo a
+parte (non e' in quel workflow): dopo quel deploy si lancia lo script da qui.
 
 ---
 

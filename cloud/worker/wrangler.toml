@@ -22,7 +22,7 @@ binding = "BACKUPS"
 bucket_name = "testimone-backups"
 
 [vars]
-APP_VERSION = "0.1.1"
+APP_VERSION = "0.1.2"
 # Quota dichiarata dello storage per il calcolo `usedPct` (byte). 5 GiB = 5368709120.
 STORAGE_QUOTA_BYTES = "5368709120"
 

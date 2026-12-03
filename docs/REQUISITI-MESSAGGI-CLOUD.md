@@ -115,3 +115,15 @@ volta o tutte); orario del digest giornaliero.
   release verdi. Commit `9e8471e`.
 - **Nota**: la prova VOICE_CALL reale resta un gate umano (l'owner chiama il Nothing; nessuna chiamata
   in uscita, regola 191).
+
+## Stato implementazione — versioni servite (R-897, 2026-12-03)
+
+- **D1 `versions`** ora si popola alla release: `POST /api/versions` (admin-only, 401 anonimo, upsert
+  idempotente su `(channel, version)` con indice unico `0003_versions_unique.sql`) + `GET /api/versions`;
+  modulo `cloud/worker/src/versions.js`, rotta in `cloud/worker/src/index.js`, test 8 casi.
+- **Release**: step in `.github/workflows/release.yml` dopo il deploy del pannello, token admin dal
+  secret GitHub `TESTIMONE_ADMIN_TOKEN` (valore mai nel repo); CLI locale `scripts/register-version.mjs`
+  (legge `cloud/admin/version.json`, POST + verifica GET = 2 segnali, `--dry-run` disponibile).
+- **Prova dalla fonte reale (3 dic 2026)**: registrate `production 0.1.3 (build 103)` e
+  `production 0.1.4 (build 104)`, `/api/state` -> versions.total=2; POST anonimo 401; secondo POST
+  identico -> `duplicate:true` senza nuova riga. Worker 0.1.2, health ok.

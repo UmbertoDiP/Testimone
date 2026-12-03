@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.3",
-  "builtAt": "2026-12-03T17:10:00Z",
+  "version": "0.1.4",
+  "builtAt": "2026-12-03T19:48:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Sezione Tracciamento (chiamate, minuti, messaggi, media, ultimo evento) dal D1 track_daily, senza PII."
+  "notes": "Tap target 44x44 su icone header e voci menu (P3 falco) + registrazione versioni in D1 via POST /api/versions."
 }

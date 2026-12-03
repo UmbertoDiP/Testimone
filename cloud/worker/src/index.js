@@ -11,6 +11,7 @@
 // esplicito con `reason`. Mai uno zero che sembra un dato.
 
 import { handleTrackPost, queryTrackSummary } from './track.js';
+import { handleVersionsPost, queryVersions } from './versions.js';
 
 const PRODUCT = 'testimone';
 const API_VERSION = 1;
@@ -752,6 +753,12 @@ export default {
         const r = await handleTrackPost(request, env, { ownerKey: gate.subject, isAdmin: gate.role === 'admin' });
         return json(r.body, r.status);
       }
+      if (path === '/api/versions') {
+        const gate = await requireAdmin(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        const r = await handleVersionsPost(request, env, { ownerKey: gate.subject, isAdmin: true });
+        return json(r.body, r.status);
+      }
       if (path === '/api/auth/google') {
         const r = await authGoogle(request, env);
         if (!r.ok) return fail(r.status || 401, r.code || 'auth_failed', r.reason || 'accesso non riuscito');
@@ -763,7 +770,7 @@ export default {
           email_masked: r.email_masked,
         });
       }
-      return fail(405, 'method_not_allowed', 'POST ammesso solo su /api/auth/google e /api/track');
+      return fail(405, 'method_not_allowed', 'POST ammesso solo su /api/auth/google, /api/track e /api/versions');
     }
     if (request.method === 'PUT') {
       const blobPut = /^\/api\/backups\/([A-Za-z0-9_-]{1,64})\/blob$/.exec(path);
@@ -819,6 +826,13 @@ export default {
       const from = url.searchParams.get('from');
       const to = url.searchParams.get('to');
       const r = await queryTrackSummary(env, { ownerKey: gate.subject, isAdmin: gate.role === 'admin' }, from, to);
+      return json(r.body, r.status);
+    }
+
+    if (path === '/api/versions') {
+      const gate = await requireAdmin(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await queryVersions(env, { ownerKey: gate.subject, isAdmin: true });
       return json(r.body, r.status);
     }
 
