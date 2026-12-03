@@ -3,6 +3,10 @@
 
     <!-- SMS: solo per importare i messaggi dei contatti scelti, su richiesta esplicita. -->
     <uses-permission android:name="android.permission.READ_SMS" />
+    <!-- La telefono e' opzionale: senza il tag il prodotto non si installa su ChromeOS. -->
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
     <!-- Rete: usata SOLO dopo il consenso esplicito al backup cifrato. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

@@ -78,6 +78,9 @@ jobs:
       - name: Test unitari
         run: bash ./gradlew testDebugUnitTest --no-daemon --console=plain
 
+      - name: Lint (errori bloccanti)
+        run: bash ./gradlew :app:lintDebug --no-daemon --console=plain
+
       - name: Build APK release
         env:
           VERSION_NAME: ${{ steps.version.outputs.name }}

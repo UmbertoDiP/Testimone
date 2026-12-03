@@ -120,6 +120,9 @@ dependencies {
     implementation(project(":engine:audio"))
     implementation(project(":service:shift"))
     implementation(project(":data:vault"))
+    // Il manifest dell'app dichiara ShizukuProvider: la dipendenza va anche qui, non solo
+    // transitiva da :engine:audio, altrimenti lint non vede la classe (MissingClass).
+    implementation(libs.shizuku.provider)
 
     // Moduli locali Testimone Bridge: agganciati automaticamente quando presenti in settings.gradle.kts.
     if (rootProject.findProject(":bridge-api") != null) {
