@@ -55,3 +55,31 @@ l'elenco dei batch importati con il loro SHA-256. Gli audio restano nella stessa
 - Backup: il client cifra con AES-GCM e una chiave derivata dal token + sale locale; il server conserva
   solo ciphertext. L'admin è un elenco in `ADMIN_EMAILS` nei segreti del Worker.
 - La landing e l'informativa privacy vengono aggiornate **prima** del rilascio che introduce la rete.
+
+## Aggiornamento 2026-12-03 — monitoraggio totale, cloud giornaliero, monete, gruppi
+
+Decisioni owner (R-888/R-889, chat madre):
+
+1. **Nessuna chiamata in uscita, mai** (regola permanente 191). La prova si fa solo con una chiamata
+   **in entrata**: l'umano chiama il Nothing e risponde sul Nothing.
+2. **Registrazione totale in entrata**: tutti i contatti + numeri sconosciuti, anonimi, VoIP e SIM.
+   Selezione verificata il 3 dic: 301 contatti + sconosciuti, turno in corso, checklist 7/7.
+3. **WhatsApp tutto**, in due modi: import progressivo oppure immediato consumando **monete virtuali**
+   in base ai messaggi stimati; poi l'utente compra le monete. L'admin ha monete infinite ed e' un
+   utente del prodotto, senza accesso ai dati di altri utenti.
+4. **Retention**: audio **7 giorni**, metadati **12 mesi**. Il cloud conserva solo ciphertext; la
+   decifratura avviene nel browser dell'utente dopo login Google.
+5. **Gruppi lavoro/famiglia/amici**: proposta automatica **locale** (euristiche su nome chat,
+   frequenza, parole chiave, gruppi WhatsApp) + conferma una tantum. Nessun dato a Gemini/fabbro/
+   Sentry o terze parti: il fabbro scrive il codice, non vede i dati.
+6. **Cloud**: pannello web sul dominio dev ufficiale di Testimone, integrato per l'utente; copiato
+   dai moduli Genoma (`@genoma/auth`, dashboard, Worker `testimone-api`). Admin = utente.
+7. **Monete**: modello copiato da Jarvis (`creditsModel` + wallet/ledger D1), chiave Stripe dedicata a
+   Testimone, `402 Out of credits` + modale, nessun addebito reale senza PIN.
+
+Design completo e roadmap F0-F7:
+`docs/superpowers/specs/2026-12-03-testimone-monitoraggio-totale-cloud-design.md`.
+
+Domande ancora aperte (owner, una sola volta): dominio ufficiale; pacchetti monete; costo per 1.000
+messaggi/10 min audio; omaggio iniziale; cosa fare dell'audio dopo 7 giorni; UX import (una chat alla
+volta o tutte); orario del digest giornaliero.
