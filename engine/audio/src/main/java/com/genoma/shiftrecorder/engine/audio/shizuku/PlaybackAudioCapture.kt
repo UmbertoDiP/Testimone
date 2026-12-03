@@ -6,7 +6,9 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
+import android.os.Build
 import android.util.Log
+import androidx.annotation.RequiresApi
 
 /** Gate di piattaforma per la playback capture: richiede Android 13 (API 33). */
 object PlaybackCapturePolicy {
@@ -15,54 +17,29 @@ object PlaybackCapturePolicy {
     fun isSupported(sdkInt: Int): Boolean = sdkInt >= MIN_SDK
 }
 
-/**
- * Cattura del downlink applicativo (VoIP) tramite AudioPolicy nascosta.
- *
- * Tecnica di riferimento: scrcpy (Apache-2.0). AudioMixingRule/AudioPolicy sono API
- * interne, quindi si usano per reflection. Vincoli misurati:
- *  - AudioPolicy.Builder va costruito con Context null (altrimenti EX_SECURITY);
- *  - la cattura della voce richiede setVoiceCommunicationCaptureAllowed(true)
- *    e il permesso shell CAPTURE_VOICE_COMMUNICATION_OUTPUT;
- *  - il formato del mix e' mono 16 kHz PCM 16 bit come il resto della pipeline.
- */
-internal class PlaybackAudioCapture(private val context: Context) {
+internal class PlaybackAudioCapture(private val context: Context? = null) {
 
-    companion object {
-        private const val TAG = "ShiftPlayback"
-    }
+    private var audioRecord: AudioRecord? = null
+    private var audioPolicy: Any? = null
 
-    private var record: AudioRecord? = null
-    private var policy: Any? = null
-
-    fun start(sampleRate: Int, channels: Int): AudioRecord? {
-        if (!PlaybackCapturePolicy.isSupported(android.os.Build.VERSION.SDK_INT)) {
-            Log.w(TAG, "Playback capture non supportata su API ${android.os.Build.VERSION.SDK_INT}")
-            return null
-        }
-        return runCatching { build(sampleRate, channels) }
+    @RequiresApi(Build.VERSION_CODES.Q)
+    fun start(sampleRate: Int, channelMask: Int, audioFormat: Int): Boolean {
+        return runCatching { build(sampleRate, channelMask, audioFormat) }
             .onFailure {
                 Log.e(TAG, "Playback capture non avviata", it)
                 stop()
             }
-            .getOrNull()
-    }
-
-    fun stop() {
-        val current = record
-        record = null
-        runCatching {
-            if (current?.recordingState == AudioRecord.RECORDSTATE_RECORDING) current.stop()
-        }
-        runCatching { current?.release() }
-        unregisterPolicy()
+            .getOrDefault(false)
     }
 
     @SuppressLint("PrivateApi")
-    private fun build(sampleRate: Int, channels: Int): AudioRecord {
+    private fun build(sampleRate: Int, channelMask: Int, audioFormat: Int): Boolean {
+        // AudioMixingRule/AudioMix/AudioPolicy sono API nascoste: si usano solo per reflection (tecnica scrcpy).
         val mixingRuleClass = Class.forName("android.media.audiopolicy.AudioMixingRule")
         val ruleBuilderClass = Class.forName("android.media.audiopolicy.AudioMixingRule\$Builder")
         val mixClass = Class.forName("android.media.audiopolicy.AudioMix")
         val mixBuilderClass = Class.forName("android.media.audiopolicy.AudioMix\$Builder")
+        val policyClass = Class.forName("android.media.audiopolicy.AudioPolicy")
         val policyBuilderClass = Class.forName("android.media.audiopolicy.AudioPolicy\$Builder")
 
         val ruleBuilder = ruleBuilderClass.getConstructor().newInstance()
@@ -91,11 +68,9 @@ internal class PlaybackAudioCapture(private val context: Context) {
         val mixingRule = ruleBuilderClass.getMethod("build").invoke(ruleBuilder)
 
         val outputFormat = AudioFormat.Builder()
-            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setEncoding(audioFormat)
             .setSampleRate(sampleRate)
-            .setChannelMask(
-                if (channels >= 2) AudioFormat.CHANNEL_IN_STEREO else AudioFormat.CHANNEL_IN_MONO,
-            )
+            .setChannelMask(channelMask)
             .build()
 
         val mixBuilder = mixBuilderClass.getConstructor(mixingRuleClass).newInstance(mixingRule)
@@ -111,41 +86,65 @@ internal class PlaybackAudioCapture(private val context: Context) {
             .newInstance(null as Context?)
         policyBuilderClass.getMethod("addMix", mixClass).invoke(policyBuilder, mix)
         val createdPolicy = policyBuilderClass.getMethod("build").invoke(policyBuilder)
+        audioPolicy = createdPolicy
 
-        val policyClass = Class.forName("android.media.audiopolicy.AudioPolicy")
         val register = AudioManager::class.java
             .getDeclaredMethod("registerAudioPolicyStatic", policyClass)
             .apply { isAccessible = true }
         val result = register.invoke(null, createdPolicy) as Int
         if (result != 0) {
+            audioPolicy = null
             throw IllegalStateException("registerAudioPolicyStatic ha restituito $result")
         }
-        policy = createdPolicy
 
         // Il sink e' l'unico modo corretto di ottenere l'AudioRecord per questa policy.
         val createSink = policyClass.getMethod("createAudioRecordSink", mixClass)
-        val audioRecord = createSink.invoke(createdPolicy, mix) as? AudioRecord
+        val recorder = createSink.invoke(createdPolicy, mix) as? AudioRecord
             ?: throw IllegalStateException("createAudioRecordSink ha restituito null")
 
-        if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
-            runCatching { audioRecord.release() }
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+            runCatching { recorder.release() }
             throw IllegalStateException("AudioRecord playback non inizializzato")
         }
 
-        audioRecord.startRecording()
-        record = audioRecord
-        return audioRecord
+        audioRecord = recorder
+        recorder.startRecording()
+        return true
+    }
+
+    fun read(buffer: ByteArray, offset: Int, size: Int): Int {
+        return audioRecord?.read(buffer, offset, size) ?: -1
+    }
+
+    fun stop() {
+        audioRecord?.let { recorder ->
+            try {
+                if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                    recorder.stop()
+                }
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "Errore stop AudioRecord playback", e)
+            } finally {
+                recorder.release()
+            }
+        }
+        audioRecord = null
+        unregisterPolicy()
     }
 
     @SuppressLint("PrivateApi")
     private fun unregisterPolicy() {
-        val current = policy ?: return
-        policy = null
+        val current = audioPolicy ?: return
+        audioPolicy = null
         runCatching {
             val policyClass = Class.forName("android.media.audiopolicy.AudioPolicy")
             val unregister = AudioManager::class.java
                 .getMethod("unregisterAudioPolicyAsyncStatic", policyClass)
             unregister.invoke(null, current)
         }.onFailure { Log.w(TAG, "unregisterAudioPolicyAsyncStatic fallita: ${it.message}") }
+    }
+
+    companion object {
+        private const val TAG = "PlaybackAudioCapture"
     }
 }

@@ -47,3 +47,6 @@ docs/*
 !docs/REQUISITI-CALENDARIO.md
 !docs/REQUISITI-MESSAGGI-CLOUD.md
 !docs/REQUISITI-PIN.md
+
+# Materiale di lavoro del ladro: resta locale, mai nel repo pubblico
+.thief/

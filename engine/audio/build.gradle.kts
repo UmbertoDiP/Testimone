@@ -36,5 +36,8 @@ dependencies {
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
 
+    // Timeout unico della start() Enhanced: il valore vive in :bridge-api, mai duplicato qui.
+    implementation(project(":bridge-api"))
+
     testImplementation(libs.junit)
 }

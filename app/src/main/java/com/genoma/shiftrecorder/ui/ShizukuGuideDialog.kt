@@ -25,7 +25,10 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.genoma.shiftrecorder.BuildConfig
 import com.genoma.shiftrecorder.engine.audio.shizuku.ShizukuGuide
+import com.genoma.testimone.bridge.starter.ServiceStarter
+import android.os.Process
 
 /**
  * Schermata "Motore avanzato" (Testimone Bridge): mostra stato del motore privilegiato,
@@ -46,8 +49,19 @@ fun ShizukuGuideDialog(
     val apkPath = context.applicationInfo.sourceDir
     val packageName = context.packageName
     val adbCommand = remember(apkPath, packageName) {
-        "adb shell CLASSPATH=$apkPath /system/bin/app_process /system/bin " +
-            "com.genoma.testimone.bridge.server.BridgeService --manager=$packageName"
+        // Comando reale del Testimone Bridge in-app, non un'etichetta: stessa forma del motore.
+        ServiceStarter.commandForUserService(
+            appProcess = "app_process64",
+            managerApkPath = apkPath,
+            managerPackageName = packageName,
+            token = "<token>",
+            packageName = packageName,
+            classname = "com.genoma.testimone.bridge.starter.ServiceStarter",
+            processNameSuffix = "ShiftShellAudio",
+            callingUid = Process.myUid(),
+            signerDigests = emptySet(),
+            debug = BuildConfig.DEBUG,
+        )
     }
 
     val statusLabel: String

@@ -3,6 +3,7 @@ package com.genoma.shiftrecorder.engine.audio
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
+import android.media.AudioFormat
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -10,6 +11,9 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import com.genoma.shiftrecorder.engine.audio.shizuku.IShellAudioService
 import com.genoma.shiftrecorder.engine.audio.shizuku.ShizukuShellAudioService
+import com.genoma.testimone.bridge.api.BoundedStart
+import com.genoma.testimone.bridge.api.BridgeBoundedStart
+import com.genoma.testimone.bridge.api.BridgeContract
 import kotlinx.coroutines.suspendCancellableCoroutine
 import rikka.shizuku.Shizuku
 import java.io.File
@@ -87,7 +91,14 @@ class ShizukuShellEngine(context: Context) : CallAudioEngine {
         }
 
         val proxy = try {
-            connect()
+            when (val connectResult = BridgeBoundedStart.await(BridgeContract.START_TIMEOUT_MS) { connect() }) {
+                is BoundedStart.TimedOut -> return EngineStart.Unavailable(
+                    kind,
+                    "Motore Enhanced senza risposta entro ${BridgeContract.START_TIMEOUT_MS / 1000}s: passo allo Standalone",
+                )
+
+                is BoundedStart.Reached -> connectResult.value
+            }
         } catch (t: Throwable) {
             return EngineStart.Failed(kind, t.message ?: "Binding Shizuku fallito")
         }
@@ -114,18 +125,24 @@ class ShizukuShellEngine(context: Context) : CallAudioEngine {
                 return EngineStart.Failed(kind, "Apertura file di cattura fallita: ${t.message}")
             }
 
-            val result = try {
-                proxy.startCapture(pfd, request.sampleRate, request.channels, request.source.nativeValue)
+            val started = try {
+                proxy.startCapture(
+                    request.source.nativeValue,
+                    request.sampleRate,
+                    request.channels,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    pfd,
+                )
             } catch (t: Throwable) {
                 runCatching { pfd.close() }
                 runCatching { raw.delete() }
                 return EngineStart.Failed(kind, t.message ?: "Avvio cattura shell fallito")
             }
 
-            if (result != 0) {
+            if (!started) {
                 runCatching { pfd.close() }
                 runCatching { raw.delete() }
-                return EngineStart.Failed(kind, "Il processo shell ha rifiutato la cattura (codice $result)")
+                return EngineStart.Failed(kind, "Il processo shell ha rifiutato la cattura")
             }
 
             service = proxy

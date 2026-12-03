@@ -2,8 +2,8 @@
 // Il file di output viene passato come descriptor, il processo shell scrive PCM raw
 // e l'app finalizza il contenitore WAV (header + hash forense).
 //
-// Nota: gli id di transazione sono espliciti per tutti i metodi. Shizuku usa
-// 16777114 per "destroy" e AIDL pretende coerenza tra i metodi dell'interfaccia.
+// Nota: il servizio nuovo espone startCapture/stopCapture/isCapturing. La de-registrazione
+// della policy e la chiusura della cattura passano da stopCapture (binder death a valle).
 
 package com.genoma.shiftrecorder.engine.audio.shizuku;
 
@@ -12,15 +12,12 @@ import android.os.ParcelFileDescriptor;
 interface IShellAudioService {
 
     /**
-     * Avvia la cattura.
-     * @return 0 = avviata, -1 = eccezione generica, -2 = sorgente non inizializzabile, -3 = gia' attiva
+     * Avvia la cattura (channelMask e audioFormat arrivano alla cattura playback).
+     * @return true = avviata, false = non avviata
      */
-    int startCapture(in ParcelFileDescriptor output, int sampleRate, int channels, int source) = 1;
+    boolean startCapture(int sourceType, int sampleRate, int channelMask, int audioFormat, in ParcelFileDescriptor output) = 1;
 
     void stopCapture() = 2;
 
     boolean isCapturing() = 3;
-
-    /** Transazione speciale usata da Shizuku per distruggere il processo del servizio. */
-    void destroy() = 16777114;
 }

@@ -1,184 +1,241 @@
 package com.genoma.shiftrecorder.engine.audio.shizuku
 
-import android.app.Service
-import android.content.Intent
 import android.media.AudioFormat
 import android.media.AudioRecord
-import android.os.IBinder
+import android.media.MediaRecorder
 import android.os.ParcelFileDescriptor
 import android.util.Log
-import com.genoma.shiftrecorder.engine.audio.CaptureSource
+import com.genoma.shiftrecorder.engine.audio.shizuku.IShellAudioService
 import java.io.FileOutputStream
-import kotlin.system.exitProcess
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Servizio che viene eseguito da Shizuku nel processo shell (UID 2000).
- *
- * Qui la cattura e' possibile perche' l'UID shell possiede CAPTURE_AUDIO_OUTPUT:
- * VOICE_CALL legge il mix della telefonata, PLAYBACK legge il downlink applicativo
- * (WhatsApp/Telegram) tramite AudioPolicy.
- */
-class ShizukuShellAudioService : Service() {
+class ShizukuShellAudioService() : IShellAudioService.Stub() {
 
-    companion object {
-        private const val TAG = "ShiftShellAudio"
-    }
+    private val capturing = AtomicBoolean(false)
+    private var workerThread: Thread? = null
+    private var audioRecord: AudioRecord? = null
+    private var playbackCapture: PlaybackAudioCapture? = null
+    private var outputPfd: ParcelFileDescriptor? = null
 
-    private val lock = Any()
-    private var recorder: AudioRecord? = null
-    private var playback: PlaybackAudioCapture? = null
-    private var worker: Thread? = null
+    override fun startCapture(
+        sourceType: Int,
+        sampleRate: Int,
+        channelMask: Int,
+        audioFormat: Int,
+        output: ParcelFileDescriptor?
+    ): Boolean {
+        if (output == null) {
+            Log.e(TAG, "ParcelFileDescriptor nullo")
+            return false
+        }
+        if (!capturing.compareAndSet(false, true)) {
+            Log.w(TAG, "Cattura gia' attiva")
+            return false
+        }
 
-    @Volatile
-    private var running: Boolean = false
+        outputPfd = try {
+            output.dup()
+        } catch (e: IOException) {
+            Log.e(TAG, "Errore duplicazione ParcelFileDescriptor", e)
+            capturing.set(false)
+            return false
+        }
 
-    private val binder = object : IShellAudioService.Stub() {
-
-        override fun startCapture(
-            output: ParcelFileDescriptor?,
-            sampleRate: Int,
-            channels: Int,
-            source: Int,
-        ): Int {
-            if (output == null) return -1
-
-            synchronized(lock) {
-                if (running) return -3
-
-                val stream = try {
-                    FileOutputStream(output.fileDescriptor)
-                } catch (t: Throwable) {
-                    Log.e(TAG, "Descriptor di output non scrivibile", t)
-                    return -1
-                }
-
-                val record: AudioRecord?
-                if (source == CaptureSource.PLAYBACK.nativeValue) {
-                    val capture = PlaybackAudioCapture(applicationContext)
-                    record = capture.start(sampleRate, channels)
-                    if (record == null) {
-                        runCatching { stream.close() }
-                        Log.e(TAG, "Playback capture non disponibile")
-                        return -4
-                    }
-                    playback = capture
-                } else {
-                    record = buildRecord(source, sampleRate, channels)
-                    if (record == null) {
-                        runCatching { stream.close() }
-                        return -2
-                    }
-                    try {
-                        record.startRecording()
-                    } catch (t: Throwable) {
-                        Log.e(TAG, "startRecording fallito", t)
-                        runCatching { record.release() }
-                        runCatching { stream.close() }
-                        return -2
-                    }
-                }
-
-                recorder = record
-                running = true
-                worker = Thread({ pump(record, stream) }, "ShiftShellCapture").also { it.start() }
-                Log.i(TAG, "Cattura avviata: source=$source rate=$sampleRate ch=$channels")
-                return 0
+        return when (sourceType) {
+            SOURCE_VOICE_CALL -> startVoiceCallCapture(sampleRate, channelMask, audioFormat)
+            SOURCE_PLAYBACK -> startPlaybackCapture(sampleRate, channelMask, audioFormat)
+            else -> {
+                Log.e(TAG, "Sorgente audio non supportata: $sourceType")
+                cleanupResources()
+                capturing.set(false)
+                false
             }
         }
-
-        override fun stopCapture() {
-            stopInternal()
-        }
-
-        override fun isCapturing(): Boolean = running
-
-        override fun destroy() {
-            stopInternal()
-            exitProcess(0)
-        }
     }
 
-    override fun onBind(intent: Intent?): IBinder = binder
-
-    override fun onDestroy() {
-        stopInternal()
-        super.onDestroy()
+    override fun stopCapture() {
+        if (!capturing.compareAndSet(true, false)) {
+            return
+        }
+        workerThread?.let { thread ->
+            try {
+                thread.join(JOIN_TIMEOUT_MS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+        }
+        workerThread = null
+        cleanupResources()
     }
 
-    private fun buildRecord(source: Int, sampleRate: Int, channels: Int): AudioRecord? {
-        val channelMask =
-            if (channels >= 2) AudioFormat.CHANNEL_IN_STEREO else AudioFormat.CHANNEL_IN_MONO
-        val minBuffer = AudioRecord.getMinBufferSize(
-            sampleRate,
-            channelMask,
-            AudioFormat.ENCODING_PCM_16BIT,
-        )
+    override fun isCapturing(): Boolean = capturing.get()
+
+    private fun startVoiceCallCapture(
+        sampleRate: Int,
+        channelMask: Int,
+        audioFormat: Int
+    ): Boolean {
+        val minBuffer = AudioRecord.getMinBufferSize(sampleRate, channelMask, audioFormat)
         if (minBuffer <= 0) {
-            Log.e(TAG, "getMinBufferSize non valido: $minBuffer")
-            return null
+            Log.e(TAG, "Dimensione buffer non valida: $minBuffer")
+            cleanupResources()
+            capturing.set(false)
+            return false
         }
 
-        val record = try {
+        val bufferSize = minBuffer * 2
+        val recorder = try {
             AudioRecord.Builder()
-                .setAudioSource(source)
+                .setAudioSource(MediaRecorder.AudioSource.VOICE_CALL)
                 .setAudioFormat(
                     AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                         .setSampleRate(sampleRate)
                         .setChannelMask(channelMask)
-                        .build(),
+                        .setEncoding(audioFormat)
+                        .build()
                 )
-                .setBufferSizeInBytes(maxOf(minBuffer * 2, sampleRate * 2 * channels))
+                .setBufferSizeInBytes(bufferSize)
                 .build()
-        } catch (t: Throwable) {
-            Log.e(TAG, "AudioRecord non costruito per source=$source", t)
-            return null
+        } catch (e: Exception) {
+            Log.e(TAG, "Errore creazione AudioRecord VOICE_CALL", e)
+            cleanupResources()
+            capturing.set(false)
+            return false
         }
 
-        if (record.state != AudioRecord.STATE_INITIALIZED) {
-            Log.e(TAG, "AudioRecord non inizializzato per source=$source")
-            runCatching { record.release() }
-            return null
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+            Log.e(TAG, "AudioRecord non inizializzato")
+            recorder.release()
+            cleanupResources()
+            capturing.set(false)
+            return false
         }
-        return record
+
+        audioRecord = recorder
+        recorder.startRecording()
+
+        workerThread = Thread({
+            writeAudioRecordToFd(recorder, bufferSize)
+        }, "ShiftShellAudio-VoiceCall").apply {
+            isDaemon = true
+            start()
+        }
+        return true
     }
 
-    private fun pump(record: AudioRecord, stream: FileOutputStream) {
-        val buffer = ByteArray(8 * 1024)
+    private fun startPlaybackCapture(
+        sampleRate: Int,
+        channelMask: Int,
+        audioFormat: Int
+    ): Boolean {
+        val capture = PlaybackAudioCapture(null)
+        playbackCapture = capture
+        if (!capture.start(sampleRate, channelMask, audioFormat)) {
+            Log.e(TAG, "Avvio PlaybackAudioCapture fallito")
+            cleanupResources()
+            capturing.set(false)
+            return false
+        }
+
+        workerThread = Thread({
+            writePlaybackToFd(capture)
+        }, "ShiftShellAudio-Playback").apply {
+            isDaemon = true
+            start()
+        }
+        return true
+    }
+
+    private fun writeAudioRecordToFd(recorder: AudioRecord, bufferSize: Int) {
+        val buffer = ByteArray(bufferSize)
         try {
-            while (running) {
-                val read = record.read(buffer, 0, buffer.size)
-                if (read > 0) {
-                    stream.write(buffer, 0, read)
-                } else if (read < 0) {
-                    Log.w(TAG, "read() ha restituito $read")
-                    break
+            FileOutputStream(outputPfd?.fileDescriptor).use { out ->
+                while (capturing.get()) {
+                    val read = recorder.read(buffer, 0, buffer.size)
+                    if (read > 0) {
+                        out.write(buffer, 0, read)
+                    } else if (read < 0) {
+                        Log.e(TAG, "Errore lettura AudioRecord: $read")
+                        break
+                    }
                 }
+                out.flush()
             }
-        } catch (t: Throwable) {
-            Log.e(TAG, "Cattura interrotta", t)
+        } catch (e: IOException) {
+            if (capturing.get()) {
+                Log.e(TAG, "Errore scrittura PCM VOICE_CALL", e)
+            }
         } finally {
-            runCatching { stream.flush() }
-            runCatching { stream.close() }
+            capturing.set(false)
+            cleanupResources()
         }
     }
 
-    private fun stopInternal() {
-        val record: AudioRecord?
-        val playbackCapture: PlaybackAudioCapture?
-        synchronized(lock) {
-            if (!running && recorder == null && playback == null) return
-            running = false
-            record = recorder
-            playbackCapture = playback
-            recorder = null
-            playback = null
+    private fun writePlaybackToFd(capture: PlaybackAudioCapture) {
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        try {
+            FileOutputStream(outputPfd?.fileDescriptor).use { out ->
+                while (capturing.get()) {
+                    val read = capture.read(buffer, 0, buffer.size)
+                    if (read > 0) {
+                        out.write(buffer, 0, read)
+                    } else if (read < 0) {
+                        Log.e(TAG, "Errore lettura PlaybackAudioCapture: $read")
+                        break
+                    }
+                }
+                out.flush()
+            }
+        } catch (e: IOException) {
+            if (capturing.get()) {
+                Log.e(TAG, "Errore scrittura PCM PLAYBACK", e)
+            }
+        } finally {
+            capturing.set(false)
+            cleanupResources()
         }
-        runCatching { record?.stop() }
-        runCatching { worker?.join(1_500) }
-        runCatching { record?.release() }
-        runCatching { playbackCapture?.stop() }
-        worker = null
-        Log.i(TAG, "Cattura fermata")
+    }
+
+    private fun cleanupResources() {
+        audioRecord?.let { recorder ->
+            try {
+                if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                    recorder.stop()
+                }
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "Errore stop AudioRecord", e)
+            } finally {
+                recorder.release()
+            }
+        }
+        audioRecord = null
+
+        playbackCapture?.let { capture ->
+            try {
+                capture.stop()
+            } catch (e: Exception) {
+                Log.w(TAG, "Errore stop PlaybackAudioCapture", e)
+            }
+        }
+        playbackCapture = null
+
+        outputPfd?.let { pfd ->
+            try {
+                pfd.close()
+            } catch (e: IOException) {
+                Log.w(TAG, "Errore chiusura ParcelFileDescriptor", e)
+            }
+        }
+        outputPfd = null
+    }
+
+    companion object {
+        private const val TAG = "ShizukuShellAudioSvc"
+        private const val SOURCE_VOICE_CALL = 0
+        private const val SOURCE_PLAYBACK = 1
+        private const val JOIN_TIMEOUT_MS = 2000L
+        private const val DEFAULT_BUFFER_SIZE = 4096
     }
 }
+
