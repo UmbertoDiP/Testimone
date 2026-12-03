@@ -77,6 +77,12 @@ Decisioni owner (R-888/R-889, chat madre):
 7. **Monete**: modello copiato da Jarvis (`creditsModel` + wallet/ledger D1), chiave Stripe dedicata a
    Testimone, `402 Out of credits` + modale, nessun addebito reale senza PIN.
 
+Integrazione decisa (R-890): tutti i moduli Genoma applicabili (`@genoma/auth`, `@genoma/sentry-config`
++ `@genoma/error-tracker`, `@genoma/alerts`, `@genoma/ui`, `@genoma/ram`, pattern dashboard), due
+superfici (pannello utente + dashboard 8810), Sentry Android nativo, app locale senza login e cloud
+opzionale, Stripe Testimone in test mode ora e live solo con PIN. Monete: port del comportamento Jarvis
+(`creditsModel`/`newWallet`, gate 402/403) in Kotlin/Room, task **#1590** in coda.
+
 Design completo e roadmap F0-F7:
 `docs/superpowers/specs/2026-12-03-testimone-monitoraggio-totale-cloud-design.md`.
 
