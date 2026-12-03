@@ -246,3 +246,39 @@ Su tutte le cinque tab: card presenti, banner «DATI DI ESEMPIO», stato di pagi
 5. **Rotazione/retention**: la policy di conservazione e' documentata nel contratto del prodotto
    (`docs/REQUISITI-MESSAGGI-CLOUD.md`) ma non c'e' un job che la applica (cancellazione ciphertext +
    anonimizzazione metadati).
+
+---
+
+## 8. Calendario (tab Calendario-first, 2026-12-03)
+
+La vista principale e' una **calendar app mese** (`?tab=calendario`, default). I numeri delle celle
+(chiamate, minuti, messaggi WhatsApp, media) si leggono dalla sezione `tracking` di `/api/state`
+(D1 `track_daily`, aggregati, zero PII); il dettaglio giorno mostra gli aggregati e i backup
+**ciphertext** del giorno (R2, il pannello non decifra: zero-knowledge).
+
+- Componente rubato (thief-first): **`lukeed/calendarize`** (MIT, 202 v1.1.1, `src/index.js`) per la
+  sola matrice del mese, vendorizzato in `cloud/admin/vendor/calendar/` (`calendarize.mjs` + `LICENSE`).
+  FullCalendar/Schedule-X/TUI scartati per peso (120-500 KB) e perche' impongono un DOM proprio;
+  cal.com scartato (AGPL), Bryntum (commerciale), react-big-calendar (React).
+- Motore puro: `cloud/admin/shared/calendar.mjs` (`buildMonth`, `shiftMonth`, `weekRange`/`monthRange`/
+  `yearRange`, `rangeFor`, `dayDetail`). Render: `calendarDynamicHtml`/`calendarDataScript` in
+  `cloud/admin/shared/render.mjs` (stessa funzione usata da `app.js` per navigare mese/giorno/filtri).
+- **Export periodo**: `GET /api/export?from=YYYY-MM-DD&to=YYYY-MM-DD` (admin) -> ZIP *store* dei backup
+  cifrati del periodo + `manifest.json` con SHA-256 e email mascherate. Implementazione:
+  `cloud/worker/src/export.js` (`zipStore` + CRC32, zero dipendenze). Tetto dichiarato:
+  `EXPORT_MAX_BYTES` (default 64 MB), gli eccessi risultano `skipped_over_limit` nel manifest.
+- Gruppo (Lavoro/Famiglia/Amici + liberi): toolbar **predisposta e nascosta** (`data-cal-group hidden`)
+  finche' il dato non esiste (ondata gruppi). SMS: filtro presente ma dichiarato non tracciato.
+
+### Verifica
+
+```powershell
+cd cloud
+node --test admin/shared/calendar.test.mjs   # 10/10
+node --test admin/shared/engine.test.mjs     # 11/11
+node --test worker/test/*.test.mjs           # 54/54 (incluso export)
+```
+
+Misure Playwright (8 combinazioni 360/390/768/1440 x light/dark): calendario presente, 31 celle,
+4 badge sul giorno con dati, overflow X 0, tap target < 44 = 0, flottanti = 0, errori console = 0,
+risposte 4xx/5xx = 0. Screenshot in `%TEMP%/opencode/falco-testimone/calendar-after/`.

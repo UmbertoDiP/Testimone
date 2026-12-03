@@ -17,6 +17,11 @@ import {
   bugEventFilterFields, bugKpis, bugHasDetail, bugEventType, bugPseudonym, bugEventTiming, bugUserLogEvents,
 } from './bug-monitor.mjs';
 import { normalizeGovernance } from './governance.mjs';
+// MOTORE del calendario (puro, condiviso col client: la regola che il test verifica e' la stessa che
+// il browser applica). `calendarize` vendorizzato e' l'unico pezzo rubato (MIT, 202 B).
+import {
+  MONTHS_IT, buildMonth, monthKeyOf, nowDayKey, dayBadges, dayDetail, fmtDuration, daySummary,
+} from './calendar.mjs';
 
 export const BADGE = { ok: 'ok', warn: 'attenzione', critical: 'critico', unknown: 'non so' };
 
@@ -2656,6 +2661,303 @@ function bodySanitize(d, ctx = {}) {
   return `${kpis}${emptyProjects}${blocks}${updated}`;
 }
 
+// ---------------------------------------------------------------------------------------------
+// CALENDARIO (tab `calendario`, direttiva 2026-12-03). Una VERA calendar app mese: griglia lun-dom,
+// celle con i numeri REALI del giorno (chiamate, minuti, messaggi, media) dalla sezione `tracking`,
+// dettaglio giorno col backup (ciphertext, zero-knowledge), filtri per tipo, export periodo.
+//
+// La sezione `calendar` e' COMPOSTA da `tracking` + `backups` (COMPOSERS) perche' non esiste nello
+// snapshot del Worker: cosi' il motore resta generico e aggiungere una vista composta = una voce.
+// Il render e' PURO: lo usano sia la pagina sia `app.js` (navigazione client-side, stessa funzione).
+// ---------------------------------------------------------------------------------------------
+function composeCalendarSection(byId) {
+  const trk = byId.get('tracking');
+  const bak = byId.get('backups');
+  const trkOk = !!(trk && trk.status === 'ok' && trk.data && typeof trk.data === 'object');
+  const bakOk = !!(bak && bak.status === 'ok' && bak.data && typeof bak.data === 'object');
+  const demo = !!(trk && trk.demo) || !!(bak && bak.demo);
+
+  const trackRows = trkOk && Array.isArray(trk.data.rows) ? trk.data.rows : [];
+  const days = trackRows.map((r) => ({
+    day: r && typeof r.day === 'string' ? r.day : null,
+    calls: Number(r && r.calls) || 0,
+    minutes: Number(r && r.minutes) || 0,
+    messages: Number(r && r.messages) || 0,
+    media: Number(r && r.media) || 0,
+    lastEvent: (r && r.lastEvent) || null,
+  })).filter((r) => !!r.day);
+
+  // `creato` puo' essere ISO o `YYYY-MM-DD HH:MM:SS` (D1): il giorno e' la stessa convenzione del
+  // Worker (`substr(created_at,1,10)`), cosi' il calendario e i giorni dell'API non divergono mai.
+  const backupRows = bakOk && Array.isArray(bak.data.rows) ? bak.data.rows : [];
+  const backups = backupRows.map((r) => {
+    const creato = r && r.creato ? String(r.creato) : '';
+    const day = /^\d{4}-\d{2}-\d{2}/.test(creato) ? creato.slice(0, 10) : null;
+    return {
+      id: (r && r.id) || null,
+      day,
+      creato: creato || null,
+      bytes: Number(r && r.bytes) || 0,
+      sha256: (r && r.sha256) || null,
+      stato: (r && r.stato) || null,
+      account: (r && r.account) || null,
+    };
+  }).filter((r) => !!r.day);
+
+  const missing = [];
+  if (!trkOk) missing.push('tracking');
+  if (!bakOk) missing.push('backups');
+  const status = (trkOk || bakOk) ? 'ok' : 'unavailable';
+  // `generatedAt` dentro `data`: la freschezza della card (health.mjs) lo legge da `section.data`.
+  const generatedAt = (trkOk && trk.data.generatedAt) || (bakOk && bak.data.generatedAt) || null;
+  return {
+    status,
+    source: 'D1 track_daily + D1 backups via /api/state',
+    reason: missing.length ? ('fonti assenti: ' + missing.join(', ') + ' - i giorni senza fonte restano unknown') : null,
+    data: { days, backups, trackingOk: trkOk, backupsOk: bakOk, missing, generatedAt },
+    demo,
+  };
+}
+
+const COMPOSERS = { calendar: composeCalendarSection };
+
+function calActiveTypes(types, filters) {
+  const out = {};
+  for (const f of Array.isArray(filters) ? filters : []) {
+    if (!f || !f.id) continue;
+    out[f.id] = !(types && types[f.id] === false);
+  }
+  return out;
+}
+
+function calDayName(dayKey, view) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dayKey == null ? '' : dayKey));
+  if (!m) return 'n/d';
+  const months = (view && view.months) || MONTHS_IT;
+  const md = Number(m[2]) - 1;
+  return Number(m[3]) + ' ' + (months[md] || (md + 1));
+}
+
+function calCellHtml(cell, model, selected, active, view) {
+  if (!cell) return '<span class="calcell is-blank" aria-hidden="true"></span>';
+  const badges = dayBadges(cell, view.filters).filter((b) => active[b.id] !== false);
+  // I MINUTI non sono un filtro (la toolbar filtra Voce/WhatsApp/SMS/Media) ma sono un numero del
+  // giorno: si mostrano SEMPRE nella cella quando > 0, cosi' "minuti" non sparisce dalla vista.
+  if (cell.has && Number(cell.minutes) > 0 && !badges.some((b) => b.key === 'minutes')) {
+    badges.push({ id: 'minutes', key: 'minutes', label: (view.labels && view.labels.minutes) || 'minuti', value: cell.minutes });
+  }
+  const months = view.months || MONTHS_IT;
+  const aria = cell.n + ' ' + (months[model.monthIndex] || '') + ' ' + model.year
+    + (badges.length ? ', ' + badges.map((b) => b.value + ' ' + (b.label || b.key)).join(', ') : ', nessun dato');
+  const cls = ['calcell'];
+  if (cell.today) cls.push('is-today');
+  if (selected === cell.key) cls.push('is-selected');
+  cls.push(cell.has ? 'has-data' : 'is-empty');
+  const body = badges.map((b) => `<span class="calbadge"><span class="caldot" data-type="${esc(b.id)}" aria-hidden="true"></span>`
+    + `<span class="calbt">${esc(b.value)}</span></span>`).join('');
+  return `<button type="button" class="${esc(cls.join(' '))}" data-cal-day="${esc(cell.key)}"`
+    + ` aria-pressed="${selected === cell.key ? 'true' : 'false'}"`
+    + ` aria-label="${esc(aria)}"><span class="calnum">${esc(cell.n)}</span>`
+    + `<span class="calbadges">${body}</span></button>`;
+}
+
+function calEntriesHtml(agg, view) {
+  const labels = view.labels || {};
+  const rows = [];
+  for (const f of Array.isArray(view.filters) ? view.filters : []) {
+    if (!f || !f.id) continue;
+    let value;
+    if (f.source === false) {
+      value = `<span class="badge pill unknown">${esc(labels.unknownSource || 'non tracciato')}</span>`;
+    } else {
+      const v = agg ? Number(agg[f.key]) || 0 : null;
+      value = v == null ? `<span class="muted">${esc(labels.noData || 'n/d')}</span>` : esc(fmtNum(v, 0));
+    }
+    const extra = f.key === 'minutes' && agg && (Number(agg.minutes) || 0) > 0
+      ? ` <span class="muted small">(${esc(fmtDuration(agg.minutes))})</span>` : '';
+    rows.push(`<li data-cal-entry="${esc(f.id)}"><b>${esc(f.label || f.id)}</b> ${value}${extra}</li>`);
+  }
+  return `<ul class="calentries">${rows.join('')}</ul>`;
+}
+
+function calBackupsHtml(backups, view) {
+  const labels = view.labels || {};
+  const list = Array.isArray(backups) ? backups : [];
+  if (!list.length) return `<div class="gthead">${esc(labels.backupTitle || 'Backup del giorno')}</div>`
+    + `<div class="muted">${esc(labels.noBackup || 'nessun backup in questo giorno')}</div>`;
+  const rows = list.slice(0, 12).map((b) => {
+    const name = b.id ? String(b.id) : 'backup';
+    const size = Number.isFinite(Number(b.bytes)) ? fmtNum(b.bytes, 0) + ' ' + esc(labels.bytes || 'byte') : 'n/d';
+    const sha = b.sha256 ? `<span class="muted small">sha256 ${esc(String(b.sha256).slice(0, 12))}...</span>` : '';
+    const stato = b.stato ? `<span class="chip">${esc(b.stato)}</span>` : '';
+    const dl = b.id
+      ? `<button type="button" class="cbtn" data-dl-backup="${esc(b.id)}" aria-label="${esc(labels.backupDownload || 'Scarica')} ${esc(name)}">`
+        + `${iconSvg('download')}<span>${esc(labels.backupDownload || 'Scarica')}</span></button>`
+      : '<span class="muted small">n/d</span>';
+    return `<tr data-cal-backup="${esc(name)}"><td data-label="${esc(labels.backupTitle || 'Backup')}">`
+      + `<b>${esc(name.slice(0, 20))}</b> ${stato}<div class="muted small">${size} ${sha}</div></td>`
+      + `<td data-label="cifratura"><span class="chip">${esc(labels.cipher || 'AES-256-GCM')}</span>`
+      + `<div class="muted small">${esc(labels.zeroKnowledge || 'ciphertext: il pannello non decifra')}</div></td>`
+      + `<td data-label="${esc(labels.actions || 'Azioni')}">${dl}</td></tr>`;
+  }).join('');
+  return `<div class="gthead">${esc(labels.backupTitle || 'Backup del giorno')} <span class="chip">${list.length}</span></div>`
+    + `<div class="tablewrap"><table class="rtable calbackups"><tbody>${rows}</tbody></table></div>`;
+}
+
+function calDialogHtml(data, model, selected, view) {
+  const labels = view.labels || {};
+  if (!selected) {
+    return '<div class="caldialog" data-cal-dialog hidden></div>';
+  }
+  const detail = dayDetail({ days: data.days, backups: data.backups, byDay: model.byDay }, selected);
+  const title = (labels.detailTitle || 'Dettaglio giorno') + ' - ' + calDayName(selected, view);
+  const summary = daySummary(detail.agg, { calls: labels.calls || 'voci', messages: labels.messages || 'messaggi', media: labels.media || 'media' });
+  const line = summary ? `<div class="kv"><span>${esc(labels.daySummary || 'Totale giorno')} <b>${esc(summary)}</b></span></div>`
+    : `<div class="muted">${esc(labels.noData || 'nessuna voce in questo giorno nella fonte')}</div>`;
+  return `<div class="caldialog is-open" data-cal-dialog role="dialog" aria-modal="true" aria-labelledby="cal-dialog-title">
+    <div class="caldialogcard">
+      <div class="caldialoghead"><h3 id="cal-dialog-title">${esc(title)}</h3>
+        <button type="button" class="iconbtn" data-cal-close aria-label="${esc(labels.closeLabel || 'Chiudi dettaglio')}"
+          title="${esc(labels.closeLabel || 'Chiudi dettaglio')}">${iconSvg('x')}</button></div>
+      <div class="caldialogbody">${line}${calEntriesHtml(detail.agg, view)}
+        ${calBackupsHtml(detail.backups, view)}
+        <div class="muted small">${esc(labels.zeroKnowledgeNote || 'i backup sono cifrati (AES-GCM): la decifratura resta nell app con il codice di recupero')}</div>
+      </div></div></div>`;
+}
+
+// HTML dinamico del calendario (toolbar + griglia + dialog). ESPORTATO: lo usa anche `app.js` per
+// navigare mese/giorno/filtri senza rifare la pagina. `state` = { month, selected, types }.
+export function calendarDynamicHtml(data, map = SECTIONS_MAP, state = {}, now = Date.now()) {
+  const view = (map && map.calendarView) || {};
+  const labels = view.labels || {};
+  const filters = Array.isArray(view.filters) ? view.filters : [];
+  const d = data && typeof data === 'object' ? data : {};
+  const monthKey = (state && typeof state.month === 'string' && /^\d{4}-\d{2}$/.test(state.month))
+    ? state.month : (monthKeyOf(new Date(now)) || nowDayKey(now).slice(0, 7));
+  const model = buildMonth(d.days, monthKey, { today: nowDayKey(now), months: view.months });
+  const active = calActiveTypes(state && state.types, filters);
+  const selected = (state && typeof state.selected === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(state.selected))
+    ? state.selected : null;
+
+  const freq = (view.frequencies || []).map((f) => `<option value="${esc(f.id)}"`
+    + `${f.id === (view.defaultFreq || 'month') ? ' selected' : ''}>${esc(f.label || f.id)}</option>`).join('');
+
+  const toolbar = `<div class="caltoolbar" role="toolbar" aria-label="${esc(labels.title || 'Calendario')}">
+    <div class="calnav">
+      <button type="button" class="iconbtn" data-cal-nav="prev" aria-label="${esc(labels.prev || 'Mese precedente')}"
+        title="${esc(labels.prev || 'Mese precedente')}">${iconSvg('chevron-left')}</button>
+      <span class="calmonth" aria-live="polite">${esc(model.label)}</span>
+      <button type="button" class="iconbtn" data-cal-nav="next" aria-label="${esc(labels.next || 'Mese successivo')}"
+        title="${esc(labels.next || 'Mese successivo')}">${iconSvg('chevron-right')}</button>
+      <button type="button" class="btn btn-secondary" data-cal-nav="today">${esc(labels.today || 'Oggi')}</button>
+    </div>
+    <div class="calfilters" role="group" aria-label="${esc(labels.filtersLabel || 'Filtra per tipo')}">
+      ${filters.map((f) => `<button type="button" class="calfilter${active[f.id] ? ' is-on' : ''}"
+        data-cal-filter="${esc(f.id)}" aria-pressed="${active[f.id] ? 'true' : 'false'}"
+        title="${esc(f.label || f.id)}">${iconSvg(f.icon || 'filter')}<span>${esc(f.label || f.id)}</span></button>`).join('')}
+    </div>
+    <div class="calexport">
+      <label class="calfreqlabel">${esc(labels.exportLabel || 'Esporta periodo')}
+        <select data-cal-freq aria-label="${esc(labels.exportLabel || 'Esporta periodo')}">${freq}</select></label>
+      <span class="calinterval" data-cal-interval hidden>
+        <label>${esc(labels.fromLabel || 'Dal')}<input type="date" data-cal-from aria-label="${esc(labels.fromLabel || 'Dal')}"></label>
+        <label>${esc(labels.toLabel || 'Al')}<input type="date" data-cal-to aria-label="${esc(labels.toLabel || 'Al')}"></label>
+      </span>
+      <button type="button" class="btn btn-secondary calsubmit" data-cal-export>${esc(labels.exportGo || 'Esporta')}</button>
+      <span class="calout muted small" data-cal-out role="status" aria-live="polite"></span>
+    </div>
+    ${(() => {
+      const g = view.groupFilter || {};
+      return g.enabled
+        ? `<label class="calgroupf">${esc(g.label || 'Gruppo')}<select data-cal-group aria-label="${esc(g.label || 'Gruppo')}"></select></label>`
+        : `<div class="calgroupf" data-cal-group hidden aria-hidden="true"><span class="muted small">${esc(g.note || '')}</span></div>`;
+    })()}
+  </div>`;
+
+  const weekhead = `<div class="calweekhead" aria-hidden="true">${(view.weekdays || []).map((w) => `<span>${esc(w)}</span>`).join('')}</div>`;
+  const grid = `<div class="calgrid" role="grid" aria-label="${esc(model.label)}">${
+    model.weeks.map((week) => `<div class="calweek" role="row">${week.map((cell) => calCellHtml(cell, model, selected, active, view)).join('')}</div>`).join('')
+  }</div>`;
+
+  const tot = model.totals || {};
+  const kpi = (label, v) => `<div class="kpi"><span class="k">${esc(label)}</span><span class="v">${esc(v)}</span></div>`;
+  const monthTotals = `<div class="kpis calkpis">
+    ${kpi(labels.calls || 'voci', fmtNum(tot.calls, 0))}
+    ${kpi(labels.minutes || 'minuti', fmtDuration(tot.minutes))}
+    ${kpi(labels.messages || 'messaggi', fmtNum(tot.messages, 0))}
+    ${kpi(labels.media || 'media', fmtNum(tot.media, 0))}</div>`;
+
+  const empty = model.daysWithData === 0
+    ? `<div class="note">${esc(labels.empty || 'nessuna voce in questo periodo: la fonte ha risposto con zero righe')}</div>` : '';
+
+  const dialog = calDialogHtml(d, model, selected, view);
+  return `${toolbar}${weekhead}${grid}${empty}${monthTotals}${dialog}`;
+}
+
+// Script JSON con i dati del calendario: `app.js` lo legge per navigare senza rifare la pagina.
+// `<` escapato: il markup non puo' chiudere il tag per sbaglio.
+export function calendarDataScript(data) {
+  const d = data && typeof data === 'object' ? data : {};
+  const json = JSON.stringify({ days: d.days || [], backups: d.backups || [] })
+    .replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+  return `<script type="application/json" data-cal-data>${json}</script>`;
+}
+
+function bodyCalendar(d, ctx = {}) {
+  const map = (ctx && ctx.map) || SECTIONS_MAP;
+  const now = Number.isFinite(Number(ctx && ctx.now)) ? Number(ctx.now) : Date.now();
+  const data = d && typeof d === 'object' ? d : {};
+  const view = (map && map.calendarView) || {};
+  const labels = view.labels || {};
+  const missing = Array.isArray(data.missing) ? data.missing : [];
+  const note = missing.length
+    ? `<div class="note">${esc(labels.missingSource || 'fonte assente')}: ${esc(missing.join(', '))}
+        - i giorni senza fonte restano unknown (mai zero finti)</div>` : '';
+  return `${note}<div class="cal" data-cal>${calendarDynamicHtml(data, map, (ctx && ctx.calendarState) || {}, now)}${calendarDataScript(data)}</div>`;
+}
+
+function bodyPremium(d) {
+  const data = d && typeof d === 'object' ? d : {};
+  const catalog = Array.isArray(data.catalog) ? data.catalog : [];
+  const subs = catalog.filter((c) => c.kind === 'subscription');
+  const packs = catalog.filter((c) => c.kind === 'coins');
+  const balance = data.unlimited ? 'Illimitate (Admin)' : String(data.credits == null ? 'n/d' : data.credits);
+  const plan = data.plan || data.tier || 'free';
+  const status = data.status || 'inactive';
+  const expires = data.expiresAt ? dayStamp(data.expiresAt) : 'n/d';
+  const roUntil = data.readOnlyUntil ? dayStamp(data.readOnlyUntil) : null;
+
+  const summary = `<div class="kv" data-premium-summary>
+    <span>Piano <b>${esc(plan)}</b></span>
+    <span>Stato <b>${esc(status)}</b></span>
+    <span>Scadenza <b>${esc(expires)}</b></span>
+    ${roUntil && data.readOnly ? `<span>Sola lettura fino al <b>${esc(roUntil)}</b></span>` : ''}
+    <span>Saldo monete <b>${esc(balance)}</b></span>
+  </div>`;
+
+  const renderCards = (items) => items.map((it) => `
+    <article class="card" data-plan-card="${esc(it.id)}">
+      <div class="cardhead">
+        <h3>${esc(it.label)}</h3>
+        ${it.badge ? `<span class="badge ok">${esc(it.badge)}</span>` : ''}
+      </div>
+      <div class="kv">
+        <span>Prezzo <b>${esc(eurText(it.priceEur))}</b>${it.interval ? ` / ${esc(it.interval === 'year' ? 'anno' : 'mese')}` : ''}</span>
+        ${it.coins ? `<span>Monete <b>+${esc(it.coins)}</b></span>` : ''}
+      </div>
+      <button type="button" class="btn btn-primary" data-buy-plan="${esc(it.id)}">Acquista</button>
+    </article>`).join('');
+
+  const subBlock = subs.length
+    ? `<div class="gthead">Abbonamento Cloud (50 GB, 3 dispositivi, player e trascrizioni)</div><div class="kpis">${renderCards(subs)}</div>`
+    : '';
+  const packBlock = packs.length
+    ? `<div class="gthead">Pacchetti Monete (GB extra e import massivi, non scadenti)</div><div class="kpis">${renderCards(packs)}</div>`
+    : '';
+  const msg = '<div class="muted small" data-premium-msg role="status" aria-live="polite"></div>';
+  return `${summary}${subBlock}${packBlock}${msg}`;
+}
+
 export const RENDERERS = {
   ram: bodyRam, projects: bodyProjects, errors: bodyErrors, gate: bodyGate, jobs: bodyJobs,
   gateHub: bodyGateHub, sessions: bodySessions, vitals: bodyVitals, connectors: bodyConnectors,
@@ -2663,9 +2965,10 @@ export const RENDERERS = {
   modules: bodyModules, bugMonitor: bodyBugMonitor, portfolio: bodyPortfolio,
   markets: bodyMarkets,
   camMeasure: bodyCamMeasure, sanitize: bodySanitize,
+  calendar: bodyCalendar,
+  premium: bodyPremium,
   generic: bodyGeneric,
 };
-
 // ---------------------------------------------------------------------------------------------
 // KPI (dalla mappa + summary)
 // ---------------------------------------------------------------------------------------------
@@ -2706,12 +3009,21 @@ export function composeSections(sections, map = SECTIONS_MAP) {
   const seen = new Set();
   for (const def of orderedSections(map)) {
     seen.add(def.id);
-    const sec = byId.get(def.id) || {
-      id: def.id, title: def.title, source: def.source, status: 'unavailable',
-      reason: 'sezione non presente nello snapshot', data: null,
-    };
-    // Sezione OPZIONALE assente: non e' un buco, semplicemente questo host non la produce.
-    if (!byId.has(def.id) && def.optional) continue;
+    let sec = byId.get(def.id);
+    // Sezione COMPOSTA (es. il calendario da `tracking` + `backups`): il motore la costruisce dalla
+    // mappa (`compose`) e dai composer dichiarati. Aggiungere una vista composta = una voce + un composer.
+    if (!sec && def.compose && COMPOSERS[def.compose]) {
+      const built = COMPOSERS[def.compose](byId, def, map);
+      sec = { id: def.id, title: def.title, source: def.source, ...built };
+    }
+    if (!sec) {
+      // Sezione OPZIONALE assente: non e' un buco, semplicemente questo host non la produce.
+      if (def.optional) continue;
+      sec = {
+        id: def.id, title: def.title, source: def.source, status: 'unavailable',
+        reason: 'sezione non presente nello snapshot', data: null,
+      };
+    }
     out.push({ def, section: sec });
   }
   const fb = map.fallback || {};
@@ -2824,7 +3136,7 @@ export function renderPage(snapshot, map = SECTIONS_MAP, now = Date.now(), opts 
   // sezioni dalla mappa. La coda di lavoro di Genoma (`renderTodayHtml`) e la tab cam non esistono in
   // questo prodotto: restano nel file copiato come codice non usato, non come ramo del motore.
   const list = tabEntries(entries, activeTab, map);
-  const sectionOpts = { detailUrlTemplate: opts.detailUrlTemplate };
+  const sectionOpts = { detailUrlTemplate: opts.detailUrlTemplate, calendarState: opts.calendarState };
   sectionsHtml = note + list.map((e) => renderSection(e, map, snap, now, sectionOpts)).join('');
   return {
     staleness, health,

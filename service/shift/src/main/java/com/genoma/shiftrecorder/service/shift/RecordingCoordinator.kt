@@ -244,7 +244,16 @@ class RecordingCoordinator(
 
     private fun onSimPhase(phase: SimCallPhase) {
         refreshState()
-        if (phase == SimCallPhase.OFFHOOK && canAutoRecord()) {
+        if (phase == SimCallPhase.OFFHOOK) {
+            if (!canAutoRecord()) {
+                // Osservabilita' (R-888): se una chiamata in entrata non si innesta, si dice perche'.
+                android.util.Log.i(
+                    "ShiftCoordinator",
+                    "chiamata in entrata non innestata: pin=${pinGate.isUnlocked()} " +
+                        "live=$livePhase attiva=${activeSessionId != null}",
+                )
+                return
+            }
             scope.launch {
                 val number = signals.number.value
                 if (policyAllows(number)) {
@@ -280,8 +289,13 @@ class RecordingCoordinator(
     }
 
     private fun canAutoRecord(): Boolean =
-        // Durante l'avvio o la sessione libera non si innesta una chiamata sul microfono.
-        livePhase == LivePhase.IDLE && shiftRunning && pinGate.isUnlocked() && activeSessionId == null
+        // R-888: la cattura della chiamata non dipende dal turno avviato; restano i confini del
+        // motore (IDLE), del PIN e della sessione gia' attiva.
+        CallCapturePolicy.canStart(
+            engineIdle = livePhase == LivePhase.IDLE,
+            pinUnlocked = pinGate.isUnlocked(),
+            hasActiveSession = activeSessionId != null,
+        )
 
     private suspend fun begin(kind: ActiveKind, number: String?, contact: String?, contactSource: String): EngineStart.Started? {
         if (activeSessionId != null) return null

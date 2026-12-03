@@ -12,7 +12,10 @@
 
 import { handleTrackPost, queryTrackSummary } from './track.js';
 import { handleVersionsPost, queryVersions } from './versions.js';
-
+import { panelExport } from './export.js';
+import { buildEntitlementsPayload } from './entitlements.js';
+import { consumeCoins, grantWelcomeCoinsOnce } from './coins.js';
+import { handleCheckoutPost, handleStripeWebhook } from './stripe.js';
 const PRODUCT = 'testimone';
 const API_VERSION = 1;
 
@@ -172,8 +175,8 @@ export async function verifyGoogleIdToken(token, env = {}) {
     subject: String(payload.sub),
     email: payload.email ? String(payload.email) : '',
     name: payload.name ? String(payload.name) : '',
-  };
-}
+    picture: typeof payload.picture === 'string' && payload.picture.startsWith('https://') ? payload.picture : '',
+  };}
 
 // --- Sessione del prodotto (HMAC-SHA256, 7 giorni) ---
 async function hmacKey(secret) {
@@ -255,8 +258,15 @@ export async function authGoogle(request, env = {}) {
   const iat = Math.floor(Date.now() / 1000);
   const exp = iat + 7 * 24 * 3600;
   const session = await signSession({ sub: v.subject, role, iat, exp, v: 1 }, secret);
-  return { ok: true, session, role, expires_at: new Date(exp * 1000).toISOString(), email_masked: emailMasked };
-}
+  return {
+    ok: true,
+    session,
+    role,
+    expires_at: new Date(exp * 1000).toISOString(),
+    email_masked: emailMasked,
+    name: v.name || '',
+    picture: v.picture || '',
+  };}
 
 // Gate admin. Fail-closed su OGNI ramo: configurazione assente -> 501, token assente -> 401.
 async function requireAdmin(request, env = {}) {
@@ -768,10 +778,34 @@ export default {
           role: r.role,
           expires_at: r.expires_at,
           email_masked: r.email_masked,
+          name: r.name,
+          picture: r.picture,
         });
       }
-      return fail(405, 'method_not_allowed', 'POST ammesso solo su /api/auth/google, /api/track e /api/versions');
-    }
+      if (path === '/api/coins/checkout') {
+        const gate = await requireAccount(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        const r = await handleCheckoutPost(request, env, gate);
+        return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
+      }
+      if (path === '/api/stripe/webhook') {
+        const r = await handleStripeWebhook(request, env);
+        return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
+      }
+      if (path === '/api/my/coins/consume') {
+        const gate = await requireAccount(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        let body = null;
+        try { body = await request.json(); } catch { return fail(400, 'invalid_body', 'atteso JSON'); }
+        const r = await consumeCoins(env, gate.subject, {
+          amount: body && body.amount,
+          reason: body && body.reason,
+          idempotencyKey: body && body.idempotencyKey,
+          isAdmin: gate.role === 'admin',
+        });
+        return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason, r.extra || {});
+      }
+      return fail(405, 'method_not_allowed', 'POST non ammesso su ' + path);    }
     if (request.method === 'PUT') {
       const blobPut = /^\/api\/backups\/([A-Za-z0-9_-]{1,64})\/blob$/.exec(path);
       if (!blobPut) return fail(405, 'method_not_allowed', 'PUT ammesso solo su /api/backups/:id/blob');
@@ -813,11 +847,30 @@ export default {
       return r.ok ? json(r) : fail(502, 'backups_unavailable', r.reason);
     }
 
+    if (path === '/api/my/entitlements') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const granted = await grantWelcomeCoinsOnce(env, gate.subject, { isAdmin: gate.role === 'admin' });
+      if (!granted.ok) return fail(granted.status || 502, granted.code || 'entitlements_error', granted.reason);
+      return json({ ok: true, ...buildEntitlementsPayload(granted.row, { isAdmin: gate.role === 'admin' }) });
+    }
     if (path === '/api/days') {
       const gate = await requireAccount(request, env);
       if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
       const r = await daysList(env, gate.role === 'admin' ? null : gate.subject);
       return r.ok ? json({ ok: true, days: r.days }) : fail(r.status || 502, r.code || 'days_unavailable', r.reason || 'lettura fallita');
+    }
+
+    // EXPORT PERIODO (tab Calendario): ZIP dei backup cifrati + manifest SHA-256. Solo admin.
+    if (path === '/api/export') {
+      const gate = await requireAdmin(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await panelExport(env, {
+        from: url.searchParams.get('from'),
+        to: url.searchParams.get('to'),
+      }, maskEmail);
+      if (!r.ok) return fail(r.status, r.code, r.reason);
+      return new Response(request.method === 'HEAD' ? null : r.raw, { status: r.status, headers: r.headers });
     }
 
     if (path === '/api/track') {

@@ -28,4 +28,7 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
+
+    // R-888: la decisione di cattura chiamata e' pura e si presidia in JVM (nessun Android).
+    testImplementation(libs.junit)
 }

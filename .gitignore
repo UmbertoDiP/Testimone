@@ -53,3 +53,6 @@ docs/*
 
 # APK scaricati dalle release ufficiali: restano fuori dal repo
 dist/
+
+# State locale wrangler (mai nel repo)
+.wrangler/

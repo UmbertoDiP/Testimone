@@ -432,3 +432,78 @@ th[data-sort].sorted[data-dir="desc"]::after{content:" \25BC"}
   .camwait{margin-left:0}
   .rambig{font-size:24px}
 }
+
+/* ---- CALENDARIO (tab calendario, direttiva 2026-12-03): griglia mese lun-dom + dettaglio giorno.
+   Celle 44px minimi a OGNI breakpoint (regola 99/161), nessun flottante: il dettaglio e' un dialog
+   (role=dialog, aria-modal) che l'utente apre; 0 overflow orizzontale. Token esistenti, zero nuovi. */
+.cal{min-width:0}
+.caltoolbar{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;justify-content:space-between;margin:0 0 var(--s3)}
+.calnav{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.calnav .btn{min-height:44px}
+.calmonth{font-weight:700;font-size:15px;min-width:9ch;text-transform:capitalize}
+.calfilters{display:flex;flex-wrap:wrap;gap:6px}
+.calfilter{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 10px;border-radius:999px;
+  border:1px solid var(--line);background:var(--panel2);color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
+.calfilter .ico{width:14px;height:14px}
+.calfilter.is-on{background:var(--panel);border-color:var(--accent);color:var(--fg);font-weight:600}
+.calexport{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:flex-end}
+.calfreqlabel,.calinterval label{display:inline-flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted)}
+.calexport select,.calinterval input{min-height:44px;padding:0 var(--s2);border-radius:var(--r-sm);
+  border:1px solid var(--line);background:var(--panel);color:var(--fg);font:inherit;font-size:12px}
+.calinterval{display:inline-flex;gap:var(--s2);flex-wrap:wrap}
+.calsubmit{min-height:44px}
+.calout{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+.calgroupf{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;font-size:12px;color:var(--muted)}
+.calweekhead,.calweek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;min-width:0}
+.calweekhead{margin:0 0 6px}
+.calweekhead span{text-align:center;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.calgrid{display:grid;gap:6px;min-width:0}
+.calcell{display:flex;flex-direction:column;gap:3px;min-height:104px;min-width:0;padding:6px;text-align:left;
+  border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);color:var(--fg);
+  font:inherit;cursor:pointer;overflow:hidden;transition:background .14s ease,border-color .14s ease}
+.calcell.is-blank{background:transparent;border-color:transparent;cursor:default}
+.calcell.is-empty .calnum{color:var(--muted)}
+.calcell.is-today{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.calcell.is-today .calnum{color:var(--accent)}
+.calcell.is-selected{background:var(--panel);border-color:var(--accent)}
+.calnum{font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;line-height:1.1}
+.calbadges{display:flex;flex-wrap:wrap;gap:4px}
+.calbadge{display:inline-flex;align-items:center;gap:3px;min-height:18px;padding:0 6px;border-radius:999px;
+  background:var(--panel);border:1px solid var(--line);font-size:11px;font-variant-numeric:tabular-nums}
+.caldot{width:6px;height:6px;border-radius:999px;background:var(--muted);display:inline-block}
+.caldot[data-type="calls"]{background:var(--accent)}
+.caldot[data-type="messages"]{background:var(--ok)}
+.caldot[data-type="media"]{background:var(--warn)}
+.caldot[data-type="minutes"]{background:var(--accent2)}
+.calkpis{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:var(--s3)}
+.caldialog{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;
+  background:rgba(4,10,24,.45)}
+.caldialog[hidden]{display:none!important}
+.caldialogcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg) var(--r-lg) 0 0;
+  width:100%;max-width:560px;max-height:88vh;overflow:auto;box-shadow:var(--shadow)}
+.caldialoghead{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);
+  padding:var(--s3);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
+.caldialoghead h3{margin:0;font-size:14px}
+.caldialogbody{padding:var(--s3)}
+.calentries{list-style:none;margin:var(--s2) 0;padding:0;display:grid;gap:6px;font-size:13px}
+.calentries li{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 10px;
+  background:var(--panel2);border:1px solid var(--line);border-radius:var(--r-sm)}
+.calbackups td{padding:8px 6px}
+@media (min-width:900px){
+  .caldialog{align-items:center;padding:var(--s4)}
+  .caldialogcard{border-radius:var(--r-lg)}
+}
+@media (max-width:640px){
+  /* Celle 44px reali a 360px: padding ridotto SOLO sulla card calendario + gap stretto.
+     336 card - 2 border - 8 padding = 326; (326 - 12 gap)/7 = 44,86px -> >= 44. */
+  #sec-calendar{padding:var(--s1)}
+  .calweekhead,.calweek,.calgrid{gap:2px}
+  .calcell{min-height:48px;padding:3px;gap:1px;justify-content:flex-start}
+  .calnum{font-size:12px}
+  .calbadge{padding:0;border:0;background:transparent;min-height:0;gap:2px}
+  .calbt{display:none}
+  .calfilter,.calfreqlabel select,.calinterval input,.calsubmit,.calexport select{min-height:44px}
+  .calfreqlabel,.calexport{width:100%}
+  .calfreqlabel select,.calexport select{flex:1 1 auto}
+  .caltoolbar{justify-content:flex-start}
+}

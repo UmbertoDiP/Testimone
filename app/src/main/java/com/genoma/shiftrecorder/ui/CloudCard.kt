@@ -53,6 +53,9 @@ import java.util.Locale
 @Composable
 fun CloudCard(viewModel: ShiftViewModel) {
     val state by viewModel.cloudState.collectAsStateWithLifecycle()
+    val entitlements by viewModel.entitlementState.collectAsStateWithLifecycle()
+    val insufficientCoins by viewModel.insufficientCoins.collectAsStateWithLifecycle()
+    val trialInviteVisible by viewModel.cloudTrialInviteVisible.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
     val uiContext = androidx.compose.ui.platform.LocalContext.current
     var consentOpen by remember { mutableStateOf(false) }
@@ -63,7 +66,7 @@ fun CloudCard(viewModel: ShiftViewModel) {
     var copied by remember { mutableStateOf(false) }
     var restoreOpen by remember { mutableStateOf(false) }
     var restoreCode by remember { mutableStateOf("") }
-
+    var premiumOpen by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -159,6 +162,33 @@ fun CloudCard(viewModel: ShiftViewModel) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val balanceText = when {
+                    entitlements == null -> "Piano: locale"
+                    entitlements!!.unlimited -> "Premium • Monete illimitate"
+                    else -> "Piano: ${entitlements!!.plan} • ${entitlements!!.credits} monete"
+                }
+                Text(
+                    balanceText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("cloud_premium_summary"),
+                )
+                OutlinedButton(
+                    onClick = {
+                        viewModel.refreshEntitlements()
+                        premiumOpen = true
+                    },
+                    modifier = Modifier.testTag("cloud_premium_open"),
+                ) {
+                    Text("Premium")
+                }
             }
 
             TextButton(
@@ -369,8 +399,56 @@ fun CloudCard(viewModel: ShiftViewModel) {
             },
         )
     }
-}
 
+    if (premiumOpen) {
+        AlertDialog(
+            onDismissRequest = {
+                premiumOpen = false
+                viewModel.refreshEntitlements(resumePendingImport = true)
+            },
+            title = { Text("Premium e Monete") },
+            text = {
+                PremiumSheetContent(
+                    state = entitlements,
+                    onSelectPlan = { item -> viewModel.startPremiumCheckout(uiContext, item.id) },
+                    onRefresh = { viewModel.refreshEntitlements(resumePendingImport = true) },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        premiumOpen = false
+                        viewModel.refreshEntitlements(resumePendingImport = true)
+                    },
+                ) {
+                    Text("Chiudi")
+                }
+            },
+        )
+    }
+
+    insufficientCoins?.let { prompt ->
+        InsufficientCoinsDialog(
+            requiredCoins = prompt.requiredCoins,
+            currentBalance = prompt.currentBalance,
+            onBuyCoins = {
+                viewModel.dismissInsufficientCoins()
+                premiumOpen = true
+            },
+            onDismiss = { viewModel.dismissInsufficientCoins() },
+        )
+    }
+
+    if (trialInviteVisible && !state.enabled) {
+        CloudTrialInviteDialog(
+            onStartTrial = {
+                viewModel.dismissCloudTrialInvite()
+                consentOpen = true
+            },
+            onStayLocal = { viewModel.dismissCloudTrialInvite() },
+        )
+    }
+}
 private fun formatWhen(epochMs: Long): String {
     if (epochMs <= 0L) return "—"
     val format = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault())

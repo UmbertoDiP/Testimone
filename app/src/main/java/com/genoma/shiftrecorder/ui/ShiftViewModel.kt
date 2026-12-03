@@ -6,8 +6,14 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.genoma.shiftrecorder.R
+import android.content.Intent
+import com.genoma.shiftrecorder.cloud.CheckoutResult
 import com.genoma.shiftrecorder.cloud.CloudBackupCoordinator
 import com.genoma.shiftrecorder.cloud.CloudRuntime
+import com.genoma.shiftrecorder.cloud.ConsumeResult
+import com.genoma.shiftrecorder.cloud.EntitlementState
+import com.genoma.shiftrecorder.cloud.PremiumClient
+import com.genoma.shiftrecorder.data.vault.wallet.CoinPolicy
 import com.genoma.shiftrecorder.data.vault.FolderContactEntity
 import com.genoma.shiftrecorder.data.vault.FolderEntity
 import com.genoma.shiftrecorder.data.vault.FoldersRepository
@@ -118,6 +124,25 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val smsImporter = SmsImporter(appContext)
+    private val premiumClient = PremiumClient()
+
+    data class InsufficientCoinsPrompt(
+        val requiredCoins: Int,
+        val currentBalance: Int,
+        val pendingUri: Uri? = null,
+    )
+
+    private val _entitlementState = MutableStateFlow<EntitlementState?>(null)
+    val entitlementState: StateFlow<EntitlementState?> = _entitlementState.asStateFlow()
+
+    private val _insufficientCoins = MutableStateFlow<InsufficientCoinsPrompt?>(null)
+    val insufficientCoins: StateFlow<InsufficientCoinsPrompt?> = _insufficientCoins.asStateFlow()
+
+    private val _cloudTrialInviteVisible = MutableStateFlow(false)
+    val cloudTrialInviteVisible: StateFlow<Boolean> = _cloudTrialInviteVisible.asStateFlow()
+
+    private var trialInviteDismissed = false
+    private var pendingImportUri: Uri? = null
 
     init {
         viewModelScope.launch {
@@ -125,9 +150,16 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
             // Un avvio "nuovo" crea lo schema senza migrazione: il predefinito va garantito qui.
             runCatching { runtime.vault.ensureDefaultFolder(appContext.getString(R.string.folders_default_name)) }
             loadContactsInternal()
+            refreshEntitlements()
+        }
+        viewModelScope.launch {
+            recordings.collect { list ->
+                if (list.isNotEmpty() && !cloudState.value.enabled && !trialInviteDismissed) {
+                    _cloudTrialInviteVisible.value = true
+                }
+            }
         }
     }
-
     fun configurePin(pin: String, confirm: String): Boolean {
         val ok = pin == confirm && runtime.pinGate.configure(pin)
         runtime.coordinator.refresh()
@@ -305,7 +337,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
 
     // ------------------------------------------------------------- MESSAGGI
 
-    /** Import di un'esportazione WhatsApp scelta con il file picker. */
+    /** Import di un'esportazione WhatsApp scelta con il file picker (con verifica/consumo monete idempotente). */
     fun importWhatsApp(uri: Uri) {
         viewModelScope.launch {
             _busy.value = true
@@ -316,14 +348,44 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
                 appContext.contentResolver.openInputStream(uri)?.use { input ->
                     copy.outputStream().use { output -> input.copyTo(output) }
                 } ?: error("file non leggibile")
+
+                // Stima preventiva del costo in monete per import massivi (1 moneta ogni 1000 righe stimate).
+                val estimatedLines = copy.useLines { seq -> seq.count() }
+                val requiredCoins = CoinPolicy.coinsForMessages(estimatedLines)
+                val sessionToken = currentCloudSessionToken()
+                if (requiredCoins > 0 && !sessionToken.isNullOrBlank()) {
+                    val idemKey = "wa_import:${copy.name}:${copy.length()}"
+                    when (val consumed = premiumClient.consumeCoins(sessionToken, requiredCoins, "whatsapp_import", idemKey)) {
+                        is ConsumeResult.OutOfCredits -> {
+                            copy.delete()
+                            pendingImportUri = uri
+                            _insufficientCoins.value = InsufficientCoinsPrompt(
+                                requiredCoins = consumed.required,
+                                currentBalance = consumed.balance,
+                                pendingUri = uri,
+                            )
+                            return@runCatching
+                        }
+                        is ConsumeResult.Ok -> {
+                            _entitlementState.value = _entitlementState.value?.copy(credits = consumed.balance)
+                        }
+                        is ConsumeResult.Error -> {
+                            // Fail-open locale solo se offline? No: segnala l'errore esplicitamente.
+                            copy.delete()
+                            _message.value = "Verifica monete non riuscita: ${consumed.reason}"
+                            return@runCatching
+                        }
+                    }
+                }
+
                 val summary = runtime.vault.importWhatsApp(copy)
                 _message.value = importMessage(summary)
+                pendingImportUri = null
                 copy.delete()
             }.onFailure { _message.value = "Import non riuscito: ${it.message}" }
             _busy.value = false
         }
     }
-
     /** Import degli SMS dai soli contatti scelti per il turno. */
     fun importSms() {
         viewModelScope.launch {
@@ -550,8 +612,59 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
     fun cloudRestore(uiContext: android.content.Context, code: String) =
         CloudRuntime.coordinator.restore(uiContext, code)
 
-    private suspend fun loadContactsInternal() {
-        _contacts.value = runCatching { runtime.directory.contacts() }.getOrDefault(emptyList())
+    // ------------------------------------------------------------- PREMIUM & MONETE
+
+    private fun currentCloudSessionToken(): String? =
+        appContext.getSharedPreferences("shift_cloud_prefs", android.content.Context.MODE_PRIVATE)
+            .getString("session_token", null)
+
+    fun refreshEntitlements(resumePendingImport: Boolean = false) {
+        val token = currentCloudSessionToken() ?: return
+        viewModelScope.launch {
+            premiumClient.fetchEntitlements(token).onSuccess { ent ->
+                _entitlementState.value = ent
+                if (resumePendingImport) {
+                    val pending = pendingImportUri
+                    if (pending != null) {
+                        _insufficientCoins.value = null
+                        importWhatsApp(pending)
+                    }
+                }
+            }
+        }
+    }
+
+    fun startPremiumCheckout(uiContext: android.content.Context, planId: String) {
+        val token = currentCloudSessionToken()
+        if (token.isNullOrBlank()) {
+            _message.value = "Accedi con Google nella scheda Cloud prima di acquistare."
+            return
+        }
+        viewModelScope.launch {
+            when (val res = premiumClient.createCheckout(token, planId)) {
+                is CheckoutResult.Ready -> {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(res.url)).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    uiContext.startActivity(intent)
+                }
+                is CheckoutResult.Error -> {
+                    _message.value = "Checkout non riuscito: ${res.reason}"
+                }
+            }
+        }
+    }
+
+    fun dismissInsufficientCoins() {
+        _insufficientCoins.value = null
+    }
+
+    fun dismissCloudTrialInvite() {
+        trialInviteDismissed = true
+        _cloudTrialInviteVisible.value = false
+    }
+
+    private suspend fun loadContactsInternal() {        _contacts.value = runCatching { runtime.directory.contacts() }.getOrDefault(emptyList())
         _contactsLoaded.value = true
     }
 }

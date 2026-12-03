@@ -127,3 +127,18 @@ volta o tutte); orario del digest giornaliero.
 - **Prova dalla fonte reale (3 dic 2026)**: registrate `production 0.1.3 (build 103)` e
   `production 0.1.4 (build 104)`, `/api/state` -> versions.total=2; POST anonimo 401; secondo POST
   identico -> `duplicate:true` senza nuova riga. Worker 0.1.2, health ok.
+
+## Stato implementazione — chiamata in entrata con turno fermo (R-888, 2026-12-03)
+
+Il punto 2 dell'aggiornamento (monitoraggio totale sempre) non era rispettato col turno fermo.
+
+| Verifica | Evidenza |
+|---|---|
+| Causa radice | `RecordingCoordinator.canAutoRecord()` richiedeva `shiftRunning`: `onSimPhase(OFFHOOK)` e `onVoipChanged(true)` non innestavano la cattura con il turno non avviato (misurato 3 dic 21:07: chiamata risposta, zero `begin` in logcat, registro fermo a 1 voce delle 15:33) |
+| Fix | Decisione pura `CallCapturePolicy.canStart(engineIdle, pinUnlocked, hasActiveSession)` in `:service:shift` **senza** ingresso turno; `canAutoRecord()` delega. Condizioni invariate richieste da R-888: PIN sbloccato + motore `IDLE` + nessuna sessione attiva (una sessione libera in corso non si interrompe). `shiftRunning` resta solo per la sessione libera/ambientale |
+| WhatsApp | Il listener notifiche serve al VoIP (chiamata), non all'import messaggi: `onVoipChanged(true)` passa dallo stesso gate, quindi ora registra anche con il turno fermo. L'import dei MESSAGGI resta il flusso di export dalla UI (`MessagesScreen` -> `importWhatsApp`), che non dipende dal turno |
+| Osservabilita' | `onSimPhase` logga `ShiftCoordinator: chiamata in entrata non innestata: pin=... live=... attiva=...` quando la chiamata non si innesta; `begin()` logga sempre `begin kind=... start=...` |
+| Test unit (JVM) | `:service:shift:testDebugUnitTest` -> `CallCapturePolicyTest` 5/5 (turno fermo registra, PIN bloccato, sessione attiva, policy esclusa, guardia sorgente). Guardia verificata RED reintroducendo `shiftRunning`, poi GREEN |
+| Build | suite intera `testDebugUnitTest` = 28 suite / **162 test, 0 falliti** (di cui `:service:shift` 5 nuovi); `:app:assembleDebug` e `:app:assembleRelease` BUILD SUCCESSFUL |
+| Release installata | `ShiftRecorder-0.11.3` `versionName=0.11.3` `versionCode=1103`, firmata SHA-1 `efbd…215e`, `adb -s 0014515BE000241 install -r` -> `Success` |
+| Prova E2E (gate umano, R-191) | L'owner: app aperta sulla home ("Sessione libera") con PIN sbloccato, turno NON avviato; riceve una chiamata in ENTRATA da un altro telefono e risponde. Atteso in logcat `ShiftCoordinator: begin kind=SIM ... start=Started(engine=SHIZUKU_SHELL)` (o `STANDALONE` senza Shizuku) e una voce nuova nel registro |

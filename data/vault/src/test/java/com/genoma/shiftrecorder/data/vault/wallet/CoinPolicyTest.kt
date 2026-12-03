@@ -47,4 +47,11 @@ class CoinPolicyTest {
         assertFalse(CoinPolicy.isUnlimited(""))
         assertFalse(CoinPolicy.isUnlimited(null))
     }
+
+    @Test
+    fun initialGrant_isFiftyWelcomeCoins() {
+        assertEquals(50, CoinPolicy.INITIAL_GRANT)
+        assertEquals(1000, CoinPolicy.MESSAGES_PER_COIN)
+        assertEquals(10, CoinPolicy.AUDIO_MINUTES_PER_COIN)
+    }
 }

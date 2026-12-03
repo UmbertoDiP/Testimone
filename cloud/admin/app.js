@@ -11,19 +11,23 @@
 // (`shared/sections.mjs`). Aggiungere una sezione = una voce di mappa.
 
 import { SECTIONS_MAP } from './shared/sections.mjs';
-import { renderPage } from './shared/render.mjs';
+import { renderPage, calendarDynamicHtml, calendarDataScript } from './shared/render.mjs';
+import { monthKeyOf, toDayKey, shiftMonth, rangeFor, isValidDayKey } from './shared/calendar.mjs';
 import { tabFromSearch, nextTabId } from './shared/tabs.mjs';
 import { pickTheme, THEME_KEY, THEME_QUERY, isTheme } from './shared/theme.mjs';
 import { chromeHtml, menuItems, menuHtml } from './shared/chrome.mjs';
 import { clockTime, humanAge } from './shared/format.mjs';
 import { fixtureSnapshot } from './shared/fixture.mjs';
+import { purchase, resumePurchase, ACTION } from './vendor/genoma-purchase/engine.js';
 
 // Il pannello e' statico su Pages; l'API vive nel Worker (CORS aperto). URL assoluto: nessun
 // rewrite cross-origin di Pages che possa servire l'HTML al posto del JSON.
 const API_ORIGIN = 'https://testimone-api.dipuortoumberto.workers.dev';
 const STATE_URL = API_ORIGIN + '/api/state';
 const AUTH_URL = API_ORIGIN + '/api/auth/google';
-const REFRESH_MS = 60 * 1000;
+const ENTITLEMENTS_URL = API_ORIGIN + '/api/my/entitlements';
+const CHECKOUT_URL = API_ORIGIN + '/api/coins/checkout';
+const PROFILE_KEY = 'testimone-profile';const REFRESH_MS = 60 * 1000;
 const HEALTH_LABEL = { ok: 'tutto ok', warn: 'attenzione', critical: 'critico', unknown: 'non so' };
 const el = (id) => document.getElementById(id);
 
@@ -39,7 +43,13 @@ let demoMode = false;
 let lastReason = null;
 let chromeMounted = false;
 let session = null;
+let profile = null;
 let panelStarted = false;
+// STATO DEL CALENDARIO (persistente tra i refresh): mese visualizzato (`YYYY-MM`), giorno selezionato
+// (`YYYY-MM-DD`) e tipi attivi nei filtri. `null` = default (mese corrente, nessuna selezione, tutti).
+// I dati arrivano dallo snapshot composto (`tracking` + `backups`), mai da una seconda fonte.
+let calState = { month: null, selected: null, types: null };
+let calData = { days: [], backups: [] };
 
 // ---------------------------------------------------------------------------------------------
 // IMPALCATURA: si monta una volta sola. Il refresh aggiorna solo i pezzi dinamici, cosi' il focus e
@@ -196,8 +206,24 @@ async function refresh() {
       render(fixtureSnapshot(), { demo: true, reason: 'API non disponibile: ' + why });
       return;
     }
-    render(data, { demo: !!data.fixture, reason: null });
-  } catch (e) {
+    if (session) {
+      try {
+        const entRes = await fetch(ENTITLEMENTS_URL, { headers, cache: 'no-store' });
+        const ent = await entRes.json().catch(() => null);
+        if (entRes.ok && ent && ent.ok) {
+          const secs = Array.isArray(data.sections) ? data.sections.filter((s) => s && s.id !== 'premium') : [];
+          secs.push({
+            id: 'premium',
+            status: 'ok',
+            source: 'worker:/api/my/entitlements',
+            generatedAt: new Date().toISOString(),
+            data: ent,
+          });
+          data = { ...data, sections: secs };
+        }
+      } catch { /* entitlements opzionale in caso di errore rete */ }
+    }
+    render(data, { demo: !!data.fixture, reason: null });  } catch (e) {
     render(fixtureSnapshot(), { demo: true, reason: 'rete: ' + String((e && e.message) || e) });
   } finally {
     inFlight = false;
@@ -211,7 +237,7 @@ function render(data, opts = {}) {
   if (opts.reason !== undefined) lastReason = opts.reason;
   mountChrome();
 
-  const page = renderPage(data, SECTIONS_MAP, Date.now(), { tab: activeTab, counts: !demoMode });
+  const page = renderPage(data, SECTIONS_MAP, Date.now(), { tab: activeTab, counts: !demoMode, calendarState: calState });
   activeTab = page.activeTab;
   if (!opts.silent) syncUrl(activeTab, false);
 
@@ -262,6 +288,7 @@ function render(data, opts = {}) {
   }
   const sections = el('sections');
   if (sections) sections.innerHTML = page.sectionsHtml;
+  mountCalendar();
 
   const panel = el('menupanel');
   if (panel) panel.innerHTML = menuHtml(menuItems(data, SECTIONS_MAP, data && data.quickLinks));
@@ -315,11 +342,44 @@ function saveSession(v) {
   try { sessionStorage.setItem(SESSION_KEY, v); } catch { /* storage negato: vale solo in memoria */ }
 }
 
-function dropSession() {
-  session = null;
-  try { sessionStorage.removeItem(SESSION_KEY); } catch { /* nulla da fare */ }
+function loadProfile() {
+  try {
+    const raw = sessionStorage.getItem(PROFILE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
 }
 
+function saveProfile(p) {
+  profile = p || null;
+  try {
+    if (p) sessionStorage.setItem(PROFILE_KEY, JSON.stringify({ name: p.name || '', picture: p.picture || '' }));
+    else sessionStorage.removeItem(PROFILE_KEY);
+  } catch { /* ignore */ }
+}
+
+function renderAvatarBadge() {
+  const actions = document.querySelector('.top-actions');
+  if (!actions || !profile) return;
+  let host = el('user-avatar');
+  if (!host) {
+    host = document.createElement('span');
+    host.id = 'user-avatar';
+    host.className = 'user-avatar';
+    actions.prepend(host);
+  }
+  const initial = (profile.name || 'U').trim().slice(0, 1).toUpperCase() || 'U';
+  if (profile.picture && profile.picture.startsWith('https://')) {
+    host.innerHTML = `<img src="${escapeHtml(profile.picture)}" alt="Avatar" referrerpolicy="no-referrer" width="32" height="32" style="border-radius:999px;object-fit:cover;display:block">`;
+  } else {
+    host.innerHTML = `<span class="badge" aria-label="Utente">${escapeHtml(initial)}</span>`;
+  }
+}
+
+function dropSession() {
+  session = null;
+  saveProfile(null);
+  try { sessionStorage.removeItem(SESSION_KEY); } catch { /* nulla da fare */ }
+}
 function waitForGsi() {
   return new Promise((resolve, reject) => {
     let tries = 0;
@@ -373,9 +433,50 @@ async function onCredential(resp) {
     }
     session = data.session;
     saveSession(session);
+    saveProfile({ name: data.name || '', picture: data.picture || '' });
     startPanel();
-  } catch (e) {
+    await tryResumePurchase();  } catch (e) {
     if (msg) msg.textContent = 'Rete: ' + String((e && e.message) || e);
+  }
+}
+
+async function startPurchaseFlow(planId) {
+  const msg = document.querySelector('[data-premium-msg]');
+  if (msg) msg.textContent = 'Preparo il checkout Stripe...';
+  const res = await purchase({
+    product: 'testimone',
+    planId,
+    isAuthenticated: Boolean(session),
+    storage: window.sessionStorage,
+    returnTo: '/?tab=premium',
+    endpoint: CHECKOUT_URL,
+    returnOrigin: window.location.origin,
+    fetchImpl: window.fetch.bind(window),
+    headers: session ? { authorization: 'Bearer ' + session } : {},
+  });
+  if (res.action === ACTION.LOGIN) {
+    showLogin('Accedi con Google per completare l\'acquisto.');
+    return;
+  }
+  if (res.action === ACTION.REDIRECT && res.url) {
+    window.location.assign(res.url);
+    return;
+  }
+  if (msg) msg.textContent = 'Checkout non riuscito: ' + (res.detail || res.code || 'errore');
+}
+
+async function tryResumePurchase() {
+  if (!session) return;
+  const res = await resumePurchase({
+    isAuthenticated: true,
+    storage: window.sessionStorage,
+    endpoint: CHECKOUT_URL,
+    returnOrigin: window.location.origin,
+    fetchImpl: window.fetch.bind(window),
+    headers: { authorization: 'Bearer ' + session },
+  });
+  if (res.action === ACTION.RESUMED && res.url) {
+    window.location.assign(res.url);
   }
 }
 
@@ -383,15 +484,207 @@ function startPanel() {
   if (panelStarted) return;
   panelStarted = true;
   mountChrome();
+  renderAvatarBadge();
   refresh();
   setInterval(refresh, REFRESH_MS);
+}
+// ---------------------------------------------------------------------------------------------
+// CALENDARIO (tab Calendario): navigazione mese, dettaglio giorno, filtri tipo, export periodo.
+// Le funzioni di render sono le STESSE del motore (`shared/render.mjs` + `shared/calendar.mjs`):
+// nessuna seconda verita'. Il pannello resta statico - ogni azione ridisegna solo il calendario.
+// ---------------------------------------------------------------------------------------------
+function mountCalendar() {
+  const root = document.querySelector('[data-cal]');
+  if (!root) return;
+  const seed = root.querySelector('script[data-cal-data]');
+  if (seed) {
+    try {
+      const parsed = JSON.parse(seed.textContent || '{}');
+      calData = {
+        days: Array.isArray(parsed.days) ? parsed.days : [],
+        backups: Array.isArray(parsed.backups) ? parsed.backups : [],
+      };
+    } catch { calData = { days: [], backups: [] }; }
+  }
+  if (calState.month == null) calState.month = monthKeyOf(new Date());
+}
+
+function calRerender() {
+  const root = document.querySelector('[data-cal]');
+  if (!root) return;
+  root.innerHTML = calendarDynamicHtml(calData, SECTIONS_MAP, calState, Date.now())
+    + calendarDataScript(calData);
+  if (calState.selected) {
+    const close = root.querySelector('[data-cal-close]');
+    if (close && close.focus) close.focus();
+  } else {
+    const cell = root.querySelector('[data-cal-day].is-today') || root.querySelector('[data-cal-day]');
+    if (cell && cell.focus) cell.focus();
+  }
+}
+
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function runCalExport() {
+  const out = document.querySelector('[data-cal-out]');
+  const freqEl = document.querySelector('[data-cal-freq]');
+  const btn = document.querySelector('[data-cal-export]');
+  const freq = freqEl ? freqEl.value : 'month';
+  let range = null;
+  if (freq === 'interval') {
+    const fromEl = document.querySelector('[data-cal-from]');
+    const toEl = document.querySelector('[data-cal-to]');
+    const from = fromEl ? fromEl.value : '';
+    const to = toEl ? toEl.value : '';
+    if (!isValidDayKey(from) || !isValidDayKey(to) || from > to) {
+      if (out) out.textContent = 'intervallo non valido: scegli due date (dal <= al)';
+      return;
+    }
+    range = { from, to };
+  } else {
+    range = rangeFor(freq, {
+      dayKey: calState.selected || toDayKey(new Date()),
+      monthKey: calState.month || monthKeyOf(new Date()),
+    });
+  }
+  if (!range || !range.from || !range.to) {
+    if (out) out.textContent = 'periodo non calcolabile';
+    return;
+  }
+  if (out) out.textContent = 'preparo l archivio...';
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch(API_ORIGIN + '/api/export?from=' + encodeURIComponent(range.from)
+      + '&to=' + encodeURIComponent(range.to), {
+      headers: session ? { authorization: 'Bearer ' + session } : {},
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      let why = 'HTTP ' + res.status;
+      try { const j = await res.json(); why = (j && (j.reason || j.error)) || why; } catch { /* corpo non JSON */ }
+      if (out) out.textContent = 'esportazione non riuscita: ' + why;
+      return;
+    }
+    const blob = await res.blob();
+    const name = 'testimone-backup-' + range.from + '_' + range.to + '.zip';
+    downloadBlob(blob, name);
+    if (out) out.textContent = 'archivio pronto: ' + range.from + ' -> ' + range.to
+      + ' (' + Math.max(1, Math.round(blob.size / 1024)) + ' KB)';
+  } catch (e) {
+    if (out) out.textContent = 'rete: ' + String((e && e.message) || e);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function downloadBackup(id, btn) {
+  if (!id) return;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch(API_ORIGIN + '/api/backups/' + encodeURIComponent(id) + '/blob', {
+      headers: session ? { authorization: 'Bearer ' + session } : {},
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      let why = 'HTTP ' + res.status;
+      try { const j = await res.json(); why = (j && (j.reason || j.error)) || why; } catch { /* corpo non JSON */ }
+      const out = document.querySelector('[data-cal-out]');
+      if (out) out.textContent = 'download non riuscito: ' + why;
+      return;
+    }
+    const blob = await res.blob();
+    downloadBlob(blob, 'testimone-backup-' + id + '.bin');
+  } catch (e) {
+    const out = document.querySelector('[data-cal-out]');
+    if (out) out.textContent = 'rete: ' + String((e && e.message) || e);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function wireCalendar() {
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const nav = t.closest('[data-cal-nav]');
+    if (nav) {
+      const dir = nav.getAttribute('data-cal-nav');
+      const cur = calState.month || monthKeyOf(new Date());
+      if (dir === 'prev') calState.month = shiftMonth(cur, -1);
+      else if (dir === 'next') calState.month = shiftMonth(cur, 1);
+      else calState.month = monthKeyOf(new Date());
+      calState.selected = null;
+      calRerender();
+      return;
+    }
+    const day = t.closest('[data-cal-day]');
+    if (day) {
+      const k = day.getAttribute('data-cal-day');
+      calState.selected = calState.selected === k ? null : k;
+      calRerender();
+      return;
+    }
+    const filt = t.closest('[data-cal-filter]');
+    if (filt) {
+      const id = filt.getAttribute('data-cal-filter');
+      const types = { ...(calState.types || {}) };
+      types[id] = types[id] === false ? true : false;
+      calState.types = types;
+      calRerender();
+      return;
+    }
+    const close = t.closest('[data-cal-close]');
+    if (close) { calState.selected = null; calRerender(); return; }
+    const exp = t.closest('[data-cal-export]');
+    if (exp) { runCalExport(); return; }
+    const dl = t.closest('[data-dl-backup]');
+    if (dl) { downloadBackup(dl.getAttribute('data-dl-backup'), dl); return; }
+    // Click FUORI dal dialog (sull'overlay): si chiude, come un drawer vero.
+    if (t.matches && t.matches('[data-cal-dialog].is-open')) {
+      calState.selected = null;
+      calRerender();
+    }
+  });
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (!t || !t.matches) return;
+    if (t.matches('[data-cal-freq]')) {
+      const iv = document.querySelector('[data-cal-interval]');
+      if (iv) iv.hidden = t.value !== 'interval';
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && calState.selected) {
+      calState.selected = null;
+      calRerender();
+    }
+  });
 }
 
 function init() {
   session = loadSession();
-  if (session) startPanel();
-  else showLogin('');
+  profile = loadProfile();
+  wireCalendar();
+  document.addEventListener('click', (e) => {
+    const buy = e.target && e.target.closest ? e.target.closest('[data-buy-plan]') : null;
+    if (!buy) return;
+    e.preventDefault();
+    startPurchaseFlow(buy.getAttribute('data-buy-plan'));
+  });
+  if (session) {
+    startPanel();
+    tryResumePurchase();
+  } else {
+    showLogin('');
+  }
 }
-
 init();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && panelStarted) refresh(); });

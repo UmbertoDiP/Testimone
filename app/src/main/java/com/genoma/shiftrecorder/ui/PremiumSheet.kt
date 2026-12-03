@@ -1,0 +1,147 @@
+package com.genoma.shiftrecorder.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.genoma.shiftrecorder.cloud.CatalogItem
+import com.genoma.shiftrecorder.cloud.EntitlementState
+
+/**
+ * Invito al cloud mostrato DOPO il primo evento registrato.
+ * Non bloccante: l'utente puo' sempre scegliere "Resta locale" (cattura ed export locale restano gratis).
+ */
+@Composable
+fun CloudTrialInviteDialog(
+    onStartTrial: () -> Unit,
+    onStayLocal: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onStayLocal,
+        title = { Text("Prova il Cloud 7 giorni gratis") },
+        text = {
+            Text(
+                "Hai registrato il tuo primo evento. Attiva la prova cloud di 7 giorni senza carta: " +
+                    "50 GB, fino a 3 dispositivi, player e trascrizioni. " +
+                    "Puoi restare in locale gratis in qualsiasi momento."
+            )
+        },
+        confirmButton = {
+            Button(onClick = onStartTrial) {
+                Text("Attiva prova 7 giorni")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onStayLocal) {
+                Text("Resta locale")
+            }
+        },
+    )
+}
+
+/**
+ * Modale esplicita per 402 OUT_OF_CREDITS ("servono N monete").
+ * Dopo l'acquisto nel browser e il ritorno in app, il chiamante rilegge il saldo e riprende l'import.
+ */
+@Composable
+fun InsufficientCoinsDialog(
+    requiredCoins: Int,
+    currentBalance: Int,
+    onBuyCoins: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val missing = (requiredCoins - currentBalance).coerceAtLeast(1)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Servono $requiredCoins monete") },
+        text = {
+            Text(
+                "Per completare questa operazione servono $requiredCoins monete " +
+                    "(saldo attuale: $currentBalance, mancano $missing). " +
+                    "Al ritorno dal checkout l'import riprendera' automaticamente."
+            )
+        },
+        confirmButton = {
+            Button(onClick = onBuyCoins) {
+                Text("Acquista monete")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Annulla")
+            }
+        },
+    )
+}
+
+/**
+ * Scheda Premium e Monete: stato piano, scadenza, saldo e CTA di acquisto (apre Stripe nel browser).
+ */
+@Composable
+fun PremiumSheetContent(
+    state: EntitlementState?,
+    onSelectPlan: (CatalogItem) -> Unit,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Premium e Monete", style = MaterialTheme.typography.titleLarge)
+        if (state == null) {
+            Text("Accedi con Google per vedere piano, prova 7 giorni e saldo monete.")
+            OutlinedButton(onClick = onRefresh) { Text("Aggiorna stato") }
+            return
+        }
+
+        val balanceLabel = if (state.unlimited) "Illimitate (Admin)" else "${state.credits} monete"
+        Text("Piano: ${state.plan} (${state.status}) • Saldo: $balanceLabel")
+        if (state.readOnly && state.readOnlyUntil != null) {
+            Text(
+                "Account in sola lettura fino al ${state.readOnlyUntil.take(10)}",
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+
+        state.catalog.forEach { item ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(item.label, style = MaterialTheme.typography.titleMedium)
+                        Text(String.format("%.2f EUR", item.priceEur))
+                    }
+                    if (!item.badge.isNullOrBlank()) {
+                        Text(item.badge, style = MaterialTheme.typography.labelMedium)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = { onSelectPlan(item) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Acquista")
+                    }
+                }
+            }
+        }
+    }
+}
+

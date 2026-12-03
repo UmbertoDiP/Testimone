@@ -23,11 +23,74 @@ export const SECTIONS_MAP = {
   fallback: { icon: 'activity', renderer: 'generic', order: 1000, title: null, tab: 'panoramica' },
 
   // ---------------------------------------------------------------------------------------------
+  // CALENDARIO (mappa della vista mese). L'engine (`shared/calendar.mjs`) legge questa mappa: mesi,
+  // giorni, filtri, frequenze di export, testi e il filtro gruppo (predisposto, nascosto). Nessun
+  // testo o soglia cablati nel motore (regola 48).
+  // ---------------------------------------------------------------------------------------------
+  calendarView: {
+    id: 'calendar',
+    tab: 'calendario',
+    title: 'Calendario',
+    icon: 'calendar',
+    source: 'D1 track_daily (chiamate, minuti, messaggi, media; zero PII) + D1 backups (metadati) via /api/state',
+    months: ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno',
+      'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'],
+    weekdays: ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'],
+    weekdaysLong: ['lunedi', 'martedi', 'mercoledi', 'giovedi', 'venerdi', 'sabato', 'domenica'],
+    maxBadges: 3,
+    labels: {
+      prev: 'Mese precedente', next: 'Mese successivo', today: 'Oggi',
+      filtersLabel: 'Filtra per tipo', exportLabel: 'Esporta periodo', exportGo: 'Esporta',
+      exportHint: 'scarica un archivio ZIP dei backup cifrati del periodo',
+      fromLabel: 'Dal', toLabel: 'Al', closeLabel: 'Chiudi dettaglio',
+      detailTitle: 'Dettaglio giorno', todayBadge: 'oggi',
+      noData: 'nessuna voce in questo giorno nella fonte',
+      backupTitle: 'Backup del giorno', noBackup: 'nessun backup in questo giorno',
+      backupDownload: 'Scarica', bytes: 'byte', expected: 'attesi',
+      monthSummary: 'Totale mese', daySummary: 'Totale giorno',
+      calls: 'voci', messages: 'messaggi', media: 'media', minutes: 'minuti',
+      empty: 'nessuna voce in questo periodo: la fonte ha risposto con zero righe',
+      unknown: 'fonte dei giorni non leggibile: i numeri restano non so',
+      groupFilter: 'Gruppo', groupHidden: 'gruppi (Lavoro/Famiglia/Amici + liberi): prossima ondata',
+      missingSource: 'fonte assente',
+      exportBadRange: 'intervallo non valido: scegli due date (dal <= al)',
+      exportRunning: 'preparo l archivio...',
+      exportOk: 'archivio pronto', exportFail: 'esportazione non riuscita',
+      unknownSource: 'non tracciato', cipher: 'AES-256-GCM',
+      zeroKnowledge: 'ciphertext: il pannello non decifra',
+      zeroKnowledgeNote: 'i backup sono cifrati (AES-GCM): la decifratura resta nell app con il codice di recupero',
+      actions: 'Azioni',
+    },
+    // Tipi mostrati nelle celle/dettaglio. `source:false` = il contatore non esiste ancora in
+    // `track_daily` (SMS): il filtro resta visibile ma il valore si dichiara non tracciato.
+    filters: [
+      { id: 'calls', key: 'calls', label: 'Voce', icon: 'phone' },
+      { id: 'messages', key: 'messages', label: 'WhatsApp', icon: 'message-circle' },
+      { id: 'sms', key: 'sms', label: 'SMS', icon: 'message-square', source: false },
+      { id: 'media', key: 'media', label: 'Media', icon: 'image' },
+    ],
+    measureTypes: ['calls', 'minutes', 'messages', 'media'],
+    frequencies: [
+      { id: 'day', label: 'Giorno' },
+      { id: 'week', label: 'Settimana' },
+      { id: 'month', label: 'Mese' },
+      { id: 'year', label: 'Anno' },
+      { id: 'interval', label: 'Intervallo' },
+    ],
+    defaultFreq: 'month',
+    // Filtro gruppo: predisposto e NASCOSTO finche' il dato non esiste (nessun bottone muto).
+    groupFilter: { enabled: false, label: 'Gruppo', note: 'attivo quando la sync portera i gruppi confermati' },
+  },
+
+  // ---------------------------------------------------------------------------------------------
   // TAB (5). UNA tab per volta; deep-link `?tab=<id>`; tastiera con le frecce.
   // `count` = chiave numerica in `snapshot.summary` (se manca, nessun numerino: mai uno 0 inventato).
   // ---------------------------------------------------------------------------------------------
-  defaultTab: 'panoramica',
+  defaultTab: 'calendario',
   tabs: [
+    // Calendario-first (direttiva 2026-12-03): la vista principale e' una vera calendar app mese.
+    { id: 'calendario', title: 'Calendario', icon: 'calendar', order: 5,
+      hint: 'cosa e successo giorno per giorno: chiamate, minuti, messaggi, media' },
     { id: 'panoramica', title: 'Panoramica', icon: 'layout-dashboard', order: 10,
       hint: 'stato del servizio, spazio usato, attivita' },
     { id: 'account', title: 'Account', icon: 'users', order: 20, count: 'accountsTotal',
@@ -36,10 +99,11 @@ export const SECTIONS_MAP = {
       hint: 'backup cifrati: dimensione, data, integrita' },
     { id: 'versioni', title: 'Versioni', icon: 'boxes', order: 40, count: 'versionsTotal',
       hint: 'versioni dell app per canale e minima supportata' },
+    { id: 'premium', title: 'Premium', icon: 'credit-card', order: 45,
+      hint: 'piano cloud, scadenza, saldo monete e acquisto Stripe' },
     { id: 'incidenti', title: 'Incidenti', icon: 'siren', order: 50, count: 'incidentsOpen',
       hint: 'errori registrati dalle fonti macchina, con stato' },
   ],
-
   // Stato -> icona della pill (mai solo colore: icona + parola). Nomi lucide, presenti in icons.mjs.
   badgeIcons: { ok: 'circle-check', warn: 'triangle-alert', critical: 'circle-x', unknown: 'circle-help' },
 
@@ -62,6 +126,29 @@ export const SECTIONS_MAP = {
   // deve indovinare da dove arriva un numero.
   // ---------------------------------------------------------------------------------------------
   sections: [
+    // CALENDARIO (vista principale): non arriva dallo snapshot cosi' com'e' - il motore la COMPONE
+    // dalle sezioni `tracking` (D1 track_daily) + `backups` (metadati R2). `compose: 'calendar'` e' il
+    // punto di innesto unico (comporre un'altra vista = una voce di mappa + un composer).
+    {
+      id: 'calendar',
+      title: 'Calendario',
+      icon: 'calendar',
+      tab: 'calendario',
+      order: 5,
+      wide: true,
+      renderer: 'calendar',
+      compose: 'calendar',
+      source: 'D1 track_daily (chiamate, minuti, messaggi, media; zero PII) + D1 backups (metadati) via /api/state',
+      reasonPath: 'reason',
+      labels: {
+        calls: 'chiamate', minutes: 'minuti', messages: 'messaggi', media: 'media',
+        day: 'giorno', lastEvent: 'ultimo evento', generatedAt: 'letto',
+      },
+      // Un giorno senza fonte non e' un guasto; una fonte intera assente e' un avviso (mai verde finto).
+      health: {
+        warn: [{ path: 'trackingOk', op: '==', value: false, optional: true }],
+      },
+    },
     {
       id: 'service',
       title: 'Servizio',
@@ -221,6 +308,20 @@ export const SECTIONS_MAP = {
       },
     },
     {
+      id: 'premium',
+      title: 'Premium e Monete',
+      icon: 'credit-card',
+      tab: 'premium',
+      order: 10,
+      wide: true,
+      renderer: 'premium',
+      source: 'worker:/api/my/entitlements (D1 entitlements + wallet_ledger)',
+      reasonPath: 'reason',
+      health: {
+        warn: [{ path: 'status', op: '==', value: 'past_due', optional: true }],
+      },
+    },
+    {
       id: 'incidentPolicy',
       title: 'Cosa NON apre un incidente',
       icon: 'circle-help',
@@ -230,8 +331,7 @@ export const SECTIONS_MAP = {
       source: 'contratto (regola 125: solo fonti macchina, mai testi umani)',
       labels: { apre: 'apre un incidente', nonApre: 'non lo apre', pii: 'dati personali', generatedAt: 'letto' },
     },
-  ],
-};
+  ],};
 
 // Ordina le sezioni della mappa per `order` (stabile). PURA.
 export function orderedSections(map = SECTIONS_MAP) {
