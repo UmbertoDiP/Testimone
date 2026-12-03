@@ -67,7 +67,7 @@ Decisioni owner (R-888/R-889, chat madre):
 3. **WhatsApp tutto**, in due modi: import progressivo oppure immediato consumando **monete virtuali**
    in base ai messaggi stimati; poi l'utente compra le monete. L'admin ha monete infinite ed e' un
    utente del prodotto, senza accesso ai dati di altri utenti.
-4. **Retention**: audio **7 giorni**, metadati **12 mesi**. Il cloud conserva solo ciphertext; la
+4. **Retention**: audio **30 giorni** (scelta owner 3 dic), metadati **12 mesi**. Il cloud conserva solo ciphertext; la
    decifratura avviene nel browser dell'utente dopo login Google.
 5. **Gruppi lavoro/famiglia/amici**: proposta automatica **locale** (euristiche su nome chat,
    frequenza, parole chiave, gruppi WhatsApp) + conferma una tantum. Nessun dato a Gemini/fabbro/
@@ -79,6 +79,11 @@ Decisioni owner (R-888/R-889, chat madre):
 
 Design completo e roadmap F0-F7:
 `docs/superpowers/specs/2026-12-03-testimone-monitoraggio-totale-cloud-design.md`.
+
+Dominio cloud scelto: `testimone.pages.dev`. Monete: 100=1,99 / 500=7,99 / 1500=19,99 EUR, 50
+monete gratis alla registrazione, 1 moneta/1.000 messaggi + 1/10 min audio. Import WhatsApp: sia una
+chat alla volta con coda, sia tutte le chat in un colpo. Digest alle 08:00 con notifica. Integrazione
+dei moduli Genoma (auth, Sentry/error-tracker, alerts, UI, dashboard) senza riscrivere codice.
 
 Domande ancora aperte (owner, una sola volta): dominio ufficiale; pacchetti monete; costo per 1.000
 messaggi/10 min audio; omaggio iniziale; cosa fare dell'audio dopo 7 giorni; UX import (una chat alla
