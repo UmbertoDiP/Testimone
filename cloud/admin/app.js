@@ -18,10 +18,19 @@ import { chromeHtml, menuItems, menuHtml } from './shared/chrome.mjs';
 import { clockTime, humanAge } from './shared/format.mjs';
 import { fixtureSnapshot } from './shared/fixture.mjs';
 
-const STATE_URL = '/api/state';
+// Il pannello e' statico su Pages; l'API vive nel Worker (CORS aperto). URL assoluto: nessun
+// rewrite cross-origin di Pages che possa servire l'HTML al posto del JSON.
+const API_ORIGIN = 'https://testimone-api.dipuortoumberto.workers.dev';
+const STATE_URL = API_ORIGIN + '/api/state';
+const AUTH_URL = API_ORIGIN + '/api/auth/google';
 const REFRESH_MS = 60 * 1000;
 const HEALTH_LABEL = { ok: 'tutto ok', warn: 'attenzione', critical: 'critico', unknown: 'non so' };
 const el = (id) => document.getElementById(id);
+
+// Client id Google pubblico (non e' un segreto); l'admin NON si riconosce dal client: il ruolo
+// lo decide il Worker dai propri secret (regole 39/97).
+const CLIENT_ID = '675957370157-bn3ave824tihinenb05sdc3sssd96595.apps.googleusercontent.com';
+const SESSION_KEY = 'testimone-session';
 
 let inFlight = false;
 let activeTab = tabFromSearch(window.location.search, SECTIONS_MAP).tab;
@@ -29,6 +38,8 @@ let lastData = null;
 let demoMode = false;
 let lastReason = null;
 let chromeMounted = false;
+let session = null;
+let panelStarted = false;
 
 // ---------------------------------------------------------------------------------------------
 // IMPALCATURA: si monta una volta sola. Il refresh aggiorna solo i pezzi dinamici, cosi' il focus e
@@ -169,9 +180,17 @@ async function refresh() {
       render(fixtureSnapshot(), { demo: true, reason: 'file aperto in locale (nessuna API)' });
       return;
     }
-    const res = await fetch(STATE_URL, { headers: { accept: 'application/json' }, cache: 'no-store' });
+    const headers = { accept: 'application/json' };
+    if (session) headers.authorization = 'Bearer ' + session;
+    const res = await fetch(STATE_URL, { headers, cache: 'no-store' });
     let data = null;
     try { data = await res.json(); } catch { data = null; }
+    if (res.status === 401 || res.status === 403) {
+      dropSession();
+      panelStarted = false;
+      showLogin('Sessione scaduta: rifai l\'accesso con Google.');
+      return;
+    }
     if (!res.ok || !data) {
       const why = (data && (data.reason || data.error)) || ('HTTP ' + res.status);
       render(fixtureSnapshot(), { demo: true, reason: 'API non disponibile: ' + why });
@@ -284,7 +303,95 @@ function toggleTheme() {
 }
 
 // ---------------------------------------------------------------------------------------------
-mountChrome();
-refresh();
-setInterval(refresh, REFRESH_MS);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+// ---------------------------------------------------------------------------------------------
+// ACCESSO: Google Identity Services -> POST /api/auth/google -> sessione del prodotto (Bearer).
+// Senza sessione valida il pannello non legge nulla: il Worker risponde 401 (fail-closed).
+// ---------------------------------------------------------------------------------------------
+function loadSession() {
+  try { return sessionStorage.getItem(SESSION_KEY) || ''; } catch { return ''; }
+}
+
+function saveSession(v) {
+  try { sessionStorage.setItem(SESSION_KEY, v); } catch { /* storage negato: vale solo in memoria */ }
+}
+
+function dropSession() {
+  session = null;
+  try { sessionStorage.removeItem(SESSION_KEY); } catch { /* nulla da fare */ }
+}
+
+function waitForGsi() {
+  return new Promise((resolve, reject) => {
+    let tries = 0;
+    const tick = () => {
+      if (window.google && window.google.accounts && window.google.accounts.id) return resolve();
+      if (++tries > 100) return reject(new Error('gsi assente'));
+      setTimeout(tick, 100);
+    };
+    tick();
+  });
+}
+
+function showLogin(reason) {
+  demoMode = false;
+  lastData = null;
+  chromeMounted = false;
+  const app = el('app');
+  if (!app) return;
+  app.innerHTML = '<section class="auth" aria-labelledby="auth-title">'
+    + '<h1 id="auth-title">Testimone</h1>'
+    + '<p class="muted">Pannello di controllo del servizio. Accedi con Google per vedere i tuoi dati.</p>'
+    + '<div id="gsi"></div>'
+    + '<p id="authmsg" class="muted small" role="status"></p>'
+    + '</section>';
+  const msg = el('authmsg');
+  if (msg && reason) msg.textContent = reason;
+  waitForGsi().then(() => {
+    window.google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onCredential });
+    window.google.accounts.id.renderButton(el('gsi'), {
+      theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill',
+    });
+  }).catch(() => { if (msg) msg.textContent = 'Google non raggiungibile: ricarica la pagina.'; });
+}
+
+async function onCredential(resp) {
+  const msg = el('authmsg');
+  if (!resp || !resp.credential) {
+    if (msg) msg.textContent = 'Accesso annullato.';
+    return;
+  }
+  try {
+    const res = await fetch(AUTH_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id_token: resp.credential }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || !data.session) {
+      if (msg) msg.textContent = 'Accesso negato: ' + ((data && (data.reason || data.code)) || ('HTTP ' + res.status));
+      return;
+    }
+    session = data.session;
+    saveSession(session);
+    startPanel();
+  } catch (e) {
+    if (msg) msg.textContent = 'Rete: ' + String((e && e.message) || e);
+  }
+}
+
+function startPanel() {
+  if (panelStarted) return;
+  panelStarted = true;
+  mountChrome();
+  refresh();
+  setInterval(refresh, REFRESH_MS);
+}
+
+function init() {
+  session = loadSession();
+  if (session) startPanel();
+  else showLogin('');
+}
+
+init();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && panelStarted) refresh(); });

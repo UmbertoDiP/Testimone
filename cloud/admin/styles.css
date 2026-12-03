@@ -6,9 +6,9 @@
    120-160ms con prefers-reduced-motion. Nessun design system nuovo: solo i token esistenti. */
 :root{
   /* colori (light = base) */
-  --bg:#F4F6FF;--panel:#FFFFFF;--panel2:#EEF2FF;--line:#E3E8F7;--fg:#0B1B45;--muted:#55647F;
+  --bg:#F4F6FF;--panel:#FFFFFF;--panel2:#EEF2FF;--line:#E3E8F7;--fg:#0B1B45;--muted:#4C5A74;
   --accent:#0A69D0;--accent2:#00C4F0;--ink:#FFFFFF;
-  --ok:#15803D;--warn:#B45309;--na:#DC2626;--na-text:#B91C1C;
+  --ok:#15803D;--warn:#B45309;--na:#B91C1C;--na-text:#B91C1C;
   --nabg:#FDECEC;--naline:#F3C6C6;--alertbg:#FFF6E5;--alertline:#EBD3A0;
   --cam:#EAF1FE;--code:#33415C;
   --bannerbg:#FDECEC;--bannerline:#F3C6C6;--bannerfg:#B91C1C;
@@ -39,6 +39,12 @@
   }
 }
 *{box-sizing:border-box}
+/* Accesso (regola 206): card centrata, niente flottanti, target 44px, testo leggibile su mobile. */
+.auth{max-width:420px;margin:9vh auto 0;padding:var(--s5);background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--r-lg);text-align:center}
+.auth h1{margin:0 0 var(--s2)}
+.auth #gsi{display:flex;justify-content:center;margin:var(--s4) 0;min-height:44px}
+.auth .small{margin:var(--s2) 0 0}
 /* `hidden` deve vincere sui display delle tabelle mobile (`.rtable tr{display:block}`): senza
    questa regola i filtri nascondevano le righe solo su desktop. */
 [hidden]{display:none!important}
@@ -106,7 +112,7 @@ a.btn.has-gates{border-color:var(--alertline);color:var(--warn);font-weight:700}
 .tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;min-width:0;
   padding-bottom:2px}
 .tabs::-webkit-scrollbar{display:none}
-.tab{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 var(--s3);white-space:nowrap;
+.tab{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 var(--s3);white-space:nowrap;
   border:1px solid transparent;border-radius:999px;background:transparent;color:var(--muted);
   font-size:13px;font-weight:600;text-decoration:none;transition:background .14s ease,color .14s ease}
 .tab.is-active{background:var(--panel);border-color:var(--line);color:var(--fg);box-shadow:var(--shadow)}
