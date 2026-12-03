@@ -50,3 +50,6 @@ docs/*
 
 # Materiale di lavoro del ladro: resta locale, mai nel repo pubblico
 .thief/
+
+# APK scaricati dalle release ufficiali: restano fuori dal repo
+dist/
