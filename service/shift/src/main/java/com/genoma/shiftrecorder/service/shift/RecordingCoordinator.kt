@@ -68,6 +68,10 @@ class RecordingCoordinator(
     private var liveRunning: Boolean = false
     private var liveToken: String? = null
 
+    /** Fase dell'avvio live: [LivePhase.STARTING] non e' mai pubblicata come attiva. */
+    @Volatile
+    private var livePhase: LivePhase = LivePhase.IDLE
+
     /**
      * Avvio e chiusura di una sessione passano da qui: uno stop richiesto mentre
      * l'avvio e' ancora in volo non si perde (prima veniva scartato e la cattura
@@ -103,8 +107,8 @@ class RecordingCoordinator(
     }
 
     fun stopShift() {
-        if (liveRunning) {
-            // La sessione libera non e' il turno: si chiude solo dal registratore.
+        if (livePhase != LivePhase.IDLE || liveRunning) {
+            // La sessione libera (anche solo in avvio) non e' il turno: si chiude solo dal registratore.
             lastEvent = "Sessione libera in corso: turno non fermato"
             refreshState()
             return
@@ -123,7 +127,7 @@ class RecordingCoordinator(
             refreshState()
             return false
         }
-        if (activeSessionId != null) {
+        if (livePhase != LivePhase.IDLE || activeSessionId != null || liveGroupId != null) {
             lastEvent = "Registrazione gia' attiva"
             refreshState()
             return false
@@ -146,30 +150,50 @@ class RecordingCoordinator(
             refreshState()
             return false
         }
-        if (activeSessionId != null || liveGroupId != null) {
+        if (livePhase != LivePhase.IDLE || activeSessionId != null || liveGroupId != null) {
             lastEvent = "Registrazione gia' attiva"
             refreshState()
             return false
         }
         val cleanTitle = title.trim().ifBlank { "Sessione libera" }.take(80)
         val group = UUID.randomUUID().toString()
-        liveGroupId = group
-        liveTitle = cleanTitle
-        liveStartedAt = System.currentTimeMillis()
-        liveParts = 0
-        liveRunning = true
+        // Avvio in corso: lo stato live resta NON attivo finche' il motore non risponde Started.
+        livePhase = LivePhase.STARTING
         liveToken = group
+        refreshState()
         scope.launch {
             sessionLock.withLock {
-                begin(ActiveKind.AMBIENT, null, cleanTitle, "live")
-                if (activeSessionId == null) {
+                val started = begin(ActiveKind.AMBIENT, null, cleanTitle, "live")
+                if (started == null) {
                     // Il microfono non ha risposto: non si mostra una registrazione che non esiste.
-                    clearLiveFields()
+                    if (liveToken == group) liveToken = null
+                    livePhase = LivePhase.IDLE
                     lastEvent = "Sessione libera non avviata: microfono non disponibile"
+                    refreshState()
+                } else if (liveToken == group) {
+                    // Motore confermato Started: solo ora lo stato live e' vero.
+                    liveGroupId = group
+                    liveTitle = cleanTitle
+                    liveStartedAt = started.startedAtMs
+                    liveParts = 0
+                    liveRunning = true
+                    livePhase = LivePhase.RUNNING
+                    ShiftForegroundService.update("Sessione libera in corso")
+                    refreshState()
+                    launchLiveChunks(group)
+                } else {
+                    // Stop richiesto durante l'avvio: si chiude subito la cattura appena partita.
+                    finishChunk("Interruzione manuale", shiftId ?: "manual")
+                    livePhase = LivePhase.IDLE
                     refreshState()
                 }
             }
         }
+        return true
+    }
+
+    /** Le parti da dieci minuti partono solo dopo l'avvio confermato del motore. */
+    private fun launchLiveChunks(group: String) {
         scope.launch {
             while (liveToken == group) {
                 delay(LIVE_CHUNK_MS)
@@ -182,20 +206,26 @@ class RecordingCoordinator(
                 }
             }
         }
-        return true
     }
 
     fun stopActive() {
         val shift = shiftId ?: "manual"
-        val wasLive = liveGroupId != null
+        val hadLiveSession = livePhase == LivePhase.RUNNING && liveGroupId != null
+        val cancelPendingStart = livePhase == LivePhase.STARTING
         liveRunning = false
         liveToken = null
+        // Uno stop durante l'avvio annulla l'avvio: nulla di live viene pubblicato, e la
+        // cattura che dovesse comunque partire viene chiusa subito (niente microfono appeso).
+        if (cancelPendingStart) livePhase = LivePhase.IDLE
         scope.launch {
             sessionLock.withLock {
                 if (activeSessionId != null) finishChunk("Interruzione manuale", shift)
-                if (wasLive) {
+                if (hadLiveSession) {
+                    livePhase = LivePhase.IDLE
                     clearLiveFields()
                     lastEvent = "Sessione libera salvata nel registro"
+                    refreshState()
+                } else if (cancelPendingStart) {
                     refreshState()
                 }
             }
@@ -250,10 +280,11 @@ class RecordingCoordinator(
     }
 
     private fun canAutoRecord(): Boolean =
-        shiftRunning && pinGate.isUnlocked() && activeSessionId == null
+        // Durante l'avvio o la sessione libera non si innesta una chiamata sul microfono.
+        livePhase == LivePhase.IDLE && shiftRunning && pinGate.isUnlocked() && activeSessionId == null
 
-    private suspend fun begin(kind: ActiveKind, number: String?, contact: String?, contactSource: String) {
-        if (activeSessionId != null) return
+    private suspend fun begin(kind: ActiveKind, number: String?, contact: String?, contactSource: String): EngineStart.Started? {
+        if (activeSessionId != null) return null
 
         val sessionId = UUID.randomUUID().toString()
         val directory = File(appContext.filesDir, "recordings").apply { mkdirs() }
@@ -284,6 +315,8 @@ class RecordingCoordinator(
             activeContactSource = contactSource
             lastEvent = "Registrazione avviata con ${started.engine.label}"
             ShiftForegroundService.update("Registrazione in corso (${started.engine.label})")
+            refreshState()
+            return started
         } else {
             lastEvent = "Avvio non riuscito: " + when (started) {
                 is EngineStart.Unavailable -> started.reason
@@ -291,8 +324,9 @@ class RecordingCoordinator(
                 else -> "motore non disponibile"
             }
             ShiftForegroundService.update("In attesa di chiamate")
+            refreshState()
+            return null
         }
-        refreshState()
     }
 
     private suspend fun finish(reason: String, shift: String) {
@@ -307,6 +341,7 @@ class RecordingCoordinator(
         liveStartedAt = 0L
         liveParts = 0
         liveRunning = false
+        livePhase = LivePhase.IDLE
         liveToken = null
     }
 
@@ -377,6 +412,14 @@ class RecordingCoordinator(
 
     private fun refreshState() {
         val engine = engines.state.value
+        // Lo stato live nasce dalla decisione pura: e' vero solo a motore confermato Started.
+        val live = LiveStatePolicy.view(
+            phase = livePhase,
+            groupId = liveGroupId,
+            startedAtMs = liveStartedAt,
+            title = liveTitle,
+            parts = liveParts,
+        )
         _state.value = ShiftState(
             shiftRunning = shiftRunning,
             pinConfigured = pinGate.isConfigured(),
@@ -393,10 +436,10 @@ class RecordingCoordinator(
             notificationAccess = signals.notificationAccess.value,
             policy = settings.policy().name,
             autoImportWhatsApp = settings.autoImportWhatsApp(),
-            liveActive = liveGroupId != null,
-            liveStartedAtEpochMs = liveStartedAt.takeIf { liveGroupId != null },
-            liveTitle = liveTitle,
-            liveParts = liveParts,
+            liveActive = live.active,
+            liveStartedAtEpochMs = live.startedAtEpochMs,
+            liveTitle = live.title,
+            liveParts = live.parts,
         )
     }
 
