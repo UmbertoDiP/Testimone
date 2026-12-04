@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Protecția ecranului (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Blochează capturile de ecran și previzualizarea în aplicațiile recente (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Activat implicit. Poate fi dezactivat doar în modul admin/dev pentru diagnosticare; ascunde conținutul în aplicațiile recente când este activ.</string>
+    <string name="cloud_wifi_only_title">Doar Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">Copia de siguranță folosește date mobile. Activează pentru doar Wi-Fi.</string>
 </resources>

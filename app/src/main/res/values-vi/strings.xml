@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Bảo vệ màn hình (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Chặn ảnh chụp màn hình và xem trước trong ứng dụng gần đây (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Bật mặc định. Chỉ tắt được ở chế độ admin/dev để chẩn đoán; ẩn nội dung trong ứng dụng gần đây khi bật.</string>
+    <string name="cloud_wifi_only_title">Chỉ Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">Bản sao lưu dùng dữ liệu di động. Bật để chỉ dùng Wi-Fi.</string>
 </resources>

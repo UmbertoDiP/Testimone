@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Proteção de ecrã (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Bloquear capturas de ecrã e pré-visualização em apps recentes (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Ativo por predefinição. Só pode ser desativado em modo admin/dev para diagnóstico; oculta o conteúdo nas apps recentes quando ativo.</string>
+    <string name="cloud_wifi_only_title">Apenas Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">O backup usa dados móveis. Ative para usar apenas Wi-Fi.</string>
 </resources>

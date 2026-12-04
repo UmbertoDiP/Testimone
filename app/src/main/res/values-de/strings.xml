@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Bildschirmschutz (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Screenshots und Vorschau in letzten Apps blockieren (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Standardmäßig aktiv. Nur im Admin-/Dev-Modus zur Diagnose deaktivierbar; blendet Inhalte in den letzten Apps aus, wenn aktiv.</string>
+    <string name="cloud_wifi_only_title">Nur WLAN</string>
+    <string name="cloud_wifi_only_desc">Das Backup nutzt mobile Daten. Aktivieren, um nur WLAN zu verwenden.</string>
 </resources>

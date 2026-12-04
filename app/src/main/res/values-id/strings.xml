@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Perlindungan layar (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Blokir tangkapan layar dan pratinjau aplikasi terbaru (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Aktif secara default. Hanya bisa dinonaktifkan di mode admin/dev untuk diagnostik; menyembunyikan konten di aplikasi terbaru saat aktif.</string>
+    <string name="cloud_wifi_only_title">Hanya Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">Cadangan menggunakan data seluler. Aktifkan untuk hanya memakai Wi-Fi.</string>
 </resources>

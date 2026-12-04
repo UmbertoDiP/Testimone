@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Ochrona ekranu (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Blokuj zrzuty ekranu i podgląd w ostatnich aplikacjach (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Domyślnie włączone. Można wyłączyć tylko w trybie admin/dev do diagnostyki; ukrywa treść w ostatnich aplikacjach, gdy jest włączone.</string>
+    <string name="cloud_wifi_only_title">Tylko Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">Kopia zapasowa używa danych mobilnych. Włącz, aby używać tylko Wi-Fi.</string>
 </resources>

@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Screen protection (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Block screenshots and recents preview (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Enabled by default. Can be disabled only in admin/dev mode for diagnostics; hides content in recent apps when active.</string>
+    <string name="cloud_wifi_only_title">Wi-Fi only</string>
+    <string name="cloud_wifi_only_desc">Backup uses mobile data. Turn on to use Wi-Fi only.</string>
 </resources>

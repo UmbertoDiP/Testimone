@@ -132,6 +132,14 @@ class CloudPrefs(context: Context) {
         get() = prefs.getLong(scopedKey(KEY_LAST_BYTES), 0L)
         set(value) = prefs.edit().putLong(scopedKey(KEY_LAST_BYTES), value).apply()
 
+    /**
+     * Limite di rete scelto dall'utente: false (default) = backup anche con dati mobili,
+     * true = solo Wi-Fi. E' un'impostazione del dispositivo, non dell'account.
+     */
+    var wifiOnly: Boolean
+        get() = prefs.getBoolean(KEY_WIFI_ONLY, false)
+        set(value) = prefs.edit().putBoolean(KEY_WIFI_ONLY, value).apply()
+
     /** Identificativo dell'installazione: non contiene dati personali. */
     val deviceId: String
         get() {
@@ -190,5 +198,6 @@ class CloudPrefs(context: Context) {
         const val KEY_LAST_FILES = "last_files"
         const val KEY_LAST_BYTES = "last_bytes"
         const val KEY_DEVICE = "device"
+        const val KEY_WIFI_ONLY = "wifi_only"
     }
 }

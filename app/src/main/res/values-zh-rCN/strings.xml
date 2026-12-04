@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">屏幕保护（Admin / Dev）</string>
     <string name="app_lock_admin_flag_secure_label">阻止截屏和最近应用预览（FLAG_SECURE）</string>
     <string name="app_lock_admin_flag_secure_body">默认开启。仅可在 admin/dev 模式为诊断而关闭；开启时在最近应用中隐藏内容。</string>
+    <string name="cloud_wifi_only_title">仅 Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">备份使用移动数据。开启后仅使用 Wi-Fi。</string>
 </resources>

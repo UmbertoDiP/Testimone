@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Ekran koruması (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Ekran görüntülerini ve son uygulamalar önizlemesini engelle (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Varsayılan olarak açık. Yalnızca admin/dev modunda tanılama için kapatılabilir; açıkken son uygulamalarda içeriği gizler.</string>
+    <string name="cloud_wifi_only_title">Yalnızca Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">Yedekleme mobil veri kullanır. Yalnızca Wi-Fi için açın.</string>
 </resources>

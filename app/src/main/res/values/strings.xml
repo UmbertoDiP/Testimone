@@ -431,4 +431,6 @@
     <string name="app_lock_admin_security_title">Protezione schermo (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Blocca screenshot e anteprima recenti (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Attivo di default. Disattivabile solo in modalita\' admin/dev per diagnostica; nasconde il contenuto nelle app recenti quando attivo.</string>
+    <string name="cloud_wifi_only_title">Solo Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">Il backup usa i dati mobili. Attiva per usare solo il Wi-Fi.</string>
 </resources>

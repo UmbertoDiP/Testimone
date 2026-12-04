@@ -5,7 +5,6 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -23,15 +22,16 @@ object CloudBackupScheduler {
     private const val TRACK_ONCE = "testimone-cloud-track-now"
 
     fun schedule(context: Context) {
+        val wifiOnly = CloudPrefs(context).wifiOnly
         val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .setRequiredNetworkType(CloudNetworkPolicy.networkType(wifiOnly))
             .build()
         val request = PeriodicWorkRequestBuilder<CloudBackupWorker>(6, TimeUnit.HOURS)
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
             .build()
         WorkManager.getInstance(context)
-            .enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+            .enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)
         scheduleTrack(context, constraints)
     }
 
@@ -42,7 +42,7 @@ object CloudBackupScheduler {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
             .build()
         WorkManager.getInstance(context)
-            .enqueueUniquePeriodicWork(TRACK_PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+            .enqueueUniquePeriodicWork(TRACK_PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)
         // Un giro SUBITO all'avvio (idempotente lato Worker): i totali di oggi non aspettano 24h.
         val now = OneTimeWorkRequestBuilder<CloudTrackWorker>()
             .setConstraints(constraints)
@@ -55,7 +55,9 @@ object CloudBackupScheduler {
         val request = OneTimeWorkRequestBuilder<CloudBackupWorker>()
             .setConstraints(
                 Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .setRequiredNetworkType(
+                        CloudNetworkPolicy.networkType(CloudPrefs(context).wifiOnly),
+                    )
                     .build(),
             )
             .build()

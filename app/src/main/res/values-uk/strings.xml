@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Захист екрана (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Блокувати скріншоти й попередній перегляд у недавніх застосунках (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Увімкнено за замовчуванням. Вимкнути можна лише в режимі admin/dev для діагностики; приховує вміст у недавніх застосунках, коли ввімкнено.</string>
+    <string name="cloud_wifi_only_title">Лише Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">Резервна копія використовує мобільні дані. Увімкніть, щоб використовувати лише Wi-Fi.</string>
 </resources>

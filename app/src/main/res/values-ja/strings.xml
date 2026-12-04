@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">画面保護 (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">スクリーンショットと最近のアプリのプレビューをブロック (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">既定で有効。診断のため admin/dev モードでのみ無効化できます。有効時は最近のアプリで内容を隠します。</string>
+    <string name="cloud_wifi_only_title">Wi-Fiのみ</string>
+    <string name="cloud_wifi_only_desc">バックアップはモバイルデータを使用します。オンにするとWi-Fiのみになります。</string>
 </resources>

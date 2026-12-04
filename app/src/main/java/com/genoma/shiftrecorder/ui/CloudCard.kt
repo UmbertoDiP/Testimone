@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.genoma.shiftrecorder.R
+import com.genoma.shiftrecorder.cloud.CloudBackupScheduler
+import com.genoma.shiftrecorder.cloud.CloudPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -241,6 +244,30 @@ fun CloudCard(viewModel: ShiftViewModel) {
                     ) {
                         Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(stringResource(R.string.cloud_reveal), Modifier.padding(start = 6.dp))
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Switch(
+                        checked = CloudPrefs(uiContext).wifiOnly,
+                        onCheckedChange = { checked ->
+                            CloudPrefs(uiContext).wifiOnly = checked
+                            CloudBackupScheduler.schedule(uiContext)
+                        },
+                        modifier = Modifier.testTag("cloud_wifi_only"),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.cloud_wifi_only_title),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            stringResource(R.string.cloud_wifi_only_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
                 if (state.needsLogin) {

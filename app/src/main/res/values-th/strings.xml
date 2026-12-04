@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">การป้องกันหน้าจอ (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">บล็อกภาพหน้าจอและตัวอย่างในแอปล่าสุด (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">เปิดใช้โดยค่าเริ่มต้น ปิดได้เฉพาะโหมด admin/dev เพื่อวินิจฉัย; ซ่อนเนื้อหาในแอปล่าสุดเมื่อเปิด</string>
+    <string name="cloud_wifi_only_title">Wi-Fi เท่านั้น</string>
+    <string name="cloud_wifi_only_desc">การสำรองข้อมูลใช้ข้อมูลมือถือ เปิดเพื่อใช้เฉพาะ Wi-Fi</string>
 </resources>

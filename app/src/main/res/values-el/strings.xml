@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Προστασία οθόνης (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Αποκλεισμός στιγμιότυπων και προεπισκόπησης πρόσφατων (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Ενεργό από προεπιλογή. Απενεργοποιείται μόνο σε λειτουργία admin/dev για διαγνωστικά· κρύβει το περιεχόμενο στις πρόσφατες εφαρμογές όταν είναι ενεργό.</string>
+    <string name="cloud_wifi_only_title">Μόνο Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">Το αντίγραφο ασφαλείας χρησιμοποιεί δεδομένα κινητής. Ενεργοποιήστε για μόνο Wi-Fi.</string>
 </resources>

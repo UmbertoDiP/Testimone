@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">स्क्रीन सुरक्षा (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">स्क्रीनशॉट और हाल के ऐप्स में पूर्वावलोकन ब्लॉक करें (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">डिफ़ॉल्ट रूप से चालू। केवल admin/dev मोड में निदान के लिए बंद किया जा सकता है; चालू होने पर हाल के ऐप्स में सामग्री छिपाता है।</string>
+    <string name="cloud_wifi_only_title">केवल Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">बैकअप मोबाइल डेटा का उपयोग करता है। केवल Wi-Fi के लिए चालू करें।</string>
 </resources>

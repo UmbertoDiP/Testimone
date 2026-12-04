@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Protección de pantalla (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Bloquear capturas y vista previa en recientes (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Activo por defecto. Solo se desactiva en modo admin/dev para diagnóstico; oculta el contenido en las apps recientes cuando está activo.</string>
+    <string name="cloud_wifi_only_title">Solo Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">La copia de seguridad usa datos móviles. Actívalo para usar solo Wi-Fi.</string>
 </resources>

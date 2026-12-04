@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Ochrana obrazovky (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Blokovat snímky obrazovky a náhled v nedávných aplikacích (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Ve výchozím nastavení zapnuto. Lze vypnout pouze v režimu admin/dev pro diagnostiku; skrývá obsah v nedávných aplikacích, když je zapnuto.</string>
+    <string name="cloud_wifi_only_title">Jen Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">Záloha používá mobilní data. Zapněte pro pouze Wi-Fi.</string>
 </resources>

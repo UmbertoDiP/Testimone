@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">화면 보호 (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">스크린샷 및 최근 앱 미리보기 차단 (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">기본으로 켜져 있습니다. 진단을 위해 admin/dev 모드에서만 끌 수 있으며, 켜져 있으면 최근 앱에서 내용을 숨깁니다.</string>
+    <string name="cloud_wifi_only_title">Wi-Fi만</string>
+    <string name="cloud_wifi_only_desc">백업은 모바일 데이터를 사용합니다. 켜면 Wi-Fi만 사용합니다.</string>
 </resources>

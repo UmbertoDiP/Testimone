@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Zaštita ekrana (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Blokiraj snimke ekrana i pregled u nedavnim aplikacijama (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Uključeno po defaultu. Isključuje se samo u admin/dev režimu za dijagnostiku; skriva sadržaj u nedavnim aplikacijama kada je uključeno.</string>
+    <string name="cloud_wifi_only_title">Само Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">Резервна копија користи мобилне податке. Укључите за само Wi-Fi.</string>
 </resources>

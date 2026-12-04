@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Ekraani kaitse (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Blokeeri ekraanipildid ja hiljutiste rakenduste eelvaade (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Vaikimisi sees. Saab välja lülitada ainult admin/dev-režiimis diagnostikaks; peidab sisu hiljutistes rakendustes, kui on sees.</string>
+    <string name="cloud_wifi_only_title">Ainult Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">Varundus kasutab mobiilset andmesidet. Lülitage sisse ainult Wi-Fi jaoks.</string>
 </resources>

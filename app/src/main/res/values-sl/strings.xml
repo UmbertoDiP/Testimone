@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Zaščita zaslona (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Blokiraj posnetke zaslona in predogled v nedavnih aplikacijah (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Privzeto vklopljeno. Izklopiti je mogoče le v načinu admin/dev za diagnostiko; ko je vklopljeno, skrije vsebino v nedavnih aplikacijah.</string>
+    <string name="cloud_wifi_only_title">Samo Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">Varnostna kopija uporablja mobilne podatke. Vklopite za samo Wi-Fi.</string>
 </resources>

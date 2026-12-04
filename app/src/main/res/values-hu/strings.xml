@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Képernyővédelem (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Képernyőképek és legutóbbi előnézetek blokkolása (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Alapértelmezés szerint be. Csak admin/dev módban kapcsolható ki diagnosztikához; bekapcsolva elrejti a tartalmat a legutóbbi alkalmazásokban.</string>
+    <string name="cloud_wifi_only_title">Csak Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">A biztonsági mentés mobiladatot használ. Kapcsolja be a csak Wi-Fi használatához.</string>
 </resources>

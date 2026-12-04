@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">حماية الشاشة (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">حظر لقطات الشاشة ومعاينة التطبيقات الأخيرة (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">مفعّل افتراضيًا. لا يمكن تعطيله إلا في وضع admin/dev للتشخيص؛ يخفي المحتوى في التطبيقات الأخيرة عند التفعيل.</string>
+    <string name="cloud_wifi_only_title">Wi-Fi فقط</string>
+    <string name="cloud_wifi_only_desc">يستخدم النسخ الاحتياطي بيانات الجوال. فعله لاستخدام Wi-Fi فقط.</string>
 </resources>

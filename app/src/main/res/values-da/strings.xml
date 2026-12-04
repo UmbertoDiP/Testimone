@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Skærmbeskyttelse (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Bloker skærmbilleder og forhåndsvisning i seneste apps (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Aktiveret som standard. Kan kun slås fra i admin/dev-tilstand til diagnostik; skjuler indhold i seneste apps, når det er aktivt.</string>
+    <string name="cloud_wifi_only_title">Kun Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">Sikkerhedskopien bruger mobildata. Slå til for kun Wi-Fi.</string>
 </resources>

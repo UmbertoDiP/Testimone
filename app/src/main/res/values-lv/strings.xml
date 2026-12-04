@@ -398,4 +398,6 @@
     <string name="app_lock_admin_security_title">Ekrāna aizsardzība (Admin / Dev)</string>
     <string name="app_lock_admin_flag_secure_label">Bloķēt ekrānuzņēmumus un jaunāko lietotņu priekšskatījumu (FLAG_SECURE)</string>
     <string name="app_lock_admin_flag_secure_body">Ieslēgts pēc noklusējuma. Izslēdzams tikai admin/dev režīmā diagnostikai; ieslēgts slēpj saturu jaunākajās lietotnēs.</string>
+    <string name="cloud_wifi_only_title">Tikai Wi-Fi</string>
+    <string name="cloud_wifi_only_desc">Dublējums izmanto mobilos datus. Ieslēdziet, lai izmantotu tikai Wi-Fi.</string>
 </resources>
