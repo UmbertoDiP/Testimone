@@ -21,6 +21,7 @@ import { normalizeGovernance } from './governance.mjs';
 // il browser applica). `calendarize` vendorizzato e' l'unico pezzo rubato (MIT, 202 B).
 import {
   MONTHS_IT, buildMonth, monthKeyOf, nowDayKey, dayBadges, dayDetail, fmtDuration, daySummary,
+  rovingTabIndex,
 } from './calendar.mjs';
 import { MEDIA_KINDS, resolveMediaDescriptor } from './media-kinds.mjs';
 
@@ -2759,7 +2760,7 @@ function calDayName(dayKey, view) {
   return Number(m[3]) + ' ' + (months[md] || (md + 1));
 }
 
-function calCellHtml(cell, model, selected, active, view) {
+function calCellHtml(cell, model, selected, active, view, focusInfo) {
   if (!cell) return '<span class="calcell is-blank" aria-hidden="true"></span>';
   const badges = dayBadges(cell, view.filters).filter((b) => active[b.id] !== false);
   // I MINUTI non sono un filtro (la toolbar filtra Voce/WhatsApp/SMS/Media) ma sono un numero del
@@ -2776,8 +2777,12 @@ function calCellHtml(cell, model, selected, active, view) {
   cls.push(cell.has ? 'has-data' : 'is-empty');
   const body = badges.map((b) => `<span class="calbadge"><span class="caldot" data-type="${esc(b.id)}" aria-hidden="true"></span>`
     + `<span class="calbt">${esc(b.value)}</span></span>`).join('');
-  return `<button type="button" class="${esc(cls.join(' '))}" data-cal-day="${esc(cell.key)}"`
-    + ` aria-pressed="${selected === cell.key ? 'true' : 'false'}"`
+  // Roving tabindex: UN solo giorno e' raggiungibile con Tab (quello selezionato o oggi), gli altri
+  // -1 e si raggiungono con le frecce (ARIA grid).
+  const tabindex = focusInfo ? focusInfo.tabindex : (selected === cell.key ? 0 : -1);
+  const isSelected = focusInfo ? !!focusInfo.selected : (selected === cell.key);
+  return `<button type="button" class="${esc(cls.join(' '))}" data-cal-day="${esc(cell.key)}" role="gridcell"`
+    + ` tabindex="${tabindex}" aria-selected="${isSelected ? 'true' : 'false'}"`
     + ` aria-label="${esc(aria)}"><span class="calnum">${esc(cell.n)}</span>`
     + `<span class="calbadges">${body}</span></button>`;
 }
@@ -2825,12 +2830,55 @@ function calBackupsHtml(backups, view) {
     + `<div class="tablewrap"><table class="rtable calbackups"><tbody>${rows}</tbody></table></div>`;
 }
 
-function calDialogHtml(data, model, selected, view) {
+// TIMELINE del giorno (direttiva 2026-12-04): una riga per voce reale (ora, tipo, contatto/gruppo,
+// durata/conteggio) e, per i media con blob, player inline decifrato in RAM + download singolo.
+// I pulsanti riusano i gestori del pannello: `data-msg-play` e `data-dl-media` (nessun doppione).
+function calTimelineHtml(items, view, activePlayer) {
+  const labels = (view && view.labels) || {};
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) return '';
+  const rows = list.slice(0, 200).map((it) => {
+    if (!it) return '';
+    const isMedia = it.mediaKind && it.mediaKind !== MEDIA_KINDS.TEXT;
+    const kindLabel = it.kind === 'calls'
+      ? (labels.calls || 'chiamata')
+      : (isMedia ? it.mediaKind : (labels.messages || 'messaggio'));
+    const meta = [
+      it.durationMs ? fmtCallDuration(it.durationMs) : null,
+      it.sizeBytes ? fmtMediaSize(it.sizeBytes) : null,
+      it.mediaMime || null,
+    ].filter(Boolean).join(' · ');
+    let acts = '';
+    if (isMedia && it.hasBlob) {
+      acts = `<button type="button" class="cbtn" data-msg-play="${esc(it.id)}"`
+        + ` aria-label="${esc(msgActionLabel(it.mediaKind, labels))}">${iconSvg('play')}`
+        + `<span>${esc(msgActionLabel(it.mediaKind, labels))}</span></button>`
+        + `<button type="button" class="cbtn ghost" data-dl-media="${esc(it.id)}"`
+        + ` aria-label="${esc(labels.download || 'Scarica')} ${esc(it.mediaName || it.id)}">`
+        + `${iconSvg('download')}<span>${esc(labels.download || 'Scarica')}</span></button>`;
+    }
+    const player = isMedia && it.hasBlob ? msgMediaPlayerHtml(it, activePlayer, labels) : '';
+    return `<li class="caltrow" data-calt-id="${esc(it.id)}" data-calt-kind="${esc(it.kind)}">`
+      + `<time class="caltime" datetime="${esc(it.at || '')}">${esc(clockTime(it.at))}</time>`
+      + `<span class="calttype"><span class="chip">${esc(kindLabel)}</span></span>`
+      + `<span class="caltwho"><b>${esc(it.thread || 'Sconosciuto')}</b>`
+      + `${it.sender && it.sender !== it.thread ? ` <span class="muted small">(${esc(it.sender)})</span>` : ''}</span>`
+      + `<span class="caltmeta muted small">${esc(meta)}</span>`
+      + `${acts ? `<span class="caltacts">${acts}</span>` : ''}`
+      + `${it.body ? `<div class="msg-body">${esc(it.body)}</div>` : ''}`
+      + `${player}</li>`;
+  }).join('');
+  return `<div class="gthead">${esc(labels.timelineTitle || 'Timeline del giorno')}</div>`
+    + `<ul class="caltimeline">${rows}</ul>`;
+}
+
+function calDialogHtml(data, model, selected, view, state) {
   const labels = view.labels || {};
   if (!selected) {
     return '<div class="caldialog" data-cal-dialog hidden></div>';
   }
   const detail = dayDetail({ days: data.days, backups: data.backups, byDay: model.byDay }, selected);
+  const items = (Array.isArray(data.items) ? data.items : []).filter((it) => it && it.day === selected);
   const title = (labels.detailTitle || 'Dettaglio giorno') + ' - ' + calDayName(selected, view);
   const summary = daySummary(detail.agg, { calls: labels.calls || 'voci', messages: labels.messages || 'messaggi', media: labels.media || 'media' });
   const line = summary ? `<div class="kv"><span>${esc(labels.daySummary || 'Totale giorno')} <b>${esc(summary)}</b></span></div>`
@@ -2841,6 +2889,7 @@ function calDialogHtml(data, model, selected, view) {
         <button type="button" class="iconbtn" data-cal-close aria-label="${esc(labels.closeLabel || 'Chiudi dettaglio')}"
           title="${esc(labels.closeLabel || 'Chiudi dettaglio')}">${iconSvg('x')}</button></div>
       <div class="caldialogbody">${line}${calEntriesHtml(detail.agg, view)}
+        ${calTimelineHtml(items, view, state && state.activePlayer)}
         ${calBackupsHtml(detail.backups, view)}
         <div class="muted small">${esc(labels.zeroKnowledgeNote || 'i backup sono cifrati (AES-GCM): la decifratura resta nell app con il codice di recupero')}</div>
       </div></div></div>`;
@@ -2859,6 +2908,7 @@ export function calendarDynamicHtml(data, map = SECTIONS_MAP, state = {}, now = 
   const active = calActiveTypes(state && state.types, filters);
   const selected = (state && typeof state.selected === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(state.selected))
     ? state.selected : null;
+  const rovingByKey = new Map(rovingTabIndex(model.weeks.flat().filter(Boolean), selected).map((c) => [c.key, c]));
 
   const freq = (view.frequencies || []).map((f) => `<option value="${esc(f.id)}"`
     + `${f.id === (view.defaultFreq || 'month') ? ' selected' : ''}>${esc(f.label || f.id)}</option>`).join('');
@@ -2910,7 +2960,8 @@ export function calendarDynamicHtml(data, map = SECTIONS_MAP, state = {}, now = 
         <label>${esc(labels.fromLabel || 'Dal')}<input type="date" data-cal-from aria-label="${esc(labels.fromLabel || 'Dal')}"></label>
         <label>${esc(labels.toLabel || 'Al')}<input type="date" data-cal-to aria-label="${esc(labels.toLabel || 'Al')}"></label>
       </span>
-      <button type="button" class="btn btn-secondary calsubmit" data-cal-export>${esc(labels.exportGo || 'Esporta')}</button>
+      <button type="button" class="btn btn-primary calsubmit" data-cal-export>${iconSvg('download')}<span>${esc(labels.zipGo || 'Scarica gruppo (ZIP)')}</span></button>
+      <progress class="calprogress" data-cal-progress max="100" value="0" hidden></progress>
       <span class="calout muted small" data-cal-out role="status" aria-live="polite"></span>
     </div>
     ${(() => {
@@ -2923,7 +2974,7 @@ export function calendarDynamicHtml(data, map = SECTIONS_MAP, state = {}, now = 
 
   const weekhead = `<div class="calweekhead" aria-hidden="true">${(view.weekdays || []).map((w) => `<span>${esc(w)}</span>`).join('')}</div>`;
   const grid = `<div class="calgrid" role="grid" aria-label="${esc(model.label)}">${
-    model.weeks.map((week) => `<div class="calweek" role="row">${week.map((cell) => calCellHtml(cell, model, selected, active, view)).join('')}</div>`).join('')
+    model.weeks.map((week) => `<div class="calweek" role="row">${week.map((cell) => calCellHtml(cell, model, selected, active, view, cell ? rovingByKey.get(cell.key) : null)).join('')}</div>`).join('')
   }</div>`;
 
   const tot = model.totals || {};
@@ -2937,15 +2988,33 @@ export function calendarDynamicHtml(data, map = SECTIONS_MAP, state = {}, now = 
   const empty = model.daysWithData === 0
     ? `<div class="note">${esc(labels.empty || 'nessuna voce in questo periodo: la fonte ha risposto con zero righe')}</div>` : '';
 
-  const dialog = calDialogHtml(d, model, selected, view);
-  return `${toolbar}${weekhead}${grid}${empty}${monthTotals}${dialog}`;
+  const pending = state && state.zipPending && Array.isArray(state.zipPending.items) ? state.zipPending : null;
+  const pendingBytes = pending ? pending.items.reduce((a, it) => a + (Number(it.sizeBytes) || 0), 0) : 0;
+  const conf = pending ? `<div class="calconf" data-cal-conf role="group" aria-label="${esc(labels.zipConfirmLabel || 'Conferma esportazione')}">
+      <span class="small">${esc(labels.zipConfirm || 'Scarica')} <b>${pending.items.length}</b> ${esc(labels.files || 'file')}
+        &middot; ${esc(pending.range.from)} &rarr; ${esc(pending.range.to)}
+        (${esc(fmtNum(Math.max(1, Math.round(pendingBytes / 1024)), 0))} KB)</span>
+      <span class="calconfacts">
+        <button type="button" class="btn btn-primary" data-cal-zip-go>${esc(labels.zipConfirmGo || 'Conferma ZIP')}</button>
+        <button type="button" class="btn btn-secondary" data-cal-zip-cancel>${esc(labels.zipCancel || 'Annulla')}</button>
+      </span></div>` : '';
+
+  const dialog = calDialogHtml(d, model, selected, view, state);
+  return `${toolbar}${conf}${weekhead}${grid}${empty}${monthTotals}${dialog}`;
 }
 
 // Script JSON con i dati del calendario: `app.js` lo legge per navigare senza rifare la pagina.
 // `<` escapato: il markup non puo' chiudere il tag per sbaglio.
 export function calendarDataScript(data) {
   const d = data && typeof data === 'object' ? data : {};
-  const json = JSON.stringify({ days: d.days || [], backups: d.backups || [] })
+  // `items`: timeline del giorno. Si serializzano SOLO i campi necessari al render (mai entry/chunk
+  // o riferimenti a blob): i byte restano in RAM, qui viaggia solo metadato non sensibile.
+  const items = (Array.isArray(d.items) ? d.items : []).map((it) => (it ? {
+    id: it.id, day: it.day, at: it.at, kind: it.kind, mediaKind: it.mediaKind,
+    thread: it.thread, sender: it.sender, durationMs: it.durationMs, sizeBytes: it.sizeBytes,
+    mediaName: it.mediaName, mediaMime: it.mediaMime, hasBlob: !!it.hasBlob, body: it.body,
+  } : null)).filter(Boolean);
+  const json = JSON.stringify({ days: d.days || [], backups: d.backups || [], items })
     .replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
   return `<script type="application/json" data-cal-data>${json}</script>`;
 }

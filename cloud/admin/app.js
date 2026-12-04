@@ -12,9 +12,10 @@
 
 import { SECTIONS_MAP } from './shared/sections.mjs';
 import { renderPage, calendarDynamicHtml, calendarDataScript, messagesDynamicHtml } from './shared/render.mjs';
-import { monthKeyOf, toDayKey, shiftMonth, rangeFor, isValidDayKey } from './shared/calendar.mjs';
+import { monthKeyOf, toDayKey, shiftMonth, rangeFor, isValidDayKey, moveFocus } from './shared/calendar.mjs';
 import { unlockVmk, decryptChunk, decryptFile } from './shared/vault-decrypt.mjs';
-import { loadDecryptedMedia } from './shared/vault-player.mjs';
+import { loadDecryptedMedia, MAX_MEDIA_BYTES } from './shared/vault-player.mjs';
+import { zipStore, safeName, buildManifest } from './shared/zip.mjs';
 import { resolveMediaDescriptor, checkBrowserMediaSupport, MEDIA_KINDS } from './shared/media-kinds.mjs';
 import { tabFromSearch, nextTabId } from './shared/tabs.mjs';
 import { pickTheme, THEME_KEY, THEME_QUERY, isTheme } from './shared/theme.mjs';
@@ -63,7 +64,7 @@ let panelStarted = false;
 // STATO DEL CALENDARIO (persistente tra i refresh): mese visualizzato (`YYYY-MM`), giorno selezionato
 // (`YYYY-MM-DD`) e tipi attivi nei filtri. `null` = default (mese corrente, nessuna selezione, tutti).
 // I dati arrivano dallo snapshot composto (`tracking` + `backups`), mai da una seconda fonte.
-let calState = { month: null, selected: null, types: null, exportSource: 'all', exportType: 'all' };
+let calState = { month: null, selected: null, focusKey: null, types: null, exportSource: 'all', exportType: 'all', zipPending: null };
 let calData = { days: [], backups: [] };
 
 // STATO MESSAGGI E CHIAMATE (T7-TER): chiave VMK solo in RAM (mai localStorage/IndexedDB),
@@ -701,24 +702,113 @@ function mountCalendar() {
       calData = {
         days: Array.isArray(parsed.days) ? parsed.days : [],
         backups: Array.isArray(parsed.backups) ? parsed.backups : [],
+        items: Array.isArray(parsed.items) ? parsed.items : [],
       };
-    } catch { calData = { days: [], backups: [] }; }
+    } catch { calData = { days: [], backups: [], items: [] }; }
   }
+  // Se il vault e' gia' sbloccato in questa sessione, la timeline usa i dati veri gia' in RAM.
+  if (msgVmk) calData.items = buildCalItems();
   if (calState.month == null) calState.month = monthKeyOf(new Date());
 }
 
 function calRerender() {
   const root = document.querySelector('[data-cal]');
   if (!root) return;
-  root.innerHTML = calendarDynamicHtml(calData, SECTIONS_MAP, calState, Date.now())
+  root.innerHTML = calendarDynamicHtml(calData, SECTIONS_MAP, { ...calState, activePlayer: msgState.activePlayer }, Date.now())
     + calendarDataScript(calData);
   if (calState.selected) {
     const close = root.querySelector('[data-cal-close]');
     if (close && close.focus) close.focus();
-  } else {
-    const cell = root.querySelector('[data-cal-day].is-today') || root.querySelector('[data-cal-day]');
-    if (cell && cell.focus) cell.focus();
+    return;
   }
+  const wanted = calState.focusKey && root.querySelector('[data-cal-day="' + calState.focusKey + '"]');
+  const cell = wanted || root.querySelector('[data-cal-day].is-today') || root.querySelector('[data-cal-day]');
+  if (cell && cell.focus) cell.focus();
+}
+
+// Timeline del giorno: normalizza le voci vere gia' decifrate in RAM (`msgData`) in righe con `day`
+// locale. Nessun dato inventato: una voce senza `at` valido non entra.
+function buildCalItems() {
+  const dayOf = (at) => {
+    if (at == null || at === '') return null;
+    const d = new Date(String(at).replace(' ', 'T'));
+    return Number.isNaN(d.getTime()) ? null : toDayKey(d);
+  };
+  const map = (it, kind) => (it ? {
+    id: it.id,
+    kind,
+    channel: it.channel || (kind === 'calls' ? 'calls' : 'whatsapp'),
+    day: dayOf(it.at),
+    at: it.at,
+    mediaKind: it.mediaKind,
+    mediaMime: it.mediaMime,
+    mediaName: it.mediaName,
+    thread: it.thread,
+    sender: it.sender,
+    durationMs: it.durationMs,
+    sizeBytes: it.sizeBytes,
+    hasBlob: !!it.hasBlob,
+    body: it.body,
+    backupRow: it.backupRow || null,
+    manifestEntry: it.manifestEntry || null,
+  } : null);
+  return [
+    ...(Array.isArray(msgData.calls) ? msgData.calls.map((it) => map(it, 'calls')) : []),
+    ...(Array.isArray(msgData.whatsapp) ? msgData.whatsapp.map((it) => map(it, 'whatsapp')) : []),
+  ].filter((it) => it && it.day);
+}
+
+// Byte necessari per decifrare una voce media (entry del manifest o riga backup).
+function mediaEntryFor(item) {
+  if (!item) return null;
+  if (item.manifestEntry && Array.isArray(item.manifestEntry.chunks) && item.manifestEntry.chunks.length) {
+    return item.manifestEntry;
+  }
+  const r = item.backupRow;
+  if (r) {
+    return {
+      sizeBytes: Number(r.sizeBytes || r.bytes) || 0,
+      chunks: Array.isArray(r.chunks) && r.chunks.length ? r.chunks : [r.id],
+    };
+  }
+  return item.manifestEntry || null;
+}
+
+function setCalOut(text) {
+  const out = document.querySelector('[data-cal-out]');
+  if (out) out.textContent = text == null ? '' : String(text);
+}
+
+function calHostsRerender() {
+  if (document.querySelector('[data-msg-root]')) messagesRerender();
+  if (document.querySelector('[data-cal]')) calRerender();
+}
+
+function closeCalDialog() {
+  const back = calState.focusKey || calState.selected;
+  calState.selected = null;
+  calRerender();
+  const root = document.querySelector('[data-cal]');
+  const el = back && root ? root.querySelector('[data-cal-day="' + back + '"]') : null;
+  if (el && el.focus) el.focus();
+}
+
+function openCalDay(dayKey) {
+  if (!dayKey) return;
+  calState.selected = dayKey;
+  calState.focusKey = dayKey;
+  calRerender();
+}
+
+function trapFocus(container, e) {
+  const items = [...container.querySelectorAll(
+    'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+  )].filter((el) => el.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 }
 
 function downloadBlob(blob, name) {
@@ -812,12 +902,12 @@ async function verifyExportZip(arrayBuffer) {
   };
 }
 
-async function runCalExport() {
-  const out = document.querySelector('[data-cal-out]');
+// Legge il periodo scelto nella toolbar (giorno/settimana/mese/anno/intervallo). Ritorna
+// { from, to } oppure null (con il motivo scritto in `[data-cal-out]`).
+function resolveCalRange() {
   const freqEl = document.querySelector('[data-cal-freq]');
   const srcEl = document.querySelector('[data-cal-export-source]');
   const typeEl = document.querySelector('[data-cal-export-type]');
-  const btn = document.querySelector('[data-cal-export]');
   const freq = freqEl ? freqEl.value : 'month';
   const source = srcEl ? srcEl.value : (calState.exportSource || 'all');
   const type = typeEl ? typeEl.value : (calState.exportType || 'all');
@@ -831,8 +921,8 @@ async function runCalExport() {
     const from = fromEl ? fromEl.value : '';
     const to = toEl ? toEl.value : '';
     if (!isValidDayKey(from) || !isValidDayKey(to) || from > to) {
-      if (out) out.textContent = 'intervallo non valido: scegli due date (dal <= al)';
-      return;
+      setCalOut('intervallo non valido: scegli due date (dal <= al)');
+      return null;
     }
     range = { from, to };
   } else {
@@ -842,48 +932,129 @@ async function runCalExport() {
     });
   }
   if (!range || !range.from || !range.to) {
-    if (out) out.textContent = 'periodo non calcolabile';
-    return;
+    setCalOut('periodo non calcolabile');
+    return null;
   }
-  if (out) out.textContent = 'preparo l archivio...';
+  return range;
+}
+
+// Passo 1: prepara la conferma (intervallo scritto + conteggio + dimensione), senza toccare nulla.
+function prepareZip() {
+  if (!msgVmk) { setCalOut('sblocca il vault per scaricare i file originali'); return; }
+  const range = resolveCalRange();
+  if (!range) return;
+  const src = calState.exportSource || 'all';
+  const typ = calState.exportType || 'all';
+  const items = (Array.isArray(calData.items) ? calData.items : []).filter((it) => it
+    && it.hasBlob
+    && it.day >= range.from && it.day <= range.to
+    && (src === 'all' || it.channel === src)
+    && (typ === 'all' || it.mediaKind === typ));
+  if (!items.length) { setCalOut('nessun file con blob nel periodo'); return; }
+  const total = items.reduce((a, it) => a + (Number(it.sizeBytes) || 0), 0);
+  if (total > MAX_MEDIA_BYTES) { setCalOut('periodo oltre 200 MB: restringi l intervallo'); return; }
+  calState.zipPending = { range, items, source: src, type: typ };
+  calRerender();
+}
+
+function cancelZip() {
+  calState.zipPending = null;
+  calRerender();
+}
+
+// Passo 2: decifra in RAM le voci del periodo, le impacchetta in ZIP STORE (byte originali) con
+// manifest SHA-256 e le scarica. Nessun plaintext su disco, nessun Object URL persistente.
+async function executeZip() {
+  const pending = calState.zipPending;
+  if (!pending || !msgVmk) return;
+  calState.zipPending = null;
+  const prog = document.querySelector('[data-cal-progress]');
+  const btn = document.querySelector('[data-cal-export]');
   if (btn) btn.disabled = true;
+  if (prog) { prog.hidden = false; prog.value = 0; }
+  setCalOut('preparo lo ZIP... 0%');
+  const headers = authHeaders({ accept: 'application/octet-stream' });
   try {
-    const qs = new URLSearchParams({
-      from: range.from,
-      to: range.to,
-      source,
-      type,
-    });
-    const exportEndpoint = (sessionRole !== 'admin' || Boolean(activeAccountScope)) ? '/api/my/export?' : '/api/export?';
-    const res = await fetch(API_ORIGIN + exportEndpoint + qs.toString(), {
-      headers: authHeaders(),
-      cache: 'no-store',
-    });
-    if (!res.ok) {
-      let why = 'HTTP ' + res.status;
-      try { const j = await res.json(); why = (j && (j.reason || j.error)) || why; } catch { /* corpo non JSON */ }
-      if (out) out.textContent = 'esportazione non riuscita: ' + why;
-      return;
-    }
-    const buf = await res.arrayBuffer();
-    const check = await verifyExportZip(buf);
-    const blob = new Blob([buf], { type: 'application/zip' });
-    const suffix = (source === 'all' && type === 'all') ? '' : ('-' + source + '-' + type);
-    const name = 'testimone-backup-' + range.from + '_' + range.to + suffix + '.zip';
-    downloadBlob(blob, name);
-    const kb = Math.max(1, Math.round(blob.size / 1024));
-    if (out) {
-      if (check.ok) {
-        out.textContent = 'archivio pronto: ' + range.from + ' -> ' + range.to
-          + ' (' + kb + ' KB, ' + check.verifiedCount + '/' + check.declaredTotal + ' file SHA-256 ok'
-          + (check.missingCount ? ', ' + check.missingCount + ' mancanti' : '') + ')';
-      } else {
-        out.textContent = 'archivio scaricato con avviso verifica: '
-          + (check.reason || ('mismatch=' + check.mismatches + ', extra=' + check.extraFiles));
+    const used = new Set();
+    const files = [];
+    const entries = [];
+    let done = 0;
+    for (const it of pending.items) {
+      const entry = mediaEntryFor(it);
+      if (!entry) continue;
+      const bytes = await decryptFile({
+        vmk: msgVmk,
+        epoch: msgEpoch,
+        entry,
+        fetchChunkBytes: (cid) => fetchMyBlobBytes(cid, headers),
+      });
+      let name = safeName(it.mediaName || (it.id + '-' + (it.kind || 'file')));
+      if (used.has(name)) {
+        const dot = name.lastIndexOf('.');
+        name = dot > 0 ? name.slice(0, dot) + '-' + done + name.slice(dot) : name + '-' + done;
       }
+      used.add(name);
+      files.push({ name, bytes, mtime: Date.now() });
+      entries.push({ id: it.id, file: name, bytes: bytes.length, sha256: await sha256Hex(bytes), status: 'verified' });
+      done += 1;
+      const pct = Math.round((done / pending.items.length) * 100);
+      if (prog) prog.value = pct;
+      setCalOut('preparo lo ZIP... ' + pct + '% (' + done + '/' + pending.items.length + ')');
+    }
+    if (!files.length) throw new Error('nessun file decifrabile');
+    const manifest = buildManifest({
+      from: pending.range.from,
+      to: pending.range.to,
+      filter: { source: pending.source || 'all', type: pending.type || 'all' },
+      entries,
+    });
+    files.unshift({
+      name: 'manifest.json',
+      bytes: new TextEncoder().encode(JSON.stringify(manifest, null, 2)),
+      mtime: Date.now(),
+    });
+    const zip = zipStore(files);
+    const check = await verifyExportZip(zip.buffer);
+    const suffix = (pending.source === 'all' && pending.type === 'all') ? '' : ('-' + pending.source + '-' + pending.type);
+    const name = 'testimone-backup-' + pending.range.from + '_' + pending.range.to + suffix + '.zip';
+    downloadBlob(new Blob([zip], { type: 'application/zip' }), name);
+    const kb = Math.max(1, Math.round(zip.length / 1024));
+    if (check.ok) {
+      setCalOut('ZIP pronto e verificato: ' + files.length + ' file, ' + kb + ' KB, '
+        + check.verifiedCount + '/' + check.declaredTotal + ' SHA-256 ok');
+    } else {
+      setCalOut('ZIP pronto (' + kb + ' KB) con avviso verifica: '
+        + (check.reason || ('mismatch=' + check.mismatches + ', extra=' + check.extraFiles)));
     }
   } catch (e) {
-    if (out) out.textContent = 'rete: ' + String((e && e.message) || e);
+    setCalOut('ZIP non riuscito: ' + String((e && e.message) || e));
+  } finally {
+    if (btn) btn.disabled = false;
+    if (prog) setTimeout(() => { prog.hidden = true; }, 1200);
+  }
+}
+
+// Download del SINGOLO media: decifra in RAM e salva, nessuna conversione.
+async function downloadMediaItem(id, btn) {
+  if (!msgVmk || !id) return;
+  const item = [...msgData.calls, ...msgData.whatsapp].find((x) => x && x.id === id);
+  if (!item) return;
+  if (btn) btn.disabled = true;
+  try {
+    const entry = mediaEntryFor(item);
+    if (!entry) throw new Error('file non caricato sul cloud');
+    if (Number(entry.sizeBytes) > MAX_MEDIA_BYTES) throw new Error('file oltre 200 MB');
+    const bytes = await decryptFile({
+      vmk: msgVmk,
+      epoch: msgEpoch,
+      entry,
+      fetchChunkBytes: (cid) => fetchMyBlobBytes(cid, authHeaders({ accept: 'application/octet-stream' })),
+    });
+    const name = safeName(item.mediaName || (item.id + '.bin'));
+    downloadBlob(new Blob([bytes], { type: item.mediaMime || 'application/octet-stream' }), name);
+    setCalOut('scaricato: ' + name);
+  } catch (e) {
+    setCalOut('download non riuscito: ' + String((e && e.message) || e));
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -929,12 +1100,14 @@ function wireCalendar() {
       else if (dir === 'next') calState.month = shiftMonth(cur, 1);
       else calState.month = monthKeyOf(new Date());
       calState.selected = null;
+      calState.focusKey = null;
       calRerender();
       return;
     }
     const day = t.closest('[data-cal-day]');
     if (day) {
       const k = day.getAttribute('data-cal-day');
+      calState.focusKey = k;
       calState.selected = calState.selected === k ? null : k;
       calRerender();
       return;
@@ -949,16 +1122,19 @@ function wireCalendar() {
       return;
     }
     const close = t.closest('[data-cal-close]');
-    if (close) { calState.selected = null; calRerender(); return; }
+    if (close) { closeCalDialog(); return; }
     const exp = t.closest('[data-cal-export]');
-    if (exp) { runCalExport(); return; }
+    if (exp) { prepareZip(); return; }
+    const zipGo = t.closest('[data-cal-zip-go]');
+    if (zipGo) { executeZip(); return; }
+    const zipCancel = t.closest('[data-cal-zip-cancel]');
+    if (zipCancel) { cancelZip(); return; }
+    const dlMedia = t.closest('[data-dl-media]');
+    if (dlMedia) { downloadMediaItem(dlMedia.getAttribute('data-dl-media'), dlMedia); return; }
     const dl = t.closest('[data-dl-backup]');
     if (dl) { downloadBackup(dl.getAttribute('data-dl-backup'), dl); return; }
     // Click FUORI dal dialog (sull'overlay): si chiude, come un drawer vero.
-    if (t.matches && t.matches('[data-cal-dialog].is-open')) {
-      calState.selected = null;
-      calRerender();
-    }
+    if (t.matches && t.matches('[data-cal-dialog].is-open')) { closeCalDialog(); }
   });
   document.addEventListener('change', (e) => {
     const t = e.target;
@@ -972,11 +1148,38 @@ function wireCalendar() {
       calState.exportType = t.value || 'all';
     }
   });
+  // Tastiera (ARIA grid): frecce/Home/End/PageUp/PageDown spostano il focus, Enter/Space apre il
+  // dettaglio, Escape chiude e restituisce il focus al giorno; dentro il dialog Tab resta intrappolato.
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && calState.selected) {
-      calState.selected = null;
-      calRerender();
+    const root = document.querySelector('[data-cal]');
+    if (!root) return;
+    const dialog = root.querySelector('[data-cal-dialog].is-open');
+    if (dialog) {
+      if (e.key === 'Escape') { e.preventDefault(); closeCalDialog(); return; }
+      if (e.key === 'Tab') { trapFocus(dialog, e); return; }
+      return;
     }
+    const active = document.activeElement;
+    const dayBtn = active && active.closest ? active.closest('[data-cal-day]') : null;
+    if (!dayBtn) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openCalDay(dayBtn.getAttribute('data-cal-day'));
+      return;
+    }
+    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'];
+    if (!keys.includes(e.key)) return;
+    e.preventDefault();
+    const cur = dayBtn.getAttribute('data-cal-day');
+    const next = moveFocus(cur, e.key, { monthKey: calState.month });
+    if (!next) return;
+    const nextMonth = monthKeyOf(next);
+    if (nextMonth && nextMonth !== calState.month) calState.month = nextMonth;
+    calState.focusKey = next;
+    if (next === cur) return;
+    calRerender();
+    const el = root.querySelector('[data-cal-day="' + next + '"]');
+    if (el && el.focus) el.focus();
   });
 }
 
@@ -1010,6 +1213,11 @@ function lockVaultMemory() {
     manifestFiles: new Map(),
     backupRows: [],
   };
+  // La timeline del calendario non puo' mostrare voci senza chiave: si svuota e si ridisegna.
+  calData = { days: calData.days, backups: calData.backups, items: [] };
+  calState.selected = null;
+  calState.zipPending = null;
+  if (document.querySelector('[data-cal]')) calRerender();
 }
 
 function messagesRerender() {
@@ -1043,6 +1251,13 @@ function isBackupKind(row, targetKind, prefix) {
   if (!row) return false;
   if (row.kind === targetKind) return true;
   return typeof row.id === 'string' && row.id.startsWith(prefix);
+}
+
+// Le righe backup portano il prefisso `m-`/`k-`/`a-`/`f-` davanti al chunk id (contenuto).
+// `openChunk` vuole il chunk id SENZA prefisso: passare l'epoch al suo posto fa fallire l'AEAD.
+function chunkIdOfRow(row) {
+  const id = row && typeof row.id === 'string' ? row.id : '';
+  return /^[kmfa]-/.test(id) ? id.slice(2) : id;
 }
 
 function isMediaOrFileRow(row) {
@@ -1083,7 +1298,7 @@ async function loadMessagesFromVault(headers) {
   const manifestRows = rows.filter((r) => isBackupKind(r, 'manifest', 'm-'));
   for (const mf of manifestRows) {
     const mfBytes = await fetchMyBlobBytes(mf.id, headers);
-    const mfPlain = await decryptChunk(msgVmk, mfBytes, msgEpoch);
+    const mfPlain = await decryptChunk(msgVmk, mfBytes, chunkIdOfRow(mf), msgEpoch);
     const doc = JSON.parse(new TextDecoder().decode(mfPlain));
     const files = Array.isArray(doc && doc.files) ? doc.files : [];
     for (const f of files) {
@@ -1130,7 +1345,7 @@ async function loadMessagesFromVault(headers) {
   let rawMessages = null;
   if (metaRow) {
     const metaBytes = await fetchMyBlobBytes(metaRow.id, headers);
-    const metaPlain = await decryptChunk(msgVmk, metaBytes, msgEpoch);
+    const metaPlain = await decryptChunk(msgVmk, metaBytes, chunkIdOfRow(metaRow), msgEpoch);
     rawMessages = JSON.parse(new TextDecoder().decode(metaPlain));
   } else if (metaManifestEntry) {
     const metaPlain = await decryptFile({
@@ -1251,6 +1466,9 @@ async function handleUnlockVault() {
     messagesRerender();
     await loadMessagesFromVault(headers);
     messagesRerender();
+    // La timeline del calendario usa le stesse voci decifrate in RAM: si aggiorna subito.
+    calData.items = buildCalItems();
+    if (document.querySelector('[data-cal]')) calRerender();
   } catch (e) {
     msgState.unlocked = false;
     msgState.unlockError = String((e && e.message) || e);
@@ -1272,7 +1490,7 @@ async function handlePlayMessageMedia(itemId) {
       id: item.id,
       error: `${labels.unsupportedFormat || 'formato non supportato dal browser'}: ${item.mediaMime || 'n/d'}`,
     };
-    messagesRerender();
+    calHostsRerender();
     return;
   }
 
@@ -1300,7 +1518,7 @@ async function handlePlayMessageMedia(itemId) {
       mime: loaded.mime,
       revoke: loaded.revoke,
     };
-    messagesRerender();
+    calHostsRerender();
   } catch (e) {
     const code = e && e.code;
     let msg = String((e && e.message) || e);
@@ -1310,7 +1528,7 @@ async function handlePlayMessageMedia(itemId) {
       msg = `${labels.unsafeDocument || 'documento non apribile direttamente nel browser per sicurezza'} (${item.mediaMime || 'n/d'})`;
     }
     msgState.activePlayer = { id: item.id, error: msg };
-    messagesRerender();
+    calHostsRerender();
   }
 }
 
@@ -1354,7 +1572,7 @@ function wireMessages() {
     const closeBtn = t.closest('[data-msg-close]');
     if (closeBtn) {
       closeActiveMediaPlayer();
-      messagesRerender();
+      calHostsRerender();
     }
   });
 }

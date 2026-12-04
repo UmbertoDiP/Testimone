@@ -240,3 +240,53 @@ export function daySummary(agg, labels = {}) {
   if (num(agg.media) > 0) parts.push(num(agg.media) + ' ' + (labels.media || 'media'));
   return parts.join(' | ');
 }
+
+// ---------------------------------------------------------------------------------------------
+// TASTIERA DEL CALENDARIO (ARIA grid, direttiva 2026-12-04): roving tabindex e movimento del
+// focus sono PURI (nessun DOM), cosi' la regola che il test verifica e' la stessa che il browser
+// applica. Un solo giorno ha tabindex 0 (quello selezionato o oggi), gli altri -1.
+// ---------------------------------------------------------------------------------------------
+export function rovingTabIndex(cells, selected) {
+  const list = Array.isArray(cells) ? cells : [];
+  const keys = list.filter((c) => c && typeof c.key === 'string').map((c) => c.key);
+  const todayKey = (list.find((c) => c && c.today && typeof c.key === 'string') || {}).key;
+  const focusKey = (typeof selected === 'string' && keys.includes(selected))
+    ? selected
+    : (todayKey || keys[0] || null);
+  return list.map((c) => ({
+    ...(c || {}),
+    tabindex: c && c.key === focusKey ? 0 : -1,
+    selected: !!(c && typeof selected === 'string' && c.key === selected),
+  }));
+}
+
+// Frecce: -1/+1 giorno, -7/+7 settimana; Home/End: lunedi/domenica della settimana; PageUp/
+// PageDown: mese precedente/successivo (giorno clampato). Le frecce restano DENTRO il mese
+// mostrato (clamp ai bordi): il focus non esce mai dalle celle reali della griglia.
+const KEY_DELTA = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+
+export function moveFocus(dayKey, key, opts = {}) {
+  const d = dayKeyToDate(dayKey);
+  if (!d) return dayKey;
+  const monthKey = opts.monthKey || monthKeyOf(dayKey);
+  if (key === 'PageUp' || key === 'PageDown') {
+    const shifted = shiftMonth(monthKey, key === 'PageUp' ? -1 : 1);
+    const r = monthRange(shifted);
+    if (!r) return dayKey;
+    const lastDay = Number(r.to.slice(8, 10));
+    return shifted + '-' + pad2(Math.min(d.getDate(), lastDay));
+  }
+  let delta = KEY_DELTA[key];
+  if (key === 'Home') delta = -((d.getDay() + 6) % 7);
+  else if (key === 'End') delta = 6 - ((d.getDay() + 6) % 7);
+  if (!Number.isFinite(delta)) return dayKey;
+  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + delta);
+  let nextKey = toDayKey(next);
+  if (!nextKey) return dayKey;
+  const range = monthRange(monthKey);
+  if (range) {
+    if (nextKey < range.from) nextKey = range.from;
+    if (nextKey > range.to) nextKey = range.to;
+  }
+  return nextKey;
+}

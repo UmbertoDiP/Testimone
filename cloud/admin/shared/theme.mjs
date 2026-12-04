@@ -19,7 +19,7 @@ export const THEMES = {
     canvas: '#F4F6FF', surface: '#FFFFFF', elevated: '#EEF2FF',
     ink: '#0B1B45', muted: '#55647F', border: '#E3E8F7',
     primary: '#0A69D0', accent: '#00C4F0', onPrimary: '#FFFFFF',
-    ok: '#15803D', warn: '#B45309', danger: '#DC2626', dangerText: '#B91C1C',
+    ok: '#166534', warn: '#B45309', danger: '#DC2626', dangerText: '#B91C1C',
     dangerSoft: '#FDECEC', dangerSoftLine: '#F3C6C6',
     warnSoft: '#FFF6E5', warnSoftLine: '#EBD3A0',
     primarySoft: '#EAF1FE', code: '#33415C',

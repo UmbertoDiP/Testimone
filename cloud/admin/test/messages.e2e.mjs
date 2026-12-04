@@ -176,7 +176,7 @@ for (const vp of VIEWPORTS) {
       await page.route('**/api/**', async (route) => {
         const url = new URL(route.request().url());
         const path = url.pathname;
-        if (path === '/api/state') {
+        if (path === '/api/state' || path === '/api/my/state') {
           return route.fulfill({
             status: 200,
             contentType: 'application/json',
@@ -192,6 +192,9 @@ for (const vp of VIEWPORTS) {
         }
         if (path === '/api/my/entitlements') {
           return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, plan: 'pro', status: 'active', credits: 100, catalog: [] }) });
+        }
+        if (path === '/api/retention/history') {
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, summary: {}, runs: [] }) });
         }
         if (path === '/api/my/backups') {
           return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, rows: backupRows }) });

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import {
   MONTHS_IT, WEEKDAYS_IT, pad2, toDayKey, nowDayKey, monthKeyOf, parseMonthKey, shiftMonth,
   monthLabel, weeksOf, buildMonth, dayBadges, dayDetail, weekRange, monthRange, yearRange,
-  rangeFor, isValidDayKey, fmtDuration, daySummary,
+  rangeFor, isValidDayKey, fmtDuration, daySummary, rovingTabIndex, moveFocus,
 } from './calendar.mjs';
 
 const NOW = Date.parse('2026-12-03T10:30:00');
@@ -143,4 +143,45 @@ test('pad2 e nowDayKey: formato stabile', () => {
   assert.equal(pad2(3), '03');
   assert.equal(pad2(12), '12');
   assert.equal(nowDayKey(NOW), '2026-12-03');
+});
+
+// TASTIERA (direttiva 2026-12-04): roving tabindex e movimento focus PURI.
+
+test('rovingTabIndex: un solo giorno col focus (selezionato, senno oggi, senno il primo)', () => {
+  const cells = [
+    { key: '2026-12-01', n: 1 },
+    { key: '2026-12-03', n: 3, today: true },
+    { key: '2026-12-09', n: 9 },
+  ];
+  const senzaSelezione = rovingTabIndex(cells, null);
+  assert.deepEqual(senzaSelezione.map((c) => c.tabindex), [-1, 0, -1]);
+  assert.deepEqual(senzaSelezione.map((c) => c.selected), [false, false, false]);
+  const conSelezione = rovingTabIndex(cells, '2026-12-09');
+  assert.deepEqual(conSelezione.map((c) => c.tabindex), [-1, -1, 0]);
+  assert.deepEqual(conSelezione.map((c) => c.selected), [false, false, true]);
+  // selezione fuori dal mese mostrato: si ricade su oggi (mai tabindex 0 su nessuno).
+  const fuori = rovingTabIndex(cells, '2026-11-30');
+  assert.deepEqual(fuori.map((c) => c.tabindex), [-1, 0, -1]);
+});
+
+test('moveFocus: frecce giorno/settimana, Home/End settimana, PageUp/PageDown mese', () => {
+  const m = { monthKey: '2026-12' };
+  // 3 dicembre 2026 = giovedi.
+  assert.equal(moveFocus('2026-12-03', 'ArrowLeft', m), '2026-12-02');
+  assert.equal(moveFocus('2026-12-03', 'ArrowRight', m), '2026-12-04');
+  assert.equal(moveFocus('2026-12-08', 'ArrowUp', m), '2026-12-01');
+  assert.equal(moveFocus('2026-12-08', 'ArrowDown', m), '2026-12-15');
+  assert.equal(moveFocus('2026-12-03', 'Home', m), '2026-12-01'); // lunedi 30 nov -> clamp al 1
+  assert.equal(moveFocus('2026-12-03', 'End', m), '2026-12-06'); // domenica
+  assert.equal(moveFocus('2026-12-03', 'PageUp', m), '2026-11-03');
+  assert.equal(moveFocus('2026-12-03', 'PageDown', m), '2027-01-03');
+  // clamp ai bordi del mese: non si esce dalla griglia mostrata.
+  assert.equal(moveFocus('2026-12-01', 'ArrowLeft', m), '2026-12-01');
+  assert.equal(moveFocus('2026-12-31', 'ArrowRight', m), '2026-12-31');
+  assert.equal(moveFocus('2026-12-31', 'ArrowDown', m), '2026-12-31');
+  // PageUp da fine mese: giorno clampato all'ultimo del mese precedente.
+  assert.equal(moveFocus('2026-12-31', 'PageUp', m), '2026-11-30');
+  // tasto sconosciuto o giorno invalido: nessun movimento inventato.
+  assert.equal(moveFocus('2026-12-03', 'Tab', m), '2026-12-03');
+  assert.equal(moveFocus('x', 'ArrowLeft', m), 'x');
 });
