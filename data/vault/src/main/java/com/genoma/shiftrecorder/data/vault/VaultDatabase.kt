@@ -27,8 +27,10 @@ import com.genoma.shiftrecorder.data.vault.wallet.CoinWalletEntity
         GroupEntity::class,
         GroupMemberEntity::class,
         CleanerJournalEntity::class,
+        CaseEntity::class,
+        CaseItemEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = false,
 )
 abstract class VaultDatabase : RoomDatabase() {
@@ -44,6 +46,8 @@ abstract class VaultDatabase : RoomDatabase() {
     abstract fun coinWalletDao(): CoinWalletDao
 
     abstract fun groupDao(): GroupDao
+
+    abstract fun caseDao(): CaseDao
 
     companion object {
         private const val DB_NAME = "shift-vault.db"
@@ -269,6 +273,54 @@ abstract class VaultDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v10: segnalazioni append-only (`cases` e `case_items`). Migrazione puramente additiva:
+         * nessuna tabella esistente viene toccata o ricreata.
+         */
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `cases` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`target` TEXT NOT NULL, " +
+                        "`status` TEXT NOT NULL, " +
+                        "`contactKey` TEXT, " +
+                        "`groupId` TEXT, " +
+                        "`createdAtEpochMs` INTEGER NOT NULL, " +
+                        "`updatedAtEpochMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_cases_status` ON `cases` (`status`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_cases_target` ON `cases` (`target`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_cases_contactKey` ON `cases` (`contactKey`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_cases_groupId` ON `cases` (`groupId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_cases_updatedAtEpochMs` ON `cases` (`updatedAtEpochMs`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `case_items` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`caseId` TEXT NOT NULL, " +
+                        "`origin` TEXT NOT NULL, " +
+                        "`kind` TEXT NOT NULL, " +
+                        "`mime` TEXT NOT NULL, " +
+                        "`sha256` TEXT NOT NULL, " +
+                        "`bytes` INTEGER NOT NULL, " +
+                        "`addedAtEpochMs` INTEGER NOT NULL, " +
+                        "`sourceRef` TEXT NOT NULL, " +
+                        "`label` TEXT, " +
+                        "`notes` TEXT, " +
+                        "FOREIGN KEY(`caseId`) REFERENCES `cases`(`id`) ON UPDATE RESTRICT ON DELETE RESTRICT)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_case_items_caseId` ON `case_items` (`caseId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_case_items_addedAtEpochMs` ON `case_items` (`addedAtEpochMs`)")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_case_items_caseId_sha256` " +
+                        "ON `case_items` (`caseId`, `sha256`)",
+                )
+            }
+        }
+
         /** Migrazioni in un unico punto: l'app e i test di migrazione usano le stesse. */
         fun migrations(): Array<Migration> = arrayOf(
             MIGRATION_1_2,
@@ -279,6 +331,7 @@ abstract class VaultDatabase : RoomDatabase() {
             MIGRATION_6_7,
             MIGRATION_7_8,
             MIGRATION_8_9,
+            MIGRATION_9_10,
         )
 
         @Volatile
@@ -297,4 +350,3 @@ abstract class VaultDatabase : RoomDatabase() {
             }
     }
 }
-

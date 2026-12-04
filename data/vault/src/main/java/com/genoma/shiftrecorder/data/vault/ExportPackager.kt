@@ -146,6 +146,275 @@ object ExportPackager {
         fascicolo = spec,
     )
 
+    /**
+     * Esporta una segnalazione (`CaseEntity` + `CaseItemEntity` append-only) nello stesso formato
+     * fascicolo ZIP (`FASCICOLO.txt` + `manifest.json` + `manifest.json.sha256` + file originali),
+     * senza alcuna ricodifica o conversione dei file.
+     */
+    fun exportCaseFascicolo(
+        caseEntity: CaseEntity,
+        items: List<CaseItemEntity>,
+        outputDir: File,
+        subject: String = caseEntity.title,
+        baseName: String? = null,
+        enableOpenTimestamps: Boolean = false,
+        otsCalendars: List<String> = OpenTimestampsProver.DEFAULT_CALENDARS,
+        otsTransport: ((calendarUrl: String, digest32: ByteArray) -> ByteArray?)? = null,
+    ): File {
+        outputDir.mkdirs()
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val prefix = baseName?.let { ArchiveNaming.sanitize(it) }
+            ?: "testimone-segnalazione-${ArchiveNaming.sanitize(caseEntity.title)}-$stamp"
+        var zipFile = File(outputDir, "$prefix.zip")
+        var suffix = 1
+        while (zipFile.exists()) {
+            zipFile = File(outputDir, "$prefix-${suffix++}.zip")
+        }
+
+        val sortedItems = items.sortedWith(
+            compareBy<CaseItemEntity> { it.addedAtEpochMs }.thenBy { it.id },
+        )
+        val producedAt = System.currentTimeMillis()
+        val spec = FascicoloSpec(
+            subject = subject,
+            counterparty = "${caseEntity.target} (${caseEntity.id})",
+            fromEpochMs = sortedItems.minOfOrNull { it.addedAtEpochMs },
+            toEpochMs = sortedItems.maxOfOrNull { it.addedAtEpochMs },
+            producedAtEpochMs = producedAt,
+        )
+
+        val resolvedEntries = sortedItems.mapIndexed { idx, item ->
+            val index = idx + 1
+            val sourceFile = File(item.sourceRef).takeIf { it.exists() && it.isFile }
+            val zipPath = sourceFile?.let { caseItemEntryName(index, item, it) }
+            val labels = buildList {
+                item.label?.trim()?.takeIf { it.isNotEmpty() }?.let(::add)
+            }
+            val title = buildString {
+                append(item.label?.trim()?.takeIf { it.isNotEmpty() } ?: sourceFile?.name ?: item.sourceRef)
+                item.notes?.trim()?.takeIf { it.isNotEmpty() }?.let { append(" — ").append(it) }
+            }
+            Triple(
+                item,
+                sourceFile,
+                FascicoloElement(
+                    index = index,
+                    timestampEpochMs = item.addedAtEpochMs,
+                    tieBreaker = "2:${caseEntity.id}:${item.id}:${item.sha256}",
+                    kind = item.kind,
+                    origin = "${item.origin}:${item.sourceRef}",
+                    title = title,
+                    metricLabel = "${item.bytes} B",
+                    zipPath = zipPath,
+                    mime = item.mime,
+                    bytes = item.bytes,
+                    sha256 = item.sha256,
+                    addedAtEpochMs = item.addedAtEpochMs,
+                    labels = labels,
+                ),
+            )
+        }
+        val elements = resolvedEntries.map { it.third }
+
+        ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { zip ->
+            putText(
+                zip,
+                "FASCICOLO.txt",
+                fascicoloDocument(
+                    spec = spec,
+                    elements = elements,
+                    recordsCount = elements.count { it.kind == CaseItemEntity.KIND_AUDIO },
+                    messagesCount = elements.count { it.kind != CaseItemEntity.KIND_AUDIO },
+                ),
+            )
+            putText(zip, "case_items.csv", caseItemsCsv(sortedItems))
+            putText(zip, "case_items.json", caseItemsJson(caseEntity, resolvedEntries))
+
+            val manifestJson = caseManifest(
+                caseEntity = caseEntity,
+                spec = spec,
+                elements = elements,
+            )
+            val manifestBytes = manifestJson.toByteArray(Charsets.UTF_8)
+            putBytes(zip, "manifest.json", manifestBytes)
+
+            val digestHex = ForensicHasher.sha256(manifestBytes)
+            putText(zip, "manifest.json.sha256", "$digestHex  manifest.json\n")
+
+            val otsResult = if (enableOpenTimestamps) {
+                OpenTimestampsProver.stamp(
+                    manifestBytes = manifestBytes,
+                    calendars = otsCalendars,
+                    transport = otsTransport,
+                )
+            } else {
+                OpenTimestampsProver.StampResult(
+                    ok = false,
+                    digestHex = digestHex,
+                    status = "disabled",
+                    reason = "opentimestamps disabilitato",
+                )
+            }
+            if (otsResult.ok && otsResult.otsBytes != null) {
+                putBytes(zip, "manifest.json.ots", otsResult.otsBytes)
+            }
+            putText(
+                zip,
+                "VERIFICA-OPENTIMESTAMPS.txt",
+                OpenTimestampsProver.verificationReadme(
+                    manifestEntry = "manifest.json",
+                    otsEntry = "manifest.json.ots",
+                    digestHex = digestHex,
+                    status = otsResult.status,
+                    calendarUrl = otsResult.calendarUrl,
+                ),
+            )
+
+            resolvedEntries.forEach { (_, sourceFile, element) ->
+                val file = sourceFile ?: return@forEach
+                val entryName = element.zipPath ?: return@forEach
+                zip.putNextEntry(ZipEntry(entryName))
+                file.inputStream().buffered().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+        return zipFile
+    }
+
+    private fun caseItemEntryName(index: Int, item: CaseItemEntity, file: File): String {
+        val safeName = ArchiveNaming.sanitize(file.nameWithoutExtension)
+        val ext = file.extension.trim().lowercase(Locale.ROOT)
+        val suffix = if (ext.isEmpty()) "" else ".$ext"
+        return String.format(Locale.US, "items/%03d-%s-%s%s", index, item.kind, safeName, suffix)
+    }
+
+    private fun caseItemsCsv(items: List<CaseItemEntity>): String = CsvEncoder.document(
+        header = listOf(
+            "indice", "id", "origin", "kind", "mime", "sha256",
+            "bytes", "added_at", "source_ref", "label", "notes",
+        ),
+        rows = items.mapIndexed { idx, item ->
+            listOf(
+                (idx + 1).toString(),
+                item.id.toString(),
+                item.origin,
+                item.kind,
+                item.mime,
+                item.sha256,
+                item.bytes.toString(),
+                isoDateTime(item.addedAtEpochMs),
+                item.sourceRef,
+                item.label,
+                item.notes,
+            )
+        },
+    )
+
+    private fun caseItemsJson(
+        caseEntity: CaseEntity,
+        entries: List<Triple<CaseItemEntity, File?, FascicoloElement>>,
+    ): String {
+        val root = JSONObject().apply {
+            put("schema", "shiftrecorder.case.v1")
+            put("id", caseEntity.id)
+            put("title", caseEntity.title)
+            put("target", caseEntity.target)
+            put("status", caseEntity.status)
+            put("contactKey", caseEntity.contactKey ?: JSONObject.NULL)
+            put("groupId", caseEntity.groupId ?: JSONObject.NULL)
+            put("createdAtEpochMs", caseEntity.createdAtEpochMs)
+            put("updatedAtEpochMs", caseEntity.updatedAtEpochMs)
+        }
+        val array = JSONArray()
+        entries.forEach { (item, _, element) ->
+            array.put(
+                JSONObject().apply {
+                    put("index", element.index)
+                    put("id", item.id)
+                    put("origin", item.origin)
+                    put("kind", item.kind)
+                    put("mime", item.mime)
+                    put("sha256", item.sha256)
+                    put("bytes", item.bytes)
+                    put("addedAtEpochMs", item.addedAtEpochMs)
+                    put("addedAt", isoDateTime(item.addedAtEpochMs))
+                    put("sourceRef", item.sourceRef)
+                    put("entry", element.zipPath ?: JSONObject.NULL)
+                    put("label", item.label ?: JSONObject.NULL)
+                    put("notes", item.notes ?: JSONObject.NULL)
+                },
+            )
+        }
+        root.put("items", array)
+        return root.toString(2)
+    }
+
+    private fun caseManifest(
+        caseEntity: CaseEntity,
+        spec: FascicoloSpec,
+        elements: List<FascicoloElement>,
+    ): String {
+        val root = JSONObject()
+        root.put("schema", "shiftrecorder.manifest.v1")
+        root.put("format", "fascicolo")
+        root.put("generated_at", isoDateTime(spec.producedAtEpochMs))
+        root.put("audio_included", true)
+        root.put(
+            "case",
+            JSONObject().apply {
+                put("id", caseEntity.id)
+                put("title", caseEntity.title)
+                put("target", caseEntity.target)
+                put("status", caseEntity.status)
+                put("contactKey", caseEntity.contactKey ?: JSONObject.NULL)
+                put("groupId", caseEntity.groupId ?: JSONObject.NULL)
+                put("createdAtEpochMs", caseEntity.createdAtEpochMs)
+                put("updatedAtEpochMs", caseEntity.updatedAtEpochMs)
+            },
+        )
+        root.put(
+            "fascicolo",
+            JSONObject().apply {
+                put("subject", spec.subject)
+                put("counterparty", spec.counterparty)
+                put("from_epoch_ms", spec.fromEpochMs ?: JSONObject.NULL)
+                put("to_epoch_ms", spec.toEpochMs ?: JSONObject.NULL)
+                put("produced_at", isoDateTime(spec.producedAtEpochMs))
+            },
+        )
+        val elementsArray = JSONArray()
+        elements.forEach { el ->
+            elementsArray.put(
+                JSONObject().apply {
+                    put("index", el.index)
+                    put("path", el.zipPath ?: JSONObject.NULL)
+                    put("kind", el.kind)
+                    put("mime", el.mime)
+                    put("bytes", el.bytes)
+                    put("sha256", el.sha256)
+                    put("addedAtEpochMs", el.addedAtEpochMs)
+                    put("occurredAtEpochMs", el.timestampEpochMs)
+                    put("origin", el.origin)
+                    put("labels", JSONArray(el.labels))
+                },
+            )
+        }
+        root.put("elements", elementsArray)
+        root.put(
+            "totals",
+            JSONObject().apply {
+                put("elements", elements.size)
+                put("audio", elements.count { it.kind == CaseItemEntity.KIND_AUDIO })
+                put("text", elements.count { it.kind == CaseItemEntity.KIND_TEXT })
+                put("image", elements.count { it.kind == CaseItemEntity.KIND_IMAGE })
+                put("video", elements.count { it.kind == CaseItemEntity.KIND_VIDEO })
+                put("document", elements.count { it.kind == CaseItemEntity.KIND_DOCUMENT })
+                put("bytes", elements.sumOf { it.bytes })
+            },
+        )
+        return root.toString(2)
+    }
+
     fun export(
         records: List<RecordingEntity>,
         outputDir: File,

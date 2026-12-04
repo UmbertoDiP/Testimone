@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import java.util.UUID
 
 data class RecordingDraft(
     val sessionId: String,
@@ -31,6 +32,33 @@ data class RecordingDraft(
     val liveTitle: String? = null,
 )
 
+data class CaseDetail(
+    val case: CaseEntity,
+    val items: List<CaseItemEntity>,
+)
+
+sealed class CaseItemSource {
+    data class LocalFile(val file: File) : CaseItemSource()
+    data class RawBytes(val data: ByteArray) : CaseItemSource()
+    data class TextContent(val text: String) : CaseItemSource()
+}
+
+data class CaseItemDraft(
+    val origin: String,
+    val kind: String,
+    val mime: String,
+    val sourceRef: String,
+    val source: CaseItemSource,
+    val addedAtEpochMs: Long = System.currentTimeMillis(),
+    val label: String? = null,
+    val notes: String? = null,
+)
+
+data class AddCaseItemResult(
+    val item: CaseItemEntity,
+    val inserted: Boolean,
+)
+
 /**
  * Punto unico di accesso al vault. L'hash viene calcolato qui, alla scrittura,
  * cosi' nessun chiamante puo' dimenticarlo.
@@ -40,10 +68,14 @@ class VaultRepository(
     private val messageDao: MessageDao,
     private val appContext: Context,
     private val folderDao: FolderDao? = null,
+    private val caseDao: CaseDao? = null,
 ) {
 
     private val folders: FolderDao
         get() = requireNotNull(folderDao) { "folderDao non collegato" }
+
+    private val cases: CaseDao
+        get() = requireNotNull(caseDao) { "caseDao non collegato" }
 
     // Le regole dei fascicoli vivono in FoldersRepository: qui solo l'accesso dal vault.
     private val folderStore: FoldersRepository by lazy { FoldersRepository(folders) }
@@ -392,6 +424,154 @@ class VaultRepository(
             baseName = baseName ?: "testimone-gruppo-${ArchiveNaming.sanitize(items.counterparty)}",
             batches = if (items.messages.isEmpty()) emptyList() else messageDao.batches(),
         )
+    }
+
+    /** Genera lo ZIP del fascicolo legale per una segnalazione (`cases` + `case_items`). */
+    suspend fun exportCaseFascicolo(
+        caseId: String,
+        subject: String? = null,
+        baseName: String? = null,
+    ): File = withContext(Dispatchers.IO) {
+        val detail = requireNotNull(caseDetail(caseId)) { "Segnalazione non trovata: $caseId" }
+        val resolvedSubject = subject?.trim()?.takeIf { it.isNotEmpty() } ?: detail.case.title
+        ExportPackager.exportCaseFascicolo(
+            caseEntity = detail.case,
+            items = detail.items,
+            subject = resolvedSubject,
+            outputDir = File(appContext.cacheDir, "exports"),
+            baseName = baseName ?: "testimone-segnalazione-${ArchiveNaming.sanitize(detail.case.title)}",
+        )
+    }
+
+    // ---------------------------------------------------------------- segnalazioni append-only
+
+    fun observeCases(): Flow<List<CaseEntity>> = cases.observeCases()
+
+    suspend fun listCases(): List<CaseEntity> = withContext(Dispatchers.IO) {
+        cases.listCases()
+    }
+
+    suspend fun caseDetail(caseId: String): CaseDetail? = withContext(Dispatchers.IO) {
+        val entity = cases.caseById(caseId) ?: return@withContext null
+        CaseDetail(
+            case = entity,
+            items = cases.itemsForCase(caseId),
+        )
+    }
+
+    suspend fun itemsForCase(caseId: String): List<CaseItemEntity> = withContext(Dispatchers.IO) {
+        cases.itemsForCase(caseId)
+    }
+
+    suspend fun createCase(
+        title: String,
+        target: String,
+        contactKey: String? = null,
+        groupId: String? = null,
+        status: String = CaseEntity.STATUS_OPEN,
+        id: String? = null,
+    ): CaseEntity = withContext(Dispatchers.IO) {
+        val cleanTitle = title.trim()
+        require(cleanTitle.isNotEmpty()) { "Titolo segnalazione obbligatorio" }
+        val cleanTarget = CaseEntity.normalizeTarget(target)
+        val cleanStatus = status.trim().lowercase(Locale.ROOT).ifEmpty { CaseEntity.STATUS_OPEN }
+        val now = System.currentTimeMillis()
+        val entity = CaseEntity(
+            id = id?.trim()?.takeIf { it.isNotEmpty() } ?: "case_${UUID.randomUUID()}",
+            title = cleanTitle,
+            target = cleanTarget,
+            status = cleanStatus,
+            contactKey = contactKey?.trim()?.takeIf { it.isNotEmpty() },
+            groupId = groupId?.trim()?.takeIf { it.isNotEmpty() },
+            createdAtEpochMs = now,
+            updatedAtEpochMs = now,
+        )
+        cases.insertCase(entity)
+        entity
+    }
+
+    /**
+     * Aggiunge in modo append-only un elemento alla segnalazione, calcolando lo SHA-256
+     * tramite [ForensicHasher]. Se `(caseId, sha256)` esiste gia' nel caso, non inserisce
+     * un duplicato e restituisce l'elemento esistente con `inserted = false`.
+     */
+    suspend fun addItem(caseId: String, draft: CaseItemDraft): AddCaseItemResult =
+        withContext(Dispatchers.IO) {
+            requireNotNull(cases.caseById(caseId)) { "Segnalazione non trovata: $caseId" }
+            val origin = CaseItemEntity.normalizeOrigin(draft.origin)
+            val kind = CaseItemEntity.normalizeKind(draft.kind)
+            val mime = draft.mime.trim().ifEmpty { "application/octet-stream" }
+            val sourceRef = draft.sourceRef.trim()
+            require(sourceRef.isNotEmpty()) { "sourceRef obbligatorio" }
+
+            val (sha256, bytes) = when (val src = draft.source) {
+                is CaseItemSource.LocalFile -> {
+                    require(src.file.exists() && src.file.isFile) {
+                        "File sorgente inesistente: ${src.file.absolutePath}"
+                    }
+                    val logicalBytes = SecureFileStore.plaintextLength(src.file)
+                    val digest = if (SecureFileStore.isEncrypted(src.file)) {
+                        SecureFileStore.sha256Plaintext(src.file)
+                    } else {
+                        ForensicHasher.sha256(src.file)
+                    }
+                    digest to logicalBytes
+                }
+
+                is CaseItemSource.RawBytes -> {
+                    ForensicHasher.sha256(src.data) to src.data.size.toLong()
+                }
+
+                is CaseItemSource.TextContent -> {
+                    val raw = src.text.toByteArray(Charsets.UTF_8)
+                    ForensicHasher.sha256(raw) to raw.size.toLong()
+                }
+            }
+
+            cases.itemByHash(caseId, sha256)?.let { existing ->
+                return@withContext AddCaseItemResult(item = existing, inserted = false)
+            }
+
+            val candidate = CaseItemEntity(
+                caseId = caseId,
+                origin = origin,
+                kind = kind,
+                mime = mime,
+                sha256 = sha256,
+                bytes = bytes,
+                addedAtEpochMs = draft.addedAtEpochMs,
+                sourceRef = sourceRef,
+                label = draft.label?.trim()?.takeIf { it.isNotEmpty() },
+                notes = draft.notes?.trim()?.takeIf { it.isNotEmpty() },
+            )
+            val rowId = cases.insertItem(candidate)
+            if (rowId <= 0L) {
+                val existing = requireNotNull(cases.itemByHash(caseId, sha256)) {
+                    "Conflitto dedup non risolto per caseId=$caseId sha256=$sha256"
+                }
+                return@withContext AddCaseItemResult(item = existing, inserted = false)
+            }
+
+            cases.touchCase(caseId, System.currentTimeMillis())
+            val saved = cases.itemById(rowId) ?: candidate.copy(id = rowId)
+            AddCaseItemResult(item = saved, inserted = true)
+        }
+
+    /**
+     * Aggiorna esclusivamente i metadati organizzativi (`label`, `notes`) di un item.
+     * Non modifica mai `sha256`, `mime`, `sourceRef`, `bytes`, `kind`, `origin` o `addedAtEpochMs`.
+     */
+    suspend fun updateOrganizational(
+        itemId: Long,
+        label: String?,
+        notes: String?,
+    ): CaseItemEntity? = withContext(Dispatchers.IO) {
+        val existing = cases.itemById(itemId) ?: return@withContext null
+        val cleanLabel = label?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanNotes = notes?.trim()?.takeIf { it.isNotEmpty() }
+        cases.updateOrganizational(itemId, cleanLabel, cleanNotes)
+        cases.touchCase(existing.caseId, System.currentTimeMillis())
+        cases.itemById(itemId)
     }
 
     suspend fun statsByYear(): List<YearStat> = dao.statsByYear()
