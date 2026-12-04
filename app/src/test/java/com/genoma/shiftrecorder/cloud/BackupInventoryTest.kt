@@ -149,4 +149,32 @@ class BackupInventoryTest {
 
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    @Test
+    fun groupsJsonIsStableAndOrdered() {
+        val groups = listOf(
+            GroupRow("g2", "Famiglia", "family", true),
+            GroupRow("g1", "Lavoro", "work", true),
+        )
+        val members = listOf(
+            GroupMemberRow("g1", "thread-b"),
+            GroupMemberRow("g1", "thread-a"),
+        )
+        val first = GroupInventory.groupsJson(groups, members).toString(Charsets.UTF_8)
+        val second = GroupInventory.groupsJson(groups.reversed(), members.reversed()).toString(Charsets.UTF_8)
+        assertEquals(first, second)
+        assertTrue(first.contains("\"kind\":\"family\""))
+        assertTrue(first.indexOf("g1") < first.indexOf("g2"))
+        assertTrue(first.indexOf("thread-a") < first.indexOf("thread-b"))
+    }
+
+    @Test
+    fun groupsJsonEscapesQuotesAndKeepsEmptyArrays() {
+        val json = GroupInventory.groupsJson(
+            listOf(GroupRow("g1", "Casa \"Mare\"", "custom", false)),
+            emptyList(),
+        ).toString(Charsets.UTF_8)
+        assertTrue(json.contains("Casa \\\"Mare\\\""))
+        assertTrue(json.contains("\"members\":[]"))
+    }
 }

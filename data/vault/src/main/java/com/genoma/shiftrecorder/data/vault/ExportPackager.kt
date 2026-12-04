@@ -818,6 +818,7 @@ object ExportPackager {
                     put("id", message.id)
                     put("kind", message.kind)
                     put("thread", message.threadTitle)
+                    put("thread_key", message.threadKey)
                     put("sender", message.sender ?: JSONObject.NULL)
                     put("outgoing", message.outgoing)
                     put("sent_at", isoDateTime(message.sentAtEpochMs))

@@ -18,6 +18,7 @@ import com.genoma.shiftrecorder.data.backup.RestoreException
 import com.genoma.shiftrecorder.data.backup.SyncApiClient
 import com.genoma.shiftrecorder.data.backup.RecoveryCode
 import com.genoma.shiftrecorder.data.vault.ExportPackager
+import com.genoma.shiftrecorder.data.vault.VaultDatabase
 import com.genoma.shiftrecorder.data.vault.VaultRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -419,6 +420,12 @@ class CloudBackupCoordinator(
         val contacts = BackupInventory.readContacts(appContext.contentResolver)
         val callLog = BackupInventory.readCallLog(appContext.contentResolver)
         val whatsAppMedia = BackupInventory.readWhatsAppMedia(appContext.contentResolver)
+        val groupDao = runCatching { VaultDatabase.get(appContext).groupDao() }.getOrNull()
+        val groups = runCatching { groupDao?.allNonDeleted().orEmpty() }.getOrDefault(emptyList())
+            .filter { !it.rejected }
+            .map { GroupRow(it.id, it.name, it.kind, it.confirmed) }
+        val groupMembers = runCatching { groupDao?.allActiveMembers().orEmpty() }.getOrDefault(emptyList())
+            .map { GroupMemberRow(it.groupId, it.threadKey) }
         val candidates = buildCandidates(
             records = records,
             messages = messages,
@@ -492,6 +499,8 @@ class CloudBackupCoordinator(
         contacts: List<ContactRow> = emptyList(),
         callLog: List<CallLogRow> = emptyList(),
         whatsAppMedia: List<WhatsAppMediaRow> = emptyList(),
+        groups: List<GroupRow> = emptyList(),
+        groupMembers: List<GroupMemberRow> = emptyList(),
     ): List<CloudCandidate> {
         val out = ArrayList<CloudCandidate>()
         var totalAddedBytes = 0L
@@ -530,7 +539,9 @@ class CloudBackupCoordinator(
             totalAddedBytes += size
         }
 
-        val metadata = metadataCandidates(records, messages, folders, links, contacts, callLog, whatsAppMedia)
+        val metadata = metadataCandidates(
+            records, messages, folders, links, contacts, callLog, whatsAppMedia, groups, groupMembers,
+        )
         out += metadata
         totalAddedBytes += metadata.sumOf { it.sizeBytes }
 
@@ -575,6 +586,8 @@ class CloudBackupCoordinator(
         contacts: List<ContactRow> = emptyList(),
         callLog: List<CallLogRow> = emptyList(),
         whatsAppMedia: List<WhatsAppMediaRow> = emptyList(),
+        groups: List<GroupRow> = emptyList(),
+        groupMembers: List<GroupMemberRow> = emptyList(),
     ): List<CloudCandidate> {
         val dir = File(appContext.cacheDir, "cloud-meta").apply { mkdirs() }
         val files = listOf(
@@ -584,6 +597,7 @@ class CloudBackupCoordinator(
             "contacts.json" to BackupInventory.contactsJson(contacts),
             "calllog.json" to BackupInventory.callLogJson(callLog),
             "wa_media.json" to BackupInventory.whatsAppMediaJson(whatsAppMedia),
+            "groups.json" to GroupInventory.groupsJson(groups, groupMembers),
         )
         return files.map { (name, bytes) ->
             val file = File(dir, name)

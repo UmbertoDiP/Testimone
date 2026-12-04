@@ -368,3 +368,59 @@ object BackupInventory {
         return sb.toString()
     }
 }
+
+/** Gruppo locale (classificazione lavoro/famiglia/amici) e assegnazione thread -> gruppo. */
+data class GroupRow(val id: String, val name: String, val kind: String, val confirmed: Boolean)
+data class GroupMemberRow(val groupId: String, val threadKey: String)
+
+object GroupInventory {
+
+    /**
+     * JSON stabile dei gruppi e delle assegnazioni: ordinamento per id/threadKey, nessun
+     * timestamp variabile, cosi' l'impronta del backup non cambia a ogni giro.
+     */
+    fun groupsJson(groups: List<GroupRow>, members: List<GroupMemberRow>): ByteArray {
+        val orderedGroups = groups.sortedWith(compareBy({ it.id }, { it.name }))
+        val orderedMembers = members.sortedWith(compareBy({ it.groupId }, { it.threadKey }))
+        val sb = StringBuilder(256 + orderedGroups.size * 96 + orderedMembers.size * 80)
+        sb.append("{\"schema\":\"testimone.groups.v1\",\"groups\":[")
+        orderedGroups.forEachIndexed { index, group ->
+            if (index > 0) sb.append(',')
+            sb.append("{\"id\":").append(JsonText.quote(group.id))
+            sb.append(",\"name\":").append(JsonText.quote(group.name))
+            sb.append(",\"kind\":").append(JsonText.quote(group.kind))
+            sb.append(",\"confirmed\":").append(if (group.confirmed) "true" else "false")
+            sb.append('}')
+        }
+        sb.append("],\"members\":[")
+        orderedMembers.forEachIndexed { index, member ->
+            if (index > 0) sb.append(',')
+            sb.append("{\"groupId\":").append(JsonText.quote(member.groupId))
+            sb.append(",\"threadKey\":").append(JsonText.quote(member.threadKey))
+            sb.append('}')
+        }
+        sb.append("]}")
+        return sb.toString().toByteArray(Charsets.UTF_8)
+    }
+}
+
+/** Quotatura JSON minima condivisa (escape completo, nessuna dipendenza). */
+internal object JsonText {
+    fun quote(value: String): String {
+        val sb = StringBuilder(value.length + 2)
+        sb.append('"')
+        for (ch in value) {
+            when (ch) {
+                '"' -> sb.append("\\\"")
+                '\\' -> sb.append("\\\\")
+                '\n' -> sb.append("\\n")
+                '\r' -> sb.append("\\r")
+                '\t' -> sb.append("\\t")
+                else -> if (ch.code < 0x20) sb.append(String.format("\\u%04x", ch.code)) else sb.append(ch)
+            }
+        }
+        sb.append('"')
+        return sb.toString()
+    }
+}
+
