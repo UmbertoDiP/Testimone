@@ -1,0 +1,8 @@
+{
+  "adb": "C:\\Users\\umber\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+  "serial": "192.168.1.53:5555",
+  "connectPort": 5555,
+  "mdnsPrefix": "adb-0014515BE000241",
+  "keepAwakeWhileCharging": false,
+  "log": "%TEMP%\\opencode\\adb-keepalive.log"
+}

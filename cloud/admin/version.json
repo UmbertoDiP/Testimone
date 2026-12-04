@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.10",
-  "builtAt": "2026-12-04T14:30:00Z",
+  "version": "0.1.11",
+  "builtAt": "2026-12-04T14:35:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Pannello/landing produzione: CTA `.cbtn` del dialog giorno a 44px anche su 768/1440; landing con description 168 caratteri, sitemap.xml pubblicata (5 pagine indicizzabili, /app escluso), accessible name del cambio lingua \"Lingua (IT)\". Gate temi: /app dichiarato noindex intenzionale solo con header X-Robots-Tag verificato (seoNoindex nella mappa). Test: unit pannello 47/47 + gate temi 12/12, build 85 file; E2E 43/43 verde sulla 0.1.8, non rieseguito in questo giro."
+  "notes": "Pannello/landing produzione: CTA `.cbtn` del dialog giorno a 44px; landing con description 168 caratteri, sitemap.xml (5 pagine, /app escluso), tema con chiave canonica `testimone-theme` + fallback legacy `testimone.theme`, toggle lingua con accessible name \"IT — Lingua\". Gate temi: /app noindex intenzionale solo con header X-Robots-Tag verificato (seoNoindex). Test: unit pannello 47/47 + gate temi 12/12, build 85 file."
 }

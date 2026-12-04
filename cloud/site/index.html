@@ -26,7 +26,7 @@
     (function () {
       try {
         var q = new URLSearchParams(window.location.search).get('theme');
-        var t = (q === 'light' || q === 'dark') ? q : localStorage.getItem('testimone.theme');
+        var t = (q === 'light' || q === 'dark') ? q : (localStorage.getItem('testimone-theme') || localStorage.getItem('testimone.theme'));
         if (t !== 'light' && t !== 'dark') {
           t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         }
@@ -78,7 +78,7 @@
 
     <div class="header-actions">
       <div class="lang-menu-wrap header-desktop-only">
-        <button type="button" class="lang-btn" data-lang-toggle aria-haspopup="true" aria-expanded="false" aria-controls="lang-popover" data-i18n-aria="header.langLabel" aria-label="Lingua">
+        <button type="button" class="lang-btn" data-lang-toggle aria-haspopup="true" aria-expanded="false" aria-controls="lang-popover" data-i18n-aria="header.langToggleAria" aria-label="IT — Lingua">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
           <span>IT</span>
         </button>
