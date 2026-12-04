@@ -30,7 +30,7 @@ import com.genoma.shiftrecorder.data.vault.wallet.CoinWalletEntity
         CaseEntity::class,
         CaseItemEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = false,
 )
 abstract class VaultDatabase : RoomDatabase() {
@@ -321,6 +321,16 @@ abstract class VaultDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v11: descrizione libera sul caso. Migrazione additiva (colonna con default vuoto),
+         * nessun dato esistente viene riscritto.
+         */
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `cases` ADD COLUMN `description` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         /** Migrazioni in un unico punto: l'app e i test di migrazione usano le stesse. */
         fun migrations(): Array<Migration> = arrayOf(
             MIGRATION_1_2,
@@ -332,6 +342,7 @@ abstract class VaultDatabase : RoomDatabase() {
             MIGRATION_7_8,
             MIGRATION_8_9,
             MIGRATION_9_10,
+            MIGRATION_10_11,
         )
 
         @Volatile

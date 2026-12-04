@@ -34,9 +34,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
@@ -46,6 +48,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -273,10 +277,78 @@ private fun ShiftRootContent(
         LiveRecorderScreen(viewModel = viewModel, onBack = { screen = "calendar" })
         return
     }
-    if (screen == "folders") {
-        // Il registro e' la casa: da qui si entra nei fascicoli e qui si torna.
-        BackHandler { screen = "calendar" }
-        FoldersScreen(viewModel = viewModel, onBack = { screen = "calendar" })
+    val isPrimaryDestination = screen in setOf("calendar", "folders", "reports")
+    if (isPrimaryDestination) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.weight(1f)) {
+                when (screen) {
+                    "folders" -> {
+                        BackHandler { screen = "calendar" }
+                        FoldersScreen(viewModel = viewModel, onBack = { screen = "calendar" })
+                    }
+                    "reports" -> {
+                        BackHandler { screen = "calendar" }
+                        ReportsScreen(viewModel = viewModel, onBack = { screen = "calendar" })
+                    }
+                    else -> {
+                        VaultScreen(
+                            viewModel = viewModel,
+                            onOpenShift = { screen = "dashboard" },
+                            onOpenGuide = { guideOpen = true },
+                            onOpenLive = { screen = "live" },
+                            onOpenFolders = { screen = "folders" },
+                            onOpenGroups = { screen = "groups" },
+                            onOpenDevices = { screen = "devices" },
+                            optionalMissing = missingOptional,
+                            onRequestOptional = { permissionLauncher.launch(missingOptional.toTypedArray()) },
+                            completeness = completeness,
+                            onOpenCompleteness = { screen = "complete" },
+                            isDark = themeMode == com.genoma.shiftrecorder.ui.theme.ThemeMode.DARK,
+                            onToggleTheme = {
+                                onChangeTheme(
+                                    if (themeMode == com.genoma.shiftrecorder.ui.theme.ThemeMode.DARK)
+                                        com.genoma.shiftrecorder.ui.theme.ThemeMode.LIGHT
+                                    else com.genoma.shiftrecorder.ui.theme.ThemeMode.DARK,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+            NavigationBar(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("primary_bottom_nav"),
+            ) {
+                NavigationBarItem(
+                    selected = screen == "calendar",
+                    onClick = { screen = "calendar" },
+                    icon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null) },
+                    label = { Text(stringResource(R.string.nav_calendar), maxLines = 1) },
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("nav_tab_calendar"),
+                )
+                NavigationBarItem(
+                    selected = screen == "folders",
+                    onClick = { screen = "folders" },
+                    icon = { Icon(Icons.Rounded.Folder, contentDescription = null) },
+                    label = { Text(stringResource(R.string.folders_title), maxLines = 1) },
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("nav_tab_folders"),
+                )
+                NavigationBarItem(
+                    selected = screen == "reports",
+                    onClick = { screen = "reports" },
+                    icon = { Icon(Icons.Rounded.Report, contentDescription = null) },
+                    label = { Text(stringResource(R.string.report_title), maxLines = 1) },
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("nav_tab_reports"),
+                )
+            }
+        }
         return
     }
     if (screen == "groups") {

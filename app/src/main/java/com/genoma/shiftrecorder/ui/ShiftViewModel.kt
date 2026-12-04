@@ -30,6 +30,7 @@ import com.genoma.shiftrecorder.data.vault.wallet.CoinPolicy
 import com.genoma.shiftrecorder.data.vault.FolderContactEntity
 import com.genoma.shiftrecorder.data.vault.FolderEntity
 import com.genoma.shiftrecorder.data.vault.FoldersRepository
+import com.genoma.shiftrecorder.data.vault.VaultDatabase
 import com.genoma.shiftrecorder.data.vault.MediaKinds
 import com.genoma.shiftrecorder.data.vault.NumberMatcher
 import com.genoma.shiftrecorder.data.vault.RecordingPolicy
@@ -57,6 +58,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
@@ -433,6 +435,15 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         _contactsPermissionGranted.value = hasContactsPermission()
+        // Segnalazioni persistenti: il fascicolo vive nel database append-only, non in RAM.
+        runCatching {
+            bindReportVault(
+                VaultReportPort(
+                    dao = VaultDatabase.get(appContext).caseDao(),
+                    context = appContext,
+                ),
+            )
+        }
         viewModelScope.launch {
             runCatching { runtime.autoImportIfNeeded() }
             // Un avvio "nuovo" crea lo schema senza migrazione: il predefinito va garantito qui.
@@ -1125,6 +1136,246 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cloudRestore(uiContext: android.content.Context, code: String) =
         CloudRuntime.coordinator.restore(uiContext, code)
+
+    // ------------------------------------------------------------- SEGNALAZIONI (APPEND-ONLY)
+
+    private var reportVault: ReportVaultPort = InMemoryReportVaultPort()
+
+    private val _reportsState = MutableStateFlow(ReportsUiState())
+    val reportsState: StateFlow<ReportsUiState> = _reportsState.asStateFlow()
+
+    private var reportCasesJob: kotlinx.coroutines.Job? = null
+    private var reportItemsJob: kotlinx.coroutines.Job? = null
+
+    fun bindReportVault(port: ReportVaultPort) {
+        reportVault = port
+        loadReportCases()
+    }
+
+    fun loadReportCases() {
+        reportCasesJob?.cancel()
+        reportCasesJob = viewModelScope.launch {
+            _reportsState.update { it.copy(loading = true, errorMessage = null) }
+            runCatching {
+                reportVault.listCases().collect { list ->
+                    _reportsState.update { current ->
+                        current.copy(
+                            cases = list,
+                            loading = false,
+                        )
+                    }
+                }
+            }.onFailure { err ->
+                _reportsState.update {
+                    it.copy(
+                        loading = false,
+                        errorMessage = appContext.getString(R.string.report_error_load, err.message ?: ""),
+                    )
+                }
+            }
+        }
+    }
+
+    fun createReportCase(title: String, description: String) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) {
+            _reportsState.update {
+                it.copy(errorMessage = appContext.getString(R.string.report_error_title_required))
+            }
+            return
+        }
+        viewModelScope.launch {
+            _reportsState.update { it.copy(busy = true, errorMessage = null, statusMessage = null) }
+            runCatching {
+                val created = reportVault.createCase(cleanTitle, description.trim())
+                _reportsState.update {
+                    it.copy(
+                        busy = false,
+                        statusMessage = appContext.getString(R.string.report_status_created, created.title),
+                    )
+                }
+                openReportDetail(created.id)
+            }.onFailure { err ->
+                _reportsState.update {
+                    it.copy(
+                        busy = false,
+                        errorMessage = appContext.getString(R.string.report_error_create, err.message ?: ""),
+                    )
+                }
+            }
+        }
+    }
+
+    fun openReportDetail(caseId: String) {
+        reportItemsJob?.cancel()
+        _reportsState.update {
+            it.copy(
+                selectedCaseId = caseId,
+                timelineItems = emptyList(),
+                errorMessage = null,
+                statusMessage = null,
+            )
+        }
+        reportItemsJob = viewModelScope.launch {
+            runCatching {
+                reportVault.itemsForCase(caseId).collect { items ->
+                    _reportsState.update { current ->
+                        if (current.selectedCaseId == caseId) {
+                            current.copy(timelineItems = items)
+                        } else {
+                            current
+                        }
+                    }
+                }
+            }.onFailure { err ->
+                _reportsState.update {
+                    it.copy(errorMessage = appContext.getString(R.string.report_error_timeline, err.message ?: ""))
+                }
+            }
+        }
+    }
+
+    fun closeReportDetail() {
+        reportItemsJob?.cancel()
+        _reportsState.update {
+            it.copy(
+                selectedCaseId = null,
+                timelineItems = emptyList(),
+                errorMessage = null,
+                statusMessage = null,
+            )
+        }
+    }
+
+    fun addReportItemFromUri(caseId: String, uri: Uri, origin: String = "file_picker") {
+        viewModelScope.launch {
+            _reportsState.update { it.copy(busy = true, errorMessage = null, statusMessage = null) }
+            runCatching {
+                val meta = resolveUriMetadata(uri)
+                val kind = ReportEvidenceKind.fromMimeOrName(meta.mimeType, meta.displayName)
+                reportVault.addItem(
+                    caseId = caseId,
+                    kind = kind,
+                    title = meta.displayName,
+                    origin = origin,
+                    sizeBytes = meta.sizeBytes,
+                    noteBody = null,
+                    sourceUri = uri.toString(),
+                )
+                _reportsState.update {
+                    it.copy(
+                        busy = false,
+                        statusMessage = appContext.getString(
+                        R.string.report_status_added,
+                        appContext.getString(kind.labelRes),
+                    ),
+                    )
+                }
+            }.onFailure { err ->
+                _reportsState.update {
+                    it.copy(
+                        busy = false,
+                        errorMessage = appContext.getString(R.string.report_error_add_file, err.message ?: ""),
+                    )
+                }
+            }
+        }
+    }
+
+    fun addReportTextNote(caseId: String, title: String, body: String) {
+        val cleanBody = body.trim()
+        if (cleanBody.isEmpty()) {
+            _reportsState.update {
+                it.copy(errorMessage = appContext.getString(R.string.report_error_note_empty))
+            }
+            return
+        }
+        val cleanTitle = title.trim().ifEmpty { appContext.getString(R.string.report_kind_note) }
+        viewModelScope.launch {
+            _reportsState.update { it.copy(busy = true, errorMessage = null, statusMessage = null) }
+            runCatching {
+                val bytes = cleanBody.toByteArray(Charsets.UTF_8).size.toLong()
+                reportVault.addItem(
+                    caseId = caseId,
+                    kind = ReportEvidenceKind.TEXT,
+                    title = cleanTitle,
+                    origin = "manual_note",
+                    sizeBytes = bytes,
+                    noteBody = cleanBody,
+                    sourceUri = null,
+                )
+                _reportsState.update {
+                    it.copy(
+                        busy = false,
+                        statusMessage = appContext.getString(R.string.report_status_note_added),
+                    )
+                }
+            }.onFailure { err ->
+                _reportsState.update {
+                    it.copy(
+                        busy = false,
+                        errorMessage = appContext.getString(R.string.report_error_note_save, err.message ?: ""),
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearReportMessages() {
+        _reportsState.update { it.copy(errorMessage = null, statusMessage = null) }
+    }
+
+    private data class UriMetadata(
+        val displayName: String,
+        val sizeBytes: Long,
+        val mimeType: String?,
+    )
+
+    private fun resolveUriMetadata(uri: Uri): UriMetadata {
+        val resolver = appContext.contentResolver
+        val mimeType = runCatching { resolver.getType(uri) }.getOrNull()
+        var name: String? = null
+        var size = -1L
+
+        runCatching {
+            resolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
+                        name = cursor.getString(nameIdx)
+                    }
+                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                        size = cursor.getLong(sizeIdx)
+                    }
+                }
+            }
+        }
+
+        if (size < 0L) {
+            size = runCatching {
+                resolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                    afd.length.takeIf { it >= 0L }
+                }
+            }.getOrNull() ?: 0L
+        }
+
+        val resolvedName = name?.takeIf { it.isNotBlank() }
+            ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+            ?: "Allegato"
+
+        return UriMetadata(
+            displayName = resolvedName,
+            sizeBytes = size.coerceAtLeast(0L),
+            mimeType = mimeType,
+        )
+    }
 
     // ------------------------------------------------------------- PREMIUM & MONETE
 

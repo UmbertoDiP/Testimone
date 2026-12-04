@@ -1,5 +1,6 @@
 package com.genoma.shiftrecorder.data.vault
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -22,6 +23,9 @@ import androidx.room.PrimaryKey
 data class CaseEntity(
     @PrimaryKey val id: String,
     val title: String,
+    /** Descrizione libera del caso (testo dell'utente, mai interpretata). */
+    @ColumnInfo(defaultValue = "")
+    val description: String = "",
     /** `ispettorato` | `avvocato` | `altro` */
     val target: String,
     /** Stato organizzativo modificabile (es. `open`, `ready`, `exported`, `archived`). */

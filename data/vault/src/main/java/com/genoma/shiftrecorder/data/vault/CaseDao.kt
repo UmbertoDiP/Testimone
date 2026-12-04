@@ -24,6 +24,13 @@ interface CaseDao {
     @Query("SELECT * FROM cases ORDER BY updatedAtEpochMs DESC, createdAtEpochMs DESC")
     fun observeCases(): Flow<List<CaseEntity>>
 
+    /** Conteggio degli elementi per caso: una sola query, nessun N+1 nella lista. */
+    @Query("SELECT caseId, COUNT(*) AS count FROM case_items GROUP BY caseId")
+    fun observeItemCounts(): Flow<List<CaseItemCount>>
+
+    @Query("SELECT COUNT(*) FROM case_items WHERE caseId = :caseId")
+    suspend fun itemCount(caseId: String): Int
+
     @Query("SELECT * FROM cases ORDER BY updatedAtEpochMs DESC, createdAtEpochMs DESC")
     suspend fun listCases(): List<CaseEntity>
 
@@ -75,3 +82,9 @@ interface CaseDao {
     @Query("UPDATE case_items SET label = :label, notes = :notes WHERE id = :itemId")
     suspend fun updateOrganizational(itemId: Long, label: String?, notes: String?): Int
 }
+
+/** Riga di conteggio per la lista delle segnalazioni. */
+data class CaseItemCount(
+    val caseId: String,
+    val count: Int,
+)

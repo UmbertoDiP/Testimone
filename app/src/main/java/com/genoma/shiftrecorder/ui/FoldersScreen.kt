@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -52,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -181,34 +183,27 @@ fun FoldersScreen(viewModel: ShiftViewModel, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = stringResource(R.string.folders_back))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.folders_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            stringResource(R.string.folders_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(
-                        onClick = { editor = FolderEditor(id = null, name = "", colorIndex = 1) },
-                        modifier = Modifier.testTag("folders_add"),
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.folders_create))
-                    }
-                }
+                SectionScreenHeader(
+                    title = stringResource(R.string.folders_title),
+                    subtitle = stringResource(R.string.folders_subtitle),
+                    backContentDescription = stringResource(R.string.folders_back),
+                    onBack = onBack,
+                    action = {
+                        IconButton(
+                            onClick = { editor = FolderEditor(id = null, name = "", colorIndex = 1) },
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .testTag("folders_add"),
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.folders_create))
+                        }
+                    },
+                )
             }
 
             if (folders.isEmpty()) {
                 item {
-                    EmptyFolderCard(
+                    SectionEmptyStateCard(
                         title = stringResource(R.string.folders_empty_title),
                         body = stringResource(R.string.folders_empty_body),
                     )
@@ -435,7 +430,7 @@ private fun FolderDetail(
 
         if (links.isEmpty()) {
             item {
-                EmptyFolderCard(
+                SectionEmptyStateCard(
                     title = stringResource(R.string.folders_detail_empty_title),
                     body = stringResource(R.string.folders_detail_empty_body),
                 )
@@ -480,14 +475,12 @@ private fun FolderDetail(
         }
 
         item {
-            Button(
+            SectionPrimaryCta(
+                label = stringResource(R.string.folders_assign),
+                icon = Icons.Rounded.Folder,
                 onClick = { pickerOpen = true },
-                modifier = Modifier.fillMaxWidth().testTag("folder_assign_contacts"),
-            ) {
-                Icon(Icons.Rounded.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.folders_assign))
-            }
+                testTag = "folder_assign_contacts",
+            )
         }
     }
 
@@ -687,12 +680,85 @@ private fun ColorSwatch(
 }
 
 @Composable
-private fun EmptyFolderCard(title: String, body: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+internal fun SectionScreenHeader(
+    title: String,
+    subtitle: String? = null,
+    backContentDescription: String,
+    onBack: () -> Unit,
+    action: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+        ) {
+            Icon(Icons.Rounded.ArrowBack, contentDescription = backContentDescription)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        action?.invoke()
+    }
+}
+
+@Composable
+internal fun SectionEmptyStateCard(
+    title: String,
+    body: String,
+    testTag: String? = null,
+) {
+    val modifier = if (testTag != null) {
+        Modifier.fillMaxWidth().testTag(testTag)
+    } else {
+        Modifier.fillMaxWidth()
+    }
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+@Composable
+internal fun SectionPrimaryCta(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    testTag: String? = null,
+) {
+    val finalModifier = modifier
+        .fillMaxWidth()
+        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+        .let { if (testTag != null) it.testTag(testTag) else it }
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = finalModifier,
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label)
     }
 }
 
