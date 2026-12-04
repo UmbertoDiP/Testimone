@@ -124,6 +124,26 @@ export const SECTIONS_MAP = {
         },
       },
       {
+        id: 'conversations',
+        title: 'Conversazioni',
+        icon: 'message-square',
+        filters: [{ id: 'all', label: 'Tutte' }],
+        emptyByFilter: { all: 'nessuna conversazione nel backup' },
+      },
+      {
+        id: 'media',
+        title: 'Media',
+        icon: 'image',
+        filters: [
+          { id: 'all', label: 'Tutti' },
+          { id: 'audio', label: 'Audio' },
+          { id: 'video', label: 'Video' },
+          { id: 'image', label: 'Immagini' },
+          { id: 'document', label: 'Documenti' },
+        ],
+        emptyByFilter: { all: 'nessun media nel backup' },
+      },
+      {
         id: 'contacts',
         title: 'Rubrica',
         icon: 'users',

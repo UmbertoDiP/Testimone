@@ -577,3 +577,8 @@ th[data-sort].sorted[data-dir="desc"]::after{content:" \25BC"}
 
 /* ---- TESTIMONE: filtro per gruppo (Lavoro/Famiglia/Amici) ---- */
 .msg-groups{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 var(--s2)}
+
+/* ---- TESTIMONE: viste globali (Tutto / Conversazioni / Media) ---- */
+.calscope{display:flex;gap:6px;margin:0 0 var(--s2)}
+.msg-thread-note{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:var(--panel2);border-radius:8px;padding:6px 10px;margin:0 0 var(--s2);font-size:.85rem}
