@@ -3225,10 +3225,29 @@ export function messagesDynamicHtml(data, map = SECTIONS_MAP, state = {}) {
         ${state.unlockError ? `<div class="nablock" role="alert">${esc(state.unlockError)}</div>` : ''}
       </div>`;
 
-  const callsList = Array.isArray(d.calls) ? d.calls : [];
-  const waList = Array.isArray(d.whatsapp) ? d.whatsapp : [];
+  const groupsList = Array.isArray(d.groups) ? d.groups.filter((g) => g && g.id) : [];
+  const activeGroup = state.group || 'all';
+  const inGroup = (it) => activeGroup === 'all' || !!(it && it.group && it.group.kind === activeGroup);
+  const callsList = (Array.isArray(d.calls) ? d.calls : []).filter(inGroup);
+  const waList = (Array.isArray(d.whatsapp) ? d.whatsapp : []).filter(inGroup);
   const contactsList = Array.isArray(d.contacts) ? d.contacts : [];
   const byChannel = { calls: callsList, whatsapp: waList, contacts: contactsList };
+
+  const groupChips = groupsList.length
+    ? `<div class="msg-groups" role="group" aria-label="${esc(labels.groupFilter || 'Gruppo')}">`
+      + [{ id: 'all', label: labels.groupAll || 'Tutti' }]
+        .concat([
+          { id: 'work', label: labels.groupWork || 'Lavoro' },
+          { id: 'family', label: labels.groupFamily || 'Famiglia' },
+          { id: 'friends', label: labels.groupFriends || 'Amici' },
+        ])
+        .map((g) => {
+          const on = g.id === activeGroup;
+          return `<button type="button" class="calfilter${on ? ' is-on' : ''}" data-msg-group="${esc(g.id)}"`
+            + ` aria-pressed="${on ? 'true' : 'false'}"><span>${esc(g.label)}</span></button>`;
+        }).join('')
+      + '</div>'
+    : '';
 
   const channelTabs = `<div class="msg-channels" role="tablist" aria-label="Canali">`
     + channels.map((c) => {
@@ -3255,7 +3274,7 @@ export function messagesDynamicHtml(data, map = SECTIONS_MAP, state = {}) {
     bodyHtml = chDef ? bodyMessagesChannel(chDef, byChannel[chDef.id] || [], state, labels) : '';
   }
 
-  return `<div class="msg-root" data-msg-root>${vaultBox}${channelTabs}${bodyHtml}</div>`;
+  return `<div class="msg-root" data-msg-root>${vaultBox}${groupChips}${channelTabs}${bodyHtml}</div>`;
 }
 
 function bodyMessages(d, ctx = {}) {

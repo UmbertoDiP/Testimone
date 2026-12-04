@@ -574,3 +574,6 @@ th[data-sort].sorted[data-dir="desc"]::after{content:" \25BC"}
   .top,.tabbar,.banner,.kpis,.caltoolbar,.calfilters,.calexport,.calconf,
   button,.btn,.iconbtn,input,select,details,.menu{display:none!important}
 }
+
+/* ---- TESTIMONE: filtro per gruppo (Lavoro/Famiglia/Amici) ---- */
+.msg-groups{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 var(--s2)}

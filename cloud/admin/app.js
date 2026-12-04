@@ -77,6 +77,7 @@ let msgState = {
   unlocked: false,
   unlockError: null,
   channel: 'calls',
+  group: 'all',
   filters: { calls: 'all', whatsapp: 'all', contacts: 'all' },
   activePlayer: null,
 };
@@ -1462,6 +1463,7 @@ async function loadMessagesFromVault(headers) {
       id,
       channel: 'whatsapp',
       thread: (m && (m.thread || m.sender)) || 'Chat',
+      threadKey: (m && m.thread_key) || '',
       sender: (m && m.sender) || '',
       at: (m && (m.sent_at || m.at)) || null,
       body: (m && m.body) || '',
@@ -1502,6 +1504,20 @@ async function loadMessagesFromVault(headers) {
     sizeBytes: 0,
     hasBlob: false,
   }));
+  const groupsDoc = await loadMetaDoc('groups.json');
+  const groupList = (groupsDoc && Array.isArray(groupsDoc.groups) ? groupsDoc.groups : [])
+    .filter((g) => g && g.id);
+  const groupById = new Map(groupList.map((g) => [String(g.id), g]));
+  const groupByThread = new Map();
+  for (const link of (groupsDoc && Array.isArray(groupsDoc.members) ? groupsDoc.members : [])) {
+    if (link && link.threadKey && link.groupId) groupByThread.set(String(link.threadKey), String(link.groupId));
+  }
+  for (const it of whatsapp) {
+    const gid = groupByThread.get(String(it.threadKey || ''));
+    const g = gid ? groupById.get(gid) : null;
+    if (g) it.group = { id: String(g.id), kind: String(g.kind || 'custom'), name: String(g.name || '') };
+  }
+
   const callLogDoc = await loadMetaDoc('calllog.json');
   const logCalls = (callLogDoc && Array.isArray(callLogDoc.calls) ? callLogDoc.calls : []).map((c, idx) => ({
     id: 'logcall-' + idx,
@@ -1529,6 +1545,7 @@ async function loadMessagesFromVault(headers) {
     calls,
     whatsapp,
     contacts,
+    groups: groupList,
   };
 }
 
@@ -1667,6 +1684,12 @@ function wireMessages() {
     }
     if (t.closest('[data-vault-lock]')) {
       lockVaultMemory();
+      messagesRerender();
+      return;
+    }
+    const grpBtn = t.closest('[data-msg-group]');
+    if (grpBtn) {
+      msgState.group = grpBtn.getAttribute('data-msg-group') || 'all';
       messagesRerender();
       return;
     }
