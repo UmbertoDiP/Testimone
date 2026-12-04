@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.15",
-  "builtAt": "2026-12-04T17:45:00Z",
+  "version": "0.1.16",
+  "builtAt": "2026-12-04T18:05:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Pannello: filtro per gruppo (Lavoro/Famiglia/Amici) su chiamate e WhatsApp letto da groups.json del backup cifrato; chip solo quando i gruppi esistono. Stampa/Salva PDF del periodo. Test 60/60."
+  "notes": "Pannello: le chiamate si agganciano al gruppo della chat con lo stesso titolo; senza corrispondenza restano \"senza gruppo\" (mai etichettate a caso). Test 61/61."
 }

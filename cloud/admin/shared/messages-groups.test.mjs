@@ -42,3 +42,25 @@ test('senza gruppi nel backup: nessun chip inventato', () => {
   );
   assert.doesNotMatch(html, /data-msg-group=/);
 });
+
+test('filtro gruppo sulle chiamate: solo quelle del gruppo attivo', () => {
+  const calls = [
+    { id: 'c1', channel: 'calls', thread: 'Capo', sender: 'Capo', mediaKind: 'audio', at: '2026-12-03T09:00:00Z', group: { id: 'g1', kind: 'work' } },
+    { id: 'c2', channel: 'calls', thread: 'Mamma', sender: 'Mamma', mediaKind: 'audio', at: '2026-12-03T11:00:00Z', group: { id: 'g2', kind: 'family' } },
+  ];
+  const work = messagesDynamicHtml(
+    { calls, whatsapp: [], contacts: [], groups },
+    SECTIONS_MAP,
+    { unlocked: true, channel: 'calls', group: 'work', filters: { calls: 'all' }, activePlayer: null },
+  );
+  assert.match(work, /Capo/);
+  assert.doesNotMatch(work, /Mamma/);
+
+  const all = messagesDynamicHtml(
+    { calls, whatsapp: [], contacts: [], groups },
+    SECTIONS_MAP,
+    { unlocked: true, channel: 'calls', group: 'all', filters: { calls: 'all' }, activePlayer: null },
+  );
+  assert.match(all, /Capo/);
+  assert.match(all, /Mamma/);
+});

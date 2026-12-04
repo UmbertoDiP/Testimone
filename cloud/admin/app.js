@@ -1517,6 +1517,17 @@ async function loadMessagesFromVault(headers) {
     const g = gid ? groupById.get(gid) : null;
     if (g) it.group = { id: String(g.id), kind: String(g.kind || 'custom'), name: String(g.name || '') };
   }
+  // Le chiamate non hanno threadKey: si agganciano al gruppo della chat con lo stesso titolo.
+  // Senza corrispondenza restano "senza gruppo" (visibili solo in Tutti), mai etichettate a caso.
+  const titleKey = (v) => String(v || '').trim().toLowerCase();
+  const groupByTitle = new Map();
+  for (const it of whatsapp) {
+    if (it.group) groupByTitle.set(titleKey(it.thread), it.group);
+  }
+  for (const it of calls) {
+    const g = groupByTitle.get(titleKey(it.thread));
+    if (g) it.group = g;
+  }
 
   const callLogDoc = await loadMetaDoc('calllog.json');
   const logCalls = (callLogDoc && Array.isArray(callLogDoc.calls) ? callLogDoc.calls : []).map((c, idx) => ({
