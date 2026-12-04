@@ -4,12 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -17,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.genoma.shiftrecorder.cloud.CatalogItem
 import com.genoma.shiftrecorder.cloud.EntitlementState
@@ -41,12 +44,18 @@ fun CloudTrialInviteDialog(
             )
         },
         confirmButton = {
-            Button(onClick = onStartTrial) {
+            Button(
+                onClick = onStartTrial,
+                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+            ) {
                 Text("Attiva prova 7 giorni")
             }
         },
         dismissButton = {
-            TextButton(onClick = onStayLocal) {
+            TextButton(
+                onClick = onStayLocal,
+                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+            ) {
                 Text("Resta locale")
             }
         },
@@ -76,12 +85,18 @@ fun InsufficientCoinsDialog(
             )
         },
         confirmButton = {
-            Button(onClick = onBuyCoins) {
+            Button(
+                onClick = onBuyCoins,
+                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+            ) {
                 Text("Acquista monete")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+            ) {
                 Text("Annulla")
             }
         },
@@ -107,6 +122,30 @@ fun PremiumSheetContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Premium e Monete (Stripe Test Mode)", style = MaterialTheme.typography.titleLarge)
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("premium_referral_banner"),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    ReferralContract.CARD_TITLE,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    ReferralContract.PREMIUM_BANNER,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
         if (state == null) {
             Text("Accedi con Google prima del checkout per attivare la prova 7 giorni (50 monete incluse) e vedere i piani.")
             if (onSignInGoogle != null) {
@@ -114,6 +153,7 @@ fun PremiumSheetContent(
                     onClick = onSignInGoogle,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .testTag("premium_google_login"),
                 ) {
                     Text("Accedi con Google")
@@ -121,7 +161,9 @@ fun PremiumSheetContent(
             }
             OutlinedButton(
                 onClick = onRefresh,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
             ) {
                 Text("Aggiorna stato")
             }
@@ -162,6 +204,7 @@ fun PremiumSheetContent(
                         onClick = { onSelectPlan(item) },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag("premium_buy_${item.id}"),
                     ) {
                         Text("Checkout Test")
@@ -171,4 +214,3 @@ fun PremiumSheetContent(
         }
     }
 }
-

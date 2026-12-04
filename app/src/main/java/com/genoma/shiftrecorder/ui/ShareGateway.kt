@@ -16,6 +16,11 @@ object ShareGateway {
 
     private const val ZIP_MIME = "application/zip"
     private const val AUDIO_MIME = "audio/mp4"
+    private const val TEXT_MIME = "text/plain"
+
+    const val REFERRAL_INVITER_PERCENT = 30
+    const val REFERRAL_INVITER_MONTHS = 12
+    const val REFERRAL_INVITEE_DISCOUNT_PERCENT = 20
 
     fun shareArchive(context: Context, archive: File, title: String): Boolean =
         shareFiles(context, listOf(archive), ZIP_MIME, title)
@@ -45,6 +50,42 @@ object ShareGateway {
             if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         if (send.resolveActivity(resolver) == null) return false
+        context.startActivity(chooser)
+        return true
+    }
+
+    /**
+     * Genera il testo di invito senza alcun dato personale (nessun nome, email o ID account).
+     * Contiene esclusivamente il link con ?ref=CODE e la descrizione pubblica dell'offerta 30/20.
+     */
+    fun buildReferralShareMessage(referralLink: String): String {
+        val cleanLink = referralLink.trim()
+        return "Prova Testimone per registrare e archiviare i tuoi turni in sicurezza. " +
+            "Usando il mio link hai il $REFERRAL_INVITEE_DISCOUNT_PERCENT% di sconto: $cleanLink"
+    }
+
+    /**
+     * Apre la share sheet di sistema con azione esplicita dell'utente per condividere il link referral.
+     * Nessun invio automatico; restituisce false se il link e' vuoto o nessuna app gestisce text/plain.
+     */
+    fun shareReferralLink(
+        context: Context,
+        referralLink: String,
+        chooserTitle: String = "Invita un collega",
+    ): Boolean {
+        val cleanLink = referralLink.trim()
+        if (cleanLink.isEmpty()) return false
+
+        val message = buildReferralShareMessage(cleanLink)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = TEXT_MIME
+            putExtra(Intent.EXTRA_SUBJECT, chooserTitle)
+            putExtra(Intent.EXTRA_TEXT, message)
+        }
+        val chooser = Intent.createChooser(send, chooserTitle).apply {
+            if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (send.resolveActivity(context.packageManager) == null) return false
         context.startActivity(chooser)
         return true
     }
