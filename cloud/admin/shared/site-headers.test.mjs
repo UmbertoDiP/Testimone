@@ -40,3 +40,17 @@ test('connect-src consente API del prodotto e accounts.google.com', () => {
 test('/app/* resta noindex intenzionale (pannello autenticato)', () => {
   assert.match(SRC, /\/app\/\*[\s\S]*?X-Robots-Tag:\s*noindex/);
 });
+
+test('chiave tema canonica unica landing+pannello, legacy solo come fallback', () => {
+  const root = path.join(HERE, '..', '..');
+  const landing = fs.readFileSync(path.join(root, 'site', 'index.html'), 'utf8');
+  const chrome = fs.readFileSync(path.join(root, 'site', 'js', 'chrome.js'), 'utf8');
+  const panel = fs.readFileSync(path.join(root, 'admin', 'index.html'), 'utf8');
+  const shared = fs.readFileSync(path.join(root, 'admin', 'shared', 'theme.mjs'), 'utf8');
+  for (const [name, src] of [['index.html', landing], ['js/chrome.js', chrome], ['admin/index.html', panel], ['admin/shared/theme.mjs', shared]]) {
+    assert.ok(src.includes('testimone-theme'), `${name} deve usare la chiave canonica testimone-theme`);
+  }
+  assert.ok(chrome.includes('LEGACY_THEME_KEY'), 'js/chrome.js deve leggere la chiave legacy come fallback');
+  assert.ok(/localStorage\.getItem\(THEME_KEY\) \|\| localStorage\.getItem\(LEGACY_THEME_KEY\)/.test(chrome),
+    'il fallback legacy deve essere solo in lettura, la chiave canonica vince');
+});

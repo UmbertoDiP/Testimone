@@ -3,7 +3,8 @@
 (function () {
   'use strict';
 
-  var THEME_KEY = 'testimone.theme';
+  var THEME_KEY = 'testimone-theme';
+  var LEGACY_THEME_KEY = 'testimone.theme';
   var LANG_KEY = 'testimone.lang';
   var root = document.documentElement;
   var dict = null;
@@ -89,7 +90,9 @@
   function initTheme() {
     var saved = null;
     try {
-      saved = localStorage.getItem(THEME_KEY);
+      saved = localStorage.getItem(THEME_KEY) || localStorage.getItem(LEGACY_THEME_KEY);
+      // Migrazione una tantum: la preferenza legacy resta valida, la chiave canonica vince.
+      if (saved) localStorage.setItem(THEME_KEY, saved);
     } catch (e) {}
     var fromQuery = themeFromQuery();
     if (fromQuery) {
