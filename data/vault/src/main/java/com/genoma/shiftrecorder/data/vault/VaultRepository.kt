@@ -223,6 +223,177 @@ class VaultRepository(
         )
     }
 
+    data class ContactIntervalItems(
+        val counterparty: String,
+        val records: List<RecordingEntity>,
+        val messages: List<MessageEntity>,
+    ) {
+        val isEmpty: Boolean get() = records.isEmpty() && messages.isEmpty()
+    }
+
+    /**
+     * Raccoglie registrazioni e messaggi di un singolo contatto (numero/nome o threadKey)
+     * nell'intervallo [fromMs, toMs], riusando [RecordingGrouping] senza duplicare regole.
+     */
+    suspend fun itemsForContact(
+        contactQuery: String,
+        fromMs: Long = Long.MIN_VALUE,
+        toMs: Long = Long.MAX_VALUE,
+        threadKey: String? = null,
+    ): ContactIntervalItems = withContext(Dispatchers.IO) {
+        if (toMs < fromMs) {
+            return@withContext ContactIntervalItems(contactQuery, emptyList(), emptyList())
+        }
+        val normalizedPhone = RecordingGrouping.normalizeNumber(contactQuery)
+        val rangeRecords = dao.between(fromMs, toMs)
+        val matchedRecords = if (normalizedPhone != null) {
+            rangeRecords.filter { RecordingGrouping.normalizeNumber(it.phoneNumber) == normalizedPhone }
+        } else {
+            val grouped = RecordingGrouping.byContact(rangeRecords)
+            val target = contactQuery.trim().lowercase(Locale.ROOT)
+            grouped.firstOrNull { g ->
+                g.key.nameKey == target || g.displayName?.trim()?.lowercase(Locale.ROOT) == target
+            }?.recordings ?: RecordingGrouping.search(rangeRecords, contactQuery)
+        }.sortedBy { it.startedAtEpochMs }
+
+        val targetLower = contactQuery.trim().lowercase(Locale.ROOT)
+        val matchedMessages = if (!threadKey.isNullOrBlank()) {
+            messageDao.byThread(threadKey)
+                .filter { it.sentAtEpochMs in fromMs until toMs }
+        } else {
+            messageDao.between(fromMs, toMs).filter { msg ->
+                msg.threadKey.equals(contactQuery, ignoreCase = true) ||
+                    msg.threadTitle.trim().lowercase(Locale.ROOT) == targetLower ||
+                    msg.sender?.trim()?.lowercase(Locale.ROOT) == targetLower ||
+                    (normalizedPhone != null && RecordingGrouping.normalizeNumber(msg.sender) == normalizedPhone)
+            }
+        }
+        val label = RecordingGrouping.byContact(matchedRecords).firstOrNull()?.displayName
+            ?: matchedMessages.firstOrNull()?.threadTitle
+            ?: contactQuery
+        ContactIntervalItems(
+            counterparty = label,
+            records = matchedRecords,
+            messages = matchedMessages,
+        )
+    }
+
+    /**
+     * Raccoglie registrazioni e messaggi di un gruppo/cartella (folderId) o gruppo live
+     * nell'intervallo [fromMs, toMs], incrociando i contatti assegnati al fascicolo.
+     */
+    suspend fun itemsForGroup(
+        groupId: String,
+        fromMs: Long = Long.MIN_VALUE,
+        toMs: Long = Long.MAX_VALUE,
+    ): ContactIntervalItems = withContext(Dispatchers.IO) {
+        if (toMs < fromMs) {
+            return@withContext ContactIntervalItems(groupId, emptyList(), emptyList())
+        }
+        val rangeRecords = dao.between(fromMs, toMs)
+        val rangeMessages = messageDao.between(fromMs, toMs)
+        val folder = folderDao?.all()?.firstOrNull { it.id == groupId }
+        val assignedContacts = folderDao?.allContacts()?.filter { it.folderId == groupId }.orEmpty()
+
+        if (assignedContacts.isEmpty()) {
+            val liveRecords = rangeRecords
+                .filter { it.liveGroupId == groupId }
+                .sortedBy { it.startedAtEpochMs }
+            val threadMessages = rangeMessages.filter { it.threadKey == groupId }
+            val title = folder?.name
+                ?: liveRecords.firstNotNullOfOrNull { it.liveTitle }
+                ?: threadMessages.firstOrNull()?.threadTitle
+                ?: groupId
+            return@withContext ContactIntervalItems(
+                counterparty = title,
+                records = liveRecords,
+                messages = threadMessages,
+            )
+        }
+
+        val phoneKeys = assignedContacts
+            .filter { it.contactKind.equals("PHONE", ignoreCase = true) }
+            .mapNotNull { RecordingGrouping.normalizeNumber(it.contactKey) }
+            .toSet()
+        val nameKeys = assignedContacts
+            .filter { !it.contactKind.equals("PHONE", ignoreCase = true) && !it.contactKind.equals("THREAD", ignoreCase = true) }
+            .map { it.contactKey.trim().lowercase(Locale.ROOT) }
+            .toSet()
+        val threadKeys = assignedContacts
+            .filter { it.contactKind.equals("THREAD", ignoreCase = true) }
+            .map { it.contactKey.trim().lowercase(Locale.ROOT) }
+            .toSet()
+
+        val matchedRecords = rangeRecords.filter { rec ->
+            val key = RecordingGrouping.keyOf(rec)
+            (key.number != null && key.number in phoneKeys) ||
+                (key.nameKey != null && key.nameKey in nameKeys) ||
+                rec.liveGroupId == groupId
+        }.sortedBy { it.startedAtEpochMs }
+
+        val matchedMessages = rangeMessages.filter { msg ->
+            msg.threadKey.lowercase(Locale.ROOT) in threadKeys ||
+                msg.threadTitle.trim().lowercase(Locale.ROOT) in nameKeys ||
+                (msg.sender != null && msg.sender.trim().lowercase(Locale.ROOT) in nameKeys) ||
+                (msg.sender != null && RecordingGrouping.normalizeNumber(msg.sender) in phoneKeys)
+        }
+
+        ContactIntervalItems(
+            counterparty = folder?.name ?: groupId,
+            records = matchedRecords,
+            messages = matchedMessages,
+        )
+    }
+
+    /** Genera lo ZIP del fascicolo legale per un singolo contatto nell'intervallo [fromMs, toMs]. */
+    suspend fun exportContactFascicolo(
+        contactQuery: String,
+        subject: String,
+        fromMs: Long = Long.MIN_VALUE,
+        toMs: Long = Long.MAX_VALUE,
+        threadKey: String? = null,
+        baseName: String? = null,
+    ): File = withContext(Dispatchers.IO) {
+        val items = itemsForContact(contactQuery, fromMs, toMs, threadKey)
+        ExportPackager.exportFascicolo(
+            spec = FascicoloSpec(
+                subject = subject,
+                counterparty = items.counterparty,
+                fromEpochMs = fromMs.takeIf { it != Long.MIN_VALUE },
+                toEpochMs = toMs.takeIf { it != Long.MAX_VALUE },
+            ),
+            records = items.records,
+            messages = items.messages,
+            outputDir = File(appContext.cacheDir, "exports"),
+            baseName = baseName ?: ArchiveNaming.forContact(items.counterparty),
+            batches = if (items.messages.isEmpty()) emptyList() else messageDao.batches(),
+        )
+    }
+
+    /** Genera lo ZIP del fascicolo legale per un gruppo/cartella nell'intervallo [fromMs, toMs]. */
+    suspend fun exportGroupFascicolo(
+        groupId: String,
+        subject: String,
+        fromMs: Long = Long.MIN_VALUE,
+        toMs: Long = Long.MAX_VALUE,
+        baseName: String? = null,
+    ): File = withContext(Dispatchers.IO) {
+        val items = itemsForGroup(groupId, fromMs, toMs)
+        ExportPackager.exportFascicolo(
+            spec = FascicoloSpec(
+                subject = subject,
+                counterparty = items.counterparty,
+                fromEpochMs = fromMs.takeIf { it != Long.MIN_VALUE },
+                toEpochMs = toMs.takeIf { it != Long.MAX_VALUE },
+            ),
+            records = items.records,
+            messages = items.messages,
+            outputDir = File(appContext.cacheDir, "exports"),
+            baseName = baseName ?: "testimone-gruppo-${ArchiveNaming.sanitize(items.counterparty)}",
+            batches = if (items.messages.isEmpty()) emptyList() else messageDao.batches(),
+        )
+    }
+
     suspend fun statsByYear(): List<YearStat> = dao.statsByYear()
 
     suspend fun totalBytes(): Long = dao.totalBytes()

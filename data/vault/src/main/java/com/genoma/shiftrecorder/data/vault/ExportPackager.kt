@@ -88,12 +88,63 @@ data class ExportFilter(
     }
 }
 
+data class FascicoloSpec(
+    val subject: String,
+    val counterparty: String,
+    val fromEpochMs: Long? = null,
+    val toEpochMs: Long? = null,
+    val producedAtEpochMs: Long = System.currentTimeMillis(),
+)
+
+private data class FascicoloElement(
+    val index: Int,
+    val timestampEpochMs: Long,
+    val tieBreaker: String,
+    val kind: String,
+    val origin: String,
+    val title: String,
+    val metricLabel: String,
+    val zipPath: String?,
+    val mime: String,
+    val bytes: Long,
+    val sha256: String,
+    val addedAtEpochMs: Long,
+    val labels: List<String>,
+)
+
 /**
  * Export del vault verso un archivio ZIP autosufficiente:
  * CSV (foglio di calcolo), JSON (integrazione), manifest con gli hash, proof OpenTimestamps (.ots)
- * opzionale sul digest SHA-256 del manifest e audio/media originali.
+ * opzionale sul digest SHA-256 del manifest, fascicolo legale e audio/media originali.
  */
 object ExportPackager {
+
+    fun exportFascicolo(
+        spec: FascicoloSpec,
+        records: List<RecordingEntity>,
+        messages: List<MessageEntity> = emptyList(),
+        outputDir: File,
+        baseName: String? = null,
+        batches: List<ImportBatchEntity> = emptyList(),
+        enableOpenTimestamps: Boolean = false,
+        otsCalendars: List<String> = OpenTimestampsProver.DEFAULT_CALENDARS,
+        otsTransport: ((calendarUrl: String, digest32: ByteArray) -> ByteArray?)? = null,
+    ): File = export(
+        records = records,
+        outputDir = outputDir,
+        includeAudio = true,
+        baseName = baseName ?: ArchiveNaming.forContact(spec.counterparty),
+        includeCsv = true,
+        includeJson = true,
+        includeManifest = true,
+        messages = messages,
+        batches = batches,
+        filter = ExportFilter.DEFAULT_FILTER,
+        enableOpenTimestamps = enableOpenTimestamps,
+        otsCalendars = otsCalendars,
+        otsTransport = otsTransport,
+        fascicolo = spec,
+    )
 
     fun export(
         records: List<RecordingEntity>,
@@ -109,6 +160,7 @@ object ExportPackager {
         enableOpenTimestamps: Boolean = true,
         otsCalendars: List<String> = OpenTimestampsProver.DEFAULT_CALENDARS,
         otsTransport: ((calendarUrl: String, digest32: ByteArray) -> ByteArray?)? = null,
+        fascicolo: FascicoloSpec? = null,
     ): File {
         outputDir.mkdirs()
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
@@ -128,8 +180,29 @@ object ExportPackager {
             batches.filter { it.id in usedBatchIds }
         }
         val packMedia = includeAudio && filter.includesMediaFiles()
+        val fascicoloElements = if (fascicolo != null) {
+            buildFascicoloElements(
+                records = filteredRecords,
+                messages = filteredMessages,
+                includeFiles = packMedia,
+            )
+        } else {
+            emptyList()
+        }
 
         ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { zip ->
+            if (fascicolo != null) {
+                putText(
+                    zip,
+                    "FASCICOLO.txt",
+                    fascicoloDocument(
+                        spec = fascicolo,
+                        elements = fascicoloElements,
+                        recordsCount = filteredRecords.size,
+                        messagesCount = filteredMessages.size,
+                    ),
+                )
+            }
             if (filteredRecords.isNotEmpty() || filter.isDefault) {
                 if (includeCsv) putText(zip, "recordings.csv", csv(filteredRecords))
                 if (includeJson) putText(zip, "recordings.json", json(filteredRecords))
@@ -145,11 +218,13 @@ object ExportPackager {
                     messages = filteredMessages,
                     batches = filteredBatches,
                     filter = filter,
+                    fascicolo = fascicolo,
+                    fascicoloElements = fascicoloElements,
                 )
                 val manifestBytes = manifestJson.toByteArray(Charsets.UTF_8)
                 putBytes(zip, "manifest.json", manifestBytes)
 
-                val digestHex = OpenTimestampsProver.sha256Hex(manifestBytes)
+                val digestHex = ForensicHasher.sha256(manifestBytes)
                 putText(zip, "manifest.json.sha256", "$digestHex  manifest.json\n")
 
                 val otsResult = if (enableOpenTimestamps) {
@@ -336,12 +411,17 @@ object ExportPackager {
         messages: List<MessageEntity> = emptyList(),
         batches: List<ImportBatchEntity> = emptyList(),
         filter: ExportFilter = ExportFilter.DEFAULT_FILTER,
+        fascicolo: FascicoloSpec? = null,
+        fascicoloElements: List<FascicoloElement> = emptyList(),
     ): String {
         // Il manifest dichiara solo cio' che parte davvero nell'archivio: un file assente
         // non deve comparire con un hash che non e' verificabile. (SR-05)
         val root = JSONObject()
         root.put("schema", "shiftrecorder.manifest.v1")
-        root.put("generated_at", isoDateTime(System.currentTimeMillis()))
+        if (fascicolo != null) {
+            root.put("format", "fascicolo")
+        }
+        root.put("generated_at", isoDateTime(fascicolo?.producedAtEpochMs ?: System.currentTimeMillis()))
         root.put("audio_included", includeAudio)
         root.put(
             "filter",
@@ -402,8 +482,239 @@ object ExportPackager {
             )
         }
         root.put("imports", imports)
+        if (fascicolo != null) {
+            root.put(
+                "fascicolo",
+                JSONObject().apply {
+                    put("subject", fascicolo.subject)
+                    put("counterparty", fascicolo.counterparty)
+                    put("from_epoch_ms", fascicolo.fromEpochMs ?: JSONObject.NULL)
+                    put("to_epoch_ms", fascicolo.toEpochMs ?: JSONObject.NULL)
+                    put("produced_at", isoDateTime(fascicolo.producedAtEpochMs))
+                },
+            )
+            val elementsArray = JSONArray()
+            fascicoloElements.forEach { el ->
+                elementsArray.put(
+                    JSONObject().apply {
+                        put("index", el.index)
+                        put("path", el.zipPath ?: JSONObject.NULL)
+                        put("kind", el.kind)
+                        put("mime", el.mime)
+                        put("bytes", el.bytes)
+                        put("sha256", el.sha256)
+                        put("addedAtEpochMs", el.addedAtEpochMs)
+                        put("occurredAtEpochMs", el.timestampEpochMs)
+                        put("origin", el.origin)
+                        put("labels", JSONArray(el.labels))
+                    },
+                )
+            }
+            root.put("elements", elementsArray)
+            root.put(
+                "totals",
+                JSONObject().apply {
+                    put("elements", fascicoloElements.size)
+                    put("recordings", records.size)
+                    put("messages", messages.size)
+                    put("audio", fascicoloElements.count { it.kind == "audio" })
+                    put("text", fascicoloElements.count { it.kind == "text" })
+                    put("image", fascicoloElements.count { it.kind == "image" })
+                    put("video", fascicoloElements.count { it.kind == "video" })
+                    put("document", fascicoloElements.count { it.kind == "document" })
+                    put("bytes", fascicoloElements.sumOf { it.bytes })
+                    put("durationMs", records.sumOf { it.durationMs })
+                },
+            )
+        }
         return root.toString(2)
     }
+
+    private fun buildFascicoloElements(
+        records: List<RecordingEntity>,
+        messages: List<MessageEntity>,
+        includeFiles: Boolean,
+    ): List<FascicoloElement> {
+        val raw = mutableListOf<FascicoloElement>()
+        records.forEach { record ->
+            val file = File(record.filePath)
+            val hasFile = includeFiles && file.isFile
+            val zipPath = if (hasFile) recordEntryName(record, file) else null
+            val bytes = when {
+                record.fileSizeBytes > 0L -> record.fileSizeBytes
+                file.isFile -> file.length()
+                else -> 0L
+            }
+            val sha = record.sha256.takeIf { it.isNotBlank() }
+                ?: if (file.isFile) ForensicHasher.sha256(file) else ""
+            val title = record.liveTitle?.takeIf { it.isNotBlank() }
+                ?: record.contactName?.takeIf { it.isNotBlank() }
+                ?: record.phoneNumber?.takeIf { it.isNotBlank() }
+                ?: "Registrazione ${record.sessionId} (seg. ${record.segmentIndex + 1})"
+            raw += FascicoloElement(
+                index = 0,
+                timestampEpochMs = record.startedAtEpochMs,
+                tieBreaker = "0:${record.sessionId}:${record.segmentIndex}:${record.id}",
+                kind = "audio",
+                origin = "${record.source}/${record.engine}",
+                title = title,
+                metricLabel = "${record.durationMs} ms / $bytes B",
+                zipPath = zipPath,
+                mime = guessAudioMime(file.name),
+                bytes = bytes,
+                sha256 = sha,
+                addedAtEpochMs = record.createdAtEpochMs,
+                labels = Labels.parse(record.labels),
+            )
+        }
+        messages.forEach { msg ->
+            val mediaFile = msg.mediaPath?.let(::File)?.takeIf { it.isFile }
+            val hasFile = includeFiles && mediaFile != null
+            val zipPath = if (hasFile && mediaFile != null) mediaEntryName(msg, mediaFile) else null
+            val bodyBytes = msg.body.toByteArray(Charsets.UTF_8)
+            val bytes = when {
+                mediaFile != null && msg.mediaBytes > 0L -> msg.mediaBytes
+                mediaFile != null -> mediaFile.length()
+                msg.mediaBytes > 0L -> msg.mediaBytes
+                else -> bodyBytes.size.toLong()
+            }
+            val sha = when {
+                !msg.mediaSha256.isNullOrBlank() -> msg.mediaSha256
+                mediaFile != null -> ForensicHasher.sha256(mediaFile)
+                msg.fingerprint.isNotBlank() -> msg.fingerprint
+                else -> ForensicHasher.sha256(bodyBytes)
+            }
+            val effectiveKind = msg.effectiveMediaKind
+            val mime = msg.mediaMime?.takeIf { it.isNotBlank() }
+                ?: if (effectiveKind == "text") "text/plain; charset=utf-8" else "application/octet-stream"
+            val direction = if (msg.outgoing) "uscita" else "entrata"
+            val senderLabel = msg.sender?.takeIf { it.isNotBlank() } ?: msg.threadTitle
+            val snippet = msg.body.replace('\n', ' ').trim().take(60)
+            val title = if (msg.mediaName != null) {
+                "${msg.mediaName} ($senderLabel, $direction)"
+            } else {
+                "$senderLabel ($direction): $snippet"
+            }
+            raw += FascicoloElement(
+                index = 0,
+                timestampEpochMs = msg.sentAtEpochMs,
+                tieBreaker = "1:${msg.threadKey}:${msg.id}:${msg.fingerprint}",
+                kind = effectiveKind,
+                origin = "${msg.kind}:${msg.threadKey}",
+                title = title,
+                metricLabel = "$bytes B",
+                zipPath = zipPath,
+                mime = mime,
+                bytes = bytes,
+                sha256 = sha,
+                addedAtEpochMs = msg.createdAtEpochMs,
+                labels = Labels.parse(msg.labels),
+            )
+        }
+        return raw
+            .sortedWith(
+                compareBy<FascicoloElement> { it.timestampEpochMs }
+                    .thenBy { it.tieBreaker },
+            )
+            .mapIndexed { idx, el -> el.copy(index = idx + 1) }
+    }
+
+    private fun fascicoloDocument(
+        spec: FascicoloSpec,
+        elements: List<FascicoloElement>,
+        recordsCount: Int,
+        messagesCount: Int,
+    ): String = buildString {
+        val periodFrom = spec.fromEpochMs?.let(::isoDateTime)
+            ?: elements.minOfOrNull { it.timestampEpochMs }?.let(::isoDateTime)
+            ?: "n/d"
+        val periodTo = spec.toEpochMs?.let(::isoDateTime)
+            ?: elements.maxOfOrNull { it.timestampEpochMs }?.let(::isoDateTime)
+            ?: "n/d"
+        val totalBytes = elements.sumOf { it.bytes }
+
+        appendLine("================================================================================")
+        appendLine("FASCICOLO LEGALE — ARCHIVIO PROBATORIO SHIFTRECORDER")
+        appendLine("================================================================================")
+        appendLine()
+        appendLine("COPERTINA")
+        appendLine("---------")
+        appendLine("Oggetto            : ${spec.subject}")
+        appendLine("Controparte / Gruppo: ${spec.counterparty}")
+        appendLine("Periodo            : $periodFrom -> $periodTo")
+        appendLine("Totale elementi    : ${elements.size} (registrazioni: $recordsCount, messaggi: $messagesCount)")
+        appendLine("Dimensione totale  : $totalBytes byte")
+        appendLine("Data di produzione : ${isoDateTime(spec.producedAtEpochMs)}")
+        appendLine()
+        appendLine("INDICE NUMERATO")
+        appendLine("---------------")
+        if (elements.isEmpty()) {
+            appendLine("(nessun elemento nel periodo selezionato)")
+        } else {
+            elements.forEach { el ->
+                val pathLabel = el.zipPath ?: "(solo metadato/testo)"
+                val tags = if (el.labels.isEmpty()) "" else " [${el.labels.joinToString(", ")}]"
+                appendLine(
+                    String.format(
+                        Locale.US,
+                        "%03d. [%s] %s | file=%s | sha256=%s%s",
+                        el.index,
+                        el.kind.uppercase(Locale.ROOT),
+                        el.title,
+                        pathLabel,
+                        el.sha256,
+                        tags,
+                    ),
+                )
+            }
+        }
+        appendLine()
+        appendLine("TIMELINE CRONOLOGICA")
+        appendLine("--------------------")
+        if (elements.isEmpty()) {
+            appendLine("(nessun evento)")
+        } else {
+            elements.forEach { el ->
+                val shortSha = el.sha256.take(16)
+                appendLine(
+                    String.format(
+                        Locale.US,
+                        "#%03d | %s | tipo=%-8s | origine=%s | %s | sha256=%s...",
+                        el.index,
+                        isoDateTime(el.timestampEpochMs),
+                        el.kind,
+                        el.origin,
+                        el.metricLabel,
+                        shortSha,
+                    ),
+                )
+            }
+        }
+        appendLine()
+        appendLine("NOTA DI VERIFICA INTEGRITA'")
+        appendLine("--------------------------")
+        appendLine("1. Ogni file allegato in audio/ e messages/media/ e' conservato bit-per-bit senza")
+        appendLine("   ricodifica o conversione rispetto all'originale acquisito nel vault.")
+        appendLine("2. Per verificare l'integrita' di ciascun elemento, ricalcolare l'impronta SHA-256")
+        appendLine("   sul file estratto dallo ZIP (es. `sha256sum <path>` su Linux/macOS oppure")
+        appendLine("   `Get-FileHash -Algorithm SHA256 <path>` su PowerShell) e confrontarla con il")
+        appendLine("   campo `sha256` in `manifest.json` -> `elements[]` e nell'indice sopra.")
+        appendLine("3. Verificare inoltre `manifest.json` contro `manifest.json.sha256` (e contro")
+        appendLine("   `manifest.json.ots` tramite `ots verify manifest.json.ots`, se presente).")
+    }
+
+    private fun guessAudioMime(fileName: String): String =
+        when (fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
+            "m4a", "mp4" -> "audio/mp4"
+            "aac" -> "audio/aac"
+            "mp3" -> "audio/mpeg"
+            "ogg", "opus" -> "audio/ogg"
+            "wav" -> "audio/wav"
+            "amr" -> "audio/amr"
+            "3gp", "3ga" -> "audio/3gpp"
+            "flac" -> "audio/flac"
+            else -> "application/octet-stream"
+        }
 
     private fun putText(zip: ZipOutputStream, name: String, content: String) {
         putBytes(zip, name, content.toByteArray(Charsets.UTF_8))
