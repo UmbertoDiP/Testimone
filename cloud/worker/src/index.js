@@ -21,12 +21,13 @@ import { listAdminUsers, deleteMyAccount, pseudonymFor, resolveAccountScope, rec
 import { buildEntitlementsPayload } from './entitlements.js';
 import { consumeCoins, grantWelcomeCoinsOnce } from './coins.js';
 import { handleCheckoutPost, handleStripeWebhook } from './stripe.js';
+import { getMyReferral, claimReferralCode, getMyCommissions, prepareShare } from './referral.js';
 const PRODUCT = 'testimone';
 const API_VERSION = 1;
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'authorization,content-type',
+  'access-control-allow-headers': 'authorization,content-type,x-account-scope',
   'access-control-allow-methods': 'GET,POST,PUT,HEAD,OPTIONS',
 };
 
@@ -1098,6 +1099,27 @@ export default {
         });
         return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason, r.extra || {});
       }
+      if (path === '/api/referral/claim') {
+        const gate = await requireAccount(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        const r = await claimReferralCode(request, env, gate.subject);
+        if (r.ok) {
+          await recordAccountAudit(env, {
+            actorSub: gate.actorSubject,
+            targetSub: gate.subject,
+            action: 'referral_claim',
+            route: '/api/referral/claim',
+            detail: 'code=' + r.body.code,
+          });
+        }
+        return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
+      }
+      if (path === '/api/share/prepare') {
+        const gate = await requireAccount(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        const r = await prepareShare(request, env, gate.subject);
+        return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
+      }
       return fail(405, 'method_not_allowed', 'POST non ammesso su ' + path);    }
     if (request.method === 'DELETE') {
       if (path === '/api/my/account') {
@@ -1277,6 +1299,21 @@ export default {
       if (!granted.ok) return fail(granted.status || 502, granted.code || 'entitlements_error', granted.reason);
       return json({ ok: true, ...buildEntitlementsPayload(granted.row, { isAdmin: isTargetAdmin }) });
     }
+
+    if (path === '/api/referral/me') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await getMyReferral(env, gate.subject);
+      return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
+    }
+
+    if (path === '/api/referral/commissions') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await getMyCommissions(env, gate.subject);
+      return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
+    }
+
     if (path === '/api/days') {
       const gate = await requireAccount(request, env);
       if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
@@ -1345,4 +1382,3 @@ export default {
     else await task;
   },
 };
-

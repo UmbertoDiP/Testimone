@@ -7,6 +7,7 @@
 
 import { DAY_MS, ensureEntitlementRow, isPriceIdAllowed, resolveCatalogItem } from './entitlements.js';
 import { creditCoins } from './coins.js';
+import { normalizeReferralCode, recordReferralCommissionForPayment } from './referral.js';
 
 const MAX_TOLERANCE_SEC = 300;
 
@@ -115,6 +116,8 @@ export async function handleCheckoutPost(request, env, gate, fetchImpl = fetch) 
   params.set('metadata[account_id]', gate.subject);
   params.set('metadata[plan_id]', item.id);
   if (item.coins) params.set('metadata[coins]', String(item.coins));
+  const refCode = normalizeReferralCode(body && (body.referralCode || body.ref || body.promotionCode));
+  if (refCode) params.set('metadata[referral_code]', refCode);
   params.set('branding_settings[display_name]', 'Testimone');
   params.set('allow_promotion_codes', 'true');
 
@@ -228,6 +231,32 @@ export async function handleStripeWebhook(request, env, { nowMs = Date.now() } =
         accountId,
       ).run();
     }
+
+    const grossCents = Number(obj.amount_total ?? obj.amount_subtotal ?? 0);
+    const currency = String(obj.currency || 'eur').toLowerCase();
+    if (grossCents > 0) {
+      await recordReferralCommissionForPayment(env, {
+        inviteeAccountId: accountId,
+        stripeEventId: eventId,
+        grossCents,
+        currency,
+        nowMs,
+      }).catch(() => {});
+    }
+  } else if (eventType === 'invoice.paid') {
+    const grossCents = Number(obj.amount_paid ?? obj.amount_due ?? 0);
+    const currency = String(obj.currency || 'eur').toLowerCase();
+    const subMeta = (obj.subscription_details && obj.subscription_details.metadata) || meta;
+    const invAccountId = String(accountId || subMeta.account_id || '').trim();
+    if (invAccountId && grossCents > 0) {
+      await recordReferralCommissionForPayment(env, {
+        inviteeAccountId: invAccountId,
+        stripeEventId: eventId,
+        grossCents,
+        currency,
+        nowMs,
+      }).catch(() => {});
+    }
   } else if (eventType === 'invoice.payment_failed') {
     const subId = String(obj.subscription || '').trim();
     const custId = String(obj.customer || '').trim();
@@ -249,4 +278,3 @@ export async function handleStripeWebhook(request, env, { nowMs = Date.now() } =
   await env.DB.prepare('UPDATE stripe_events SET processed_at = ? WHERE id = ?').bind(nowIso, eventId).run();
   return { ok: true, status: 200, body: { ok: true, duplicate: false, eventId, type: eventType } };
 }
-
