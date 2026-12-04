@@ -119,6 +119,10 @@ object VaultRestore {
                 body = (row["body"] as? String) ?: "",
                 media = row["media"] as? Boolean ?: false,
                 mediaName = row["media_name"] as? String,
+                mediaKind = (row["media_kind"] as? String)
+                    ?: (row["media_name"] as? String)?.let { com.genoma.shiftrecorder.data.vault.MediaKinds.fromName(it)?.kind },
+                mediaMime = (row["media_mime"] as? String)
+                    ?: (row["media_name"] as? String)?.let { com.genoma.shiftrecorder.data.vault.MediaKinds.fromName(it)?.mime },
                 mediaPath = mediaPath,
                 mediaSha256 = mediaSha,
                 mediaBytes = if (mediaPath == null) 0L else File(mediaPath).length(),

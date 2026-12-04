@@ -13,6 +13,8 @@ data class ImportedMessage(
     val body: String,
     val media: Boolean,
     val mediaName: String? = null,
+    val mediaKind: String? = null,
+    val mediaMime: String? = null,
     val mediaPath: String? = null,
     val mediaSha256: String? = null,
     val mediaBytes: Long = 0,

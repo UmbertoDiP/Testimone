@@ -35,6 +35,10 @@ data class MessageEntity(
     val media: Boolean,
     /** Nome del media dentro l'esportazione (es. IMG-2024...-WA0001.jpg), se presente. */
     val mediaName: String? = null,
+    /** Tipo del media: audio, video, image, document (null per testo o righe storiche). */
+    val mediaKind: String? = null,
+    /** MIME originale del file importato, mai dedotto per conversione. */
+    val mediaMime: String? = null,
     /** Percorso del media copiato nel vault, null se il media non era nell'export. */
     val mediaPath: String? = null,
     val mediaSha256: String? = null,

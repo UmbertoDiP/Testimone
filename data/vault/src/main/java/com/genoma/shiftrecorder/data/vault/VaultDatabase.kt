@@ -28,7 +28,7 @@ import com.genoma.shiftrecorder.data.vault.wallet.CoinWalletEntity
         GroupMemberEntity::class,
         CleanerJournalEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class VaultDatabase : RoomDatabase() {
@@ -258,6 +258,17 @@ abstract class VaultDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v9: tipo e MIME originale del media (audio/video/image/document), additiva.
+         * Le righe storiche restano valide con i nuovi campi null.
+         */
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `messages` ADD COLUMN `mediaKind` TEXT")
+                db.execSQL("ALTER TABLE `messages` ADD COLUMN `mediaMime` TEXT")
+            }
+        }
+
         /** Migrazioni in un unico punto: l'app e i test di migrazione usano le stesse. */
         fun migrations(): Array<Migration> = arrayOf(
             MIGRATION_1_2,
@@ -267,6 +278,7 @@ abstract class VaultDatabase : RoomDatabase() {
             MIGRATION_5_6,
             MIGRATION_6_7,
             MIGRATION_7_8,
+            MIGRATION_8_9,
         )
 
         @Volatile

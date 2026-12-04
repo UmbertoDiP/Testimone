@@ -183,6 +183,8 @@ object ExportPackager {
                     put("body", message.body)
                     put("media", message.media)
                     put("media_name", message.mediaName ?: JSONObject.NULL)
+                    put("media_kind", message.mediaKind ?: JSONObject.NULL)
+                    put("media_mime", message.mediaMime ?: JSONObject.NULL)
                     put("media_sha256", message.mediaSha256 ?: JSONObject.NULL)
                     put("labels", JSONArray(message.labelList))
                     put("import_id", message.importId)
