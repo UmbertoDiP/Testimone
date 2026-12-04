@@ -132,6 +132,9 @@ fun CloudCard(viewModel: ShiftViewModel) {
     var restoreOpen by remember { mutableStateOf(false) }
     var restoreCode by remember { mutableStateOf("") }
     var premiumOpen by remember { mutableStateOf(false) }
+    // Stato locale per il toggle: SharedPreferences non e' osservabile, senza remember lo switch
+    // resterebbe fermo fino alla prossima ricomposizione.
+    var wifiOnly by remember { mutableStateOf(CloudPrefs(uiContext).wifiOnly) }
 
     var referralLoading by remember { mutableStateOf(false) }
     var referralError by remember { mutableStateOf<String?>(null) }
@@ -251,8 +254,9 @@ fun CloudCard(viewModel: ShiftViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Switch(
-                        checked = CloudPrefs(uiContext).wifiOnly,
+                        checked = wifiOnly,
                         onCheckedChange = { checked ->
+                            wifiOnly = checked
                             CloudPrefs(uiContext).wifiOnly = checked
                             CloudBackupScheduler.schedule(uiContext)
                         },
