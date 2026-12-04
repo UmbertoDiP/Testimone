@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.7",
-  "builtAt": "2026-12-04T11:23:20Z",
+  "version": "0.1.8",
+  "builtAt": "2026-12-04T14:12:17Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "S1 keyfile k-* garantito (upload fail-closed, id k- validato, lista backup con kind/path/sha256, sblocco pannello) + S3 tab Messaggi con CTA di sblocco, conteggi e stati vuoti espliciti + T7 pannello Messaggi (Chiamate/WhatsApp x Testo/Audio/Video/Immagini/Documenti, playback decifrato in memoria, zero conversioni). Test: worker 80/80, app 29/29, vault 132/132, pannello 36/36, build sito 80 file."
+  "notes": "Pannello produzione calendario-first: roving tabindex ARIA e tastiera completa (frecce, Home/End, PageUp/PageDown), dialog giorno con focus-trap e ritorno focus, timeline con player inline audio/video/immagine e download singolo 44px, export ZIP nel browser per giorno/settimana/mese/anno/intervallo con manifest SHA-256, nomi sicuri e progress; fix chunkId decryptChunk e contrasto AA --ok. Test: unit 43/43, build 84 file, E2E 43/43."
 }
