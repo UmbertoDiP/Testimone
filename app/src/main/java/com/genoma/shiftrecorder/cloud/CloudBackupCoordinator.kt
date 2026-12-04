@@ -416,7 +416,18 @@ class CloudBackupCoordinator(
         val folders = vault.allFolders()
         val links = vault.allFolderContacts()
         val batches = vault.importBatches()
-        val candidates = buildCandidates(records, messages, folders, links)
+        val contacts = BackupInventory.readContacts(appContext.contentResolver)
+        val callLog = BackupInventory.readCallLog(appContext.contentResolver)
+        val whatsAppMedia = BackupInventory.readWhatsAppMedia(appContext.contentResolver)
+        val candidates = buildCandidates(
+            records = records,
+            messages = messages,
+            folders = folders,
+            links = links,
+            contacts = contacts,
+            callLog = callLog,
+            whatsAppMedia = whatsAppMedia,
+        )
 
         val entries = CloudIndex.parse(prefs.indexFile.takeIf { it.exists() }?.readText()).toMutableList()
         val uploaded = entries.map { it.sha256 }.toSet()
@@ -478,38 +489,81 @@ class CloudBackupCoordinator(
         messages: List<com.genoma.shiftrecorder.data.vault.MessageEntity>,
         folders: List<com.genoma.shiftrecorder.data.vault.FolderEntity>,
         links: List<com.genoma.shiftrecorder.data.vault.FolderContactEntity>,
+        contacts: List<ContactRow> = emptyList(),
+        callLog: List<CallLogRow> = emptyList(),
+        whatsAppMedia: List<WhatsAppMediaRow> = emptyList(),
     ): List<CloudCandidate> {
         val out = ArrayList<CloudCandidate>()
+        var totalAddedBytes = 0L
+
         records.forEach { record ->
             val file = File(record.filePath)
             if (!file.isFile || record.sha256.isBlank()) return@forEach
+            val size = file.length()
             out += CloudCandidate(
                 path = "audio/" + record.sessionId + "-s" + (record.segmentIndex + 1) + "-" + file.name,
                 kind = "audio",
                 sourcePath = record.filePath,
-                sizeBytes = file.length(),
+                sizeBytes = size,
                 sha256 = record.sha256,
                 startedAtEpochMs = record.startedAtEpochMs,
                 contactName = record.contactName,
                 phoneNumber = record.phoneNumber,
                 labels = record.labelList,
             )
+            totalAddedBytes += size
         }
         messages.forEach { message ->
             val path = message.mediaPath ?: return@forEach
             val file = File(path)
             if (!file.isFile) return@forEach
+            val size = file.length()
             out += CloudCandidate(
                 path = "media/" + message.id + "-" + file.name,
                 kind = "media",
                 sourcePath = path,
-                sizeBytes = file.length(),
+                sizeBytes = size,
                 sha256 = sha256(file),
                 startedAtEpochMs = message.sentAtEpochMs,
                 contactName = message.threadTitle,
             )
+            totalAddedBytes += size
         }
-        out += metadataCandidates(records, messages, folders, links)
+
+        val metadata = metadataCandidates(records, messages, folders, links, contacts, callLog, whatsAppMedia)
+        out += metadata
+        totalAddedBytes += metadata.sumOf { it.sizeBytes }
+
+        val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val sortedWhatsApp = whatsAppMedia.sortedWith(
+            compareBy({ it.modifiedAtEpochMs }, { it.displayName }, { it.relativePath }),
+        )
+        for (wa in sortedWhatsApp) {
+            if (wa.sizeBytes !in 1L..WA_MAX_SINGLE_FILE_BYTES) continue
+            val path = wa.sourcePath
+            if (path.isBlank()) continue
+            val file = File(path)
+            if (!file.isFile || !file.canRead()) continue
+            val actualSize = file.length()
+            if (actualSize !in 1L..WA_MAX_SINGLE_FILE_BYTES) continue
+            if (totalAddedBytes + actualSize > MAX_BACKUP_BATCH_BYTES) break
+
+            val dateTag = dateFmt.format(Date(wa.modifiedAtEpochMs.coerceAtLeast(0L)))
+            val safeName = file.name.ifBlank { wa.displayName }
+            out += CloudCandidate(
+                path = "wa/$dateTag-$safeName",
+                kind = "media",
+                sourcePath = file.absolutePath,
+                sizeBytes = actualSize,
+                sha256 = sha256(file),
+                startedAtEpochMs = wa.modifiedAtEpochMs,
+                contactName = null,
+            )
+            totalAddedBytes += actualSize
+        }
+
         return out
     }
 
@@ -518,12 +572,18 @@ class CloudBackupCoordinator(
         messages: List<com.genoma.shiftrecorder.data.vault.MessageEntity>,
         folders: List<com.genoma.shiftrecorder.data.vault.FolderEntity>,
         links: List<com.genoma.shiftrecorder.data.vault.FolderContactEntity>,
+        contacts: List<ContactRow> = emptyList(),
+        callLog: List<CallLogRow> = emptyList(),
+        whatsAppMedia: List<WhatsAppMediaRow> = emptyList(),
     ): List<CloudCandidate> {
         val dir = File(appContext.cacheDir, "cloud-meta").apply { mkdirs() }
         val files = listOf(
             "recordings.json" to stableRecordingsJson(records),
             "messages.json" to ExportPackager.messagesJson(messages).toByteArray(),
             "folders.json" to foldersJson(folders, links).toByteArray(),
+            "contacts.json" to BackupInventory.contactsJson(contacts),
+            "calllog.json" to BackupInventory.callLogJson(callLog),
+            "wa_media.json" to BackupInventory.whatsAppMediaJson(whatsAppMedia),
         )
         return files.map { (name, bytes) ->
             val file = File(dir, name)
@@ -617,6 +677,8 @@ class CloudBackupCoordinator(
 
     private companion object {
         const val TAG = "ShiftRecorderCloud"
+        const val WA_MAX_SINGLE_FILE_BYTES = 26_214_400L
+        const val MAX_BACKUP_BATCH_BYTES = 2_147_483_648L
     }
 
     private fun snapshotId(now: Long): String {
