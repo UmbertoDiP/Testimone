@@ -27,6 +27,7 @@ import com.genoma.shiftrecorder.data.vault.wallet.CoinPolicy
 import com.genoma.shiftrecorder.data.vault.FolderContactEntity
 import com.genoma.shiftrecorder.data.vault.FolderEntity
 import com.genoma.shiftrecorder.data.vault.FoldersRepository
+import com.genoma.shiftrecorder.data.vault.MediaKinds
 import com.genoma.shiftrecorder.data.vault.NumberMatcher
 import com.genoma.shiftrecorder.data.vault.RecordingPolicy
 import com.genoma.shiftrecorder.data.vault.RecordingTargetEntity
@@ -58,6 +59,145 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+enum class MessagesSection(val key: String) {
+    CALLS("CALLS"),
+    WHATSAPP("WHATSAPP"),
+}
+
+enum class CallMediaFilter(val key: String) {
+    ALL("ALL"),
+    AUDIO("AUDIO"),
+}
+
+enum class WhatsAppMediaFilter(val key: String) {
+    ALL("ALL"),
+    TEXT("TEXT"),
+    AUDIO("AUDIO"),
+    VIDEO("VIDEO"),
+    IMAGE("IMAGE"),
+    DOCUMENT("DOCUMENT"),
+}
+
+/**
+ * Funzioni pure di classificazione e filtro per Chiamate e WhatsApp, testabili in JVM pura.
+ */
+object MessagesFilterEngine {
+
+    fun classifyMessageKind(msg: MessageEntity): WhatsAppMediaFilter {
+        val explicit = msg.mediaKind?.trim()?.uppercase(Locale.ROOT)
+        when (explicit) {
+            "AUDIO", "VOICE", "PTT" -> return WhatsAppMediaFilter.AUDIO
+            "VIDEO" -> return WhatsAppMediaFilter.VIDEO
+            "IMAGE", "PHOTO", "STICKER" -> return WhatsAppMediaFilter.IMAGE
+            "DOCUMENT", "DOC", "FILE", "PDF" -> return WhatsAppMediaFilter.DOCUMENT
+            "TEXT" -> return WhatsAppMediaFilter.TEXT
+        }
+
+        val mime = msg.mediaMime?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        if (mime.isNotEmpty()) {
+            return when {
+                mime.startsWith("audio/") -> WhatsAppMediaFilter.AUDIO
+                mime.startsWith("video/") -> WhatsAppMediaFilter.VIDEO
+                mime.startsWith("image/") -> WhatsAppMediaFilter.IMAGE
+                mime.startsWith("text/") -> WhatsAppMediaFilter.TEXT
+                else -> WhatsAppMediaFilter.DOCUMENT
+            }
+        }
+
+        val fileName = msg.mediaName?.takeIf { it.isNotBlank() }
+            ?: msg.mediaPath?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+        if (fileName != null) {
+            val fromName = runCatching { MediaKinds.fromName(fileName) }.getOrNull()?.kind?.uppercase(Locale.ROOT)
+            when (fromName) {
+                "AUDIO" -> return WhatsAppMediaFilter.AUDIO
+                "VIDEO" -> return WhatsAppMediaFilter.VIDEO
+                "IMAGE" -> return WhatsAppMediaFilter.IMAGE
+                "DOCUMENT" -> return WhatsAppMediaFilter.DOCUMENT
+            }
+            val ext = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+            when (ext) {
+                "opus", "ogg", "oga", "m4a", "mp3", "aac", "wav", "amr" -> return WhatsAppMediaFilter.AUDIO
+                "mp4", "webm", "3gp", "mkv", "mov" -> return WhatsAppMediaFilter.VIDEO
+                "jpg", "jpeg", "png", "webp", "gif", "heic" -> return WhatsAppMediaFilter.IMAGE
+                "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "zip", "txt", "csv" -> return WhatsAppMediaFilter.DOCUMENT
+            }
+        }
+
+        if (msg.media) return WhatsAppMediaFilter.DOCUMENT
+        return WhatsAppMediaFilter.TEXT
+    }
+
+    fun filterCalls(
+        recordings: List<RecordingEntity>,
+        filter: CallMediaFilter,
+        dayStartMs: Long? = null,
+    ): List<RecordingEntity> {
+        val byDay = if (dayStartMs == null) {
+            recordings
+        } else {
+            val endMs = dayStartMs + 24L * 60 * 60 * 1000
+            recordings.filter { it.startedAtEpochMs in dayStartMs until endMs }
+        }
+        return when (filter) {
+            CallMediaFilter.ALL, CallMediaFilter.AUDIO -> byDay
+        }
+    }
+
+    fun countCalls(
+        recordings: List<RecordingEntity>,
+        dayStartMs: Long? = null,
+    ): Map<CallMediaFilter, Int> {
+        val total = filterCalls(recordings, CallMediaFilter.ALL, dayStartMs).size
+        return mapOf(
+            CallMediaFilter.ALL to total,
+            CallMediaFilter.AUDIO to total,
+        )
+    }
+
+    fun whatsAppMessagesOnly(
+        messages: List<MessageEntity>,
+        dayStartMs: Long? = null,
+    ): List<MessageEntity> {
+        val wa = messages.filter { it.kind.equals("WHATSAPP", ignoreCase = true) }
+        return if (dayStartMs == null) {
+            wa
+        } else {
+            val endMs = dayStartMs + 24L * 60 * 60 * 1000
+            wa.filter { it.sentAtEpochMs in dayStartMs until endMs }
+        }
+    }
+
+    fun filterWhatsApp(
+        messages: List<MessageEntity>,
+        filter: WhatsAppMediaFilter,
+        dayStartMs: Long? = null,
+    ): List<MessageEntity> {
+        val base = whatsAppMessagesOnly(messages, dayStartMs)
+        if (filter == WhatsAppMediaFilter.ALL) return base
+        return base.filter { classifyMessageKind(it) == filter }
+    }
+
+    fun countWhatsApp(
+        messages: List<MessageEntity>,
+        dayStartMs: Long? = null,
+    ): Map<WhatsAppMediaFilter, Int> {
+        val base = whatsAppMessagesOnly(messages, dayStartMs)
+        val counts = mutableMapOf(
+            WhatsAppMediaFilter.ALL to base.size,
+            WhatsAppMediaFilter.TEXT to 0,
+            WhatsAppMediaFilter.AUDIO to 0,
+            WhatsAppMediaFilter.VIDEO to 0,
+            WhatsAppMediaFilter.IMAGE to 0,
+            WhatsAppMediaFilter.DOCUMENT to 0,
+        )
+        for (msg in base) {
+            val kind = classifyMessageKind(msg)
+            counts[kind] = (counts[kind] ?: 0) + 1
+        }
+        return counts
+    }
+}
 
 class ShiftViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -134,6 +274,48 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _rangeExportError = MutableStateFlow<String?>(null)
     val rangeExportError: StateFlow<String?> = _rangeExportError.asStateFlow()
+
+    // Stato filtri e playback della vista separata Chiamate / WhatsApp
+    private val _activeMessagesSection = MutableStateFlow(MessagesSection.CALLS)
+    val activeMessagesSection: StateFlow<MessagesSection> = _activeMessagesSection.asStateFlow()
+
+    private val _callMediaFilter = MutableStateFlow(CallMediaFilter.ALL)
+    val callMediaFilter: StateFlow<CallMediaFilter> = _callMediaFilter.asStateFlow()
+
+    private val _whatsAppMediaFilter = MutableStateFlow(WhatsAppMediaFilter.ALL)
+    val whatsAppMediaFilter: StateFlow<WhatsAppMediaFilter> = _whatsAppMediaFilter.asStateFlow()
+
+    private val _activeMediaPlayback = MutableStateFlow<MediaPlaybackRequest?>(null)
+    val activeMediaPlayback: StateFlow<MediaPlaybackRequest?> = _activeMediaPlayback.asStateFlow()
+
+    fun selectMessagesSection(section: MessagesSection) {
+        _activeMessagesSection.value = section
+    }
+
+    fun selectCallMediaFilter(filter: CallMediaFilter) {
+        _callMediaFilter.value = filter
+    }
+
+    fun selectWhatsAppMediaFilter(filter: WhatsAppMediaFilter) {
+        _whatsAppMediaFilter.value = filter
+    }
+
+    fun openCallPlayback(record: RecordingEntity) {
+        _activeMediaPlayback.value = OriginalMediaResolver.fromRecording(appContext, record)
+    }
+
+    fun openMessagePlayback(message: MessageEntity) {
+        val req = OriginalMediaResolver.fromMessage(appContext, message)
+        if (req != null) {
+            _activeMediaPlayback.value = req
+        } else {
+            _message.value = "file non piu' nel vault"
+        }
+    }
+
+    fun closeMediaPlayback() {
+        _activeMediaPlayback.value = null
+    }
 
     fun startLive(title: String) {
         ShiftForegroundService.live(appContext, title)
@@ -397,7 +579,6 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
                             _entitlementState.value = _entitlementState.value?.copy(credits = consumed.balance)
                         }
                         is ConsumeResult.Error -> {
-                            // Fail-open locale solo se offline? No: segnala l'errore esplicitamente.
                             copy.delete()
                             _message.value = "Verifica monete non riuscita: ${consumed.reason}"
                             return@runCatching
@@ -473,8 +654,6 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
     }.getOrNull()
 
     fun lock() {
-        // Con un turno o una cattura in corso il blocco lascerebbe l'audio attivo senza
-        // comandi: prima si chiude la sessione (il servizio ferma e salva), poi si blocca.
         val snapshot = runtime.coordinator.state.value
         if (snapshot.shiftRunning || snapshot.engineActive) {
             ShiftForegroundService.stop(appContext)
@@ -657,7 +836,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             runCatching { runtime.groups.rejectGroupPermanently(id) }
                 .onSuccess { _message.value = "Gruppo rifiutato" }
-                .onFailure { _message.value = "Rifiuto non riuscito: ${it.message}" }
+                .onFailure { _message.value = "Rifiuto non riuscita: ${it.message}" }
         }
     }
 
@@ -907,3 +1086,4 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
         _contactsLoaded.value = true
     }
 }
+

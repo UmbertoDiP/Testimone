@@ -8,6 +8,7 @@ activityCompose = "1.9.3"
 lifecycle = "2.8.7"
 room = "2.6.1"
 calendarCompose = "2.6.1"
+media3 = "1.4.1"
 coroutines = "1.9.0"
 bridge = "1.0.0"
 shizuku = "13.1.5"
@@ -41,6 +42,10 @@ androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref =
 # Calendario Compose (MIT). 2.6.1 e' l'ultima buildata con Kotlin 2.0.x / Compose 1.7.x.
 calendar-compose = { module = "com.kizitonwose.calendar:compose", version.ref = "calendarCompose" }
 
+# AndroidX Media3 ExoPlayer (Apache-2.0): playback diretto nei formati originali senza conversioni.
+androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
+
 androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 
@@ -73,3 +78,4 @@ android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+

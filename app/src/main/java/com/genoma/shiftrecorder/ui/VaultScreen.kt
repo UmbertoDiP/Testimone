@@ -29,6 +29,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
@@ -160,6 +162,7 @@ fun VaultScreen(
     var folderFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var messagesOpen by rememberSaveable { mutableStateOf(false) }
     var messagesDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var messagesInitialSection by rememberSaveable { mutableStateOf(MessagesSection.CALLS) }
 
     // Un fascicolo archiviato non deve restare come filtro attivo: si torna a "Tutti".
     LaunchedEffect(folders, folderFilter) {
@@ -207,11 +210,16 @@ fun VaultScreen(
         }
     }
 
+    val whatsappCount = remember(messages) {
+        MessagesFilterEngine.whatsAppMessagesOnly(messages).size
+    }
+
     when {
         messagesOpen -> MessagesScreen(
             viewModel = viewModel,
             onBack = { messagesOpen = false; messagesDay = null },
             dayStartMs = messagesDay,
+            initialSection = messagesInitialSection,
         )
 
         contact != null -> ContactVoices(
@@ -224,7 +232,11 @@ fun VaultScreen(
                 val title = contact.nameKey ?: contact.number
                 title != null && message.threadTitle.equals(title, ignoreCase = true)
             },
-            onOpenMessages = { messagesOpen = true; messagesDay = null },
+            onOpenMessages = {
+                messagesInitialSection = MessagesSection.WHATSAPP
+                messagesOpen = true
+                messagesDay = null
+            },
             onExport = viewModel::buildArchive,
             onShare = viewModel::shareArchive,
             setLabel = viewModel::setLabel,
@@ -252,7 +264,11 @@ fun VaultScreen(
             player = player,
             onBack = { selectedDay = null },
             onOpenContact = { selectedContact = it },
-            onOpenMessages = { messagesOpen = true; messagesDay = LocalDate.ofEpochDay(day).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() },
+            onOpenMessages = {
+                messagesInitialSection = MessagesSection.WHATSAPP
+                messagesOpen = true
+                messagesDay = LocalDate.ofEpochDay(day).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            },
             onExport = viewModel::buildArchive,
             onShare = viewModel::shareArchive,
         )
@@ -267,6 +283,7 @@ fun VaultScreen(
             viewModel = viewModel,
             recordings = visible,
             allCount = recordings.size,
+            whatsappCount = whatsappCount,
             query = query,
             onQueryChange = { query = it },
             player = player,
@@ -278,7 +295,18 @@ fun VaultScreen(
             onOpenLive = onOpenLive,
             onOpenGroups = onOpenGroups,
             onOpenDevices = onOpenDevices,
-            onOpenMessages = { messagesOpen = true; messagesDay = null },
+            onOpenCalls = {
+                messagesInitialSection = MessagesSection.CALLS
+                viewModel.selectMessagesSection(MessagesSection.CALLS)
+                messagesOpen = true
+                messagesDay = null
+            },
+            onOpenWhatsApp = {
+                messagesInitialSection = MessagesSection.WHATSAPP
+                viewModel.selectMessagesSection(MessagesSection.WHATSAPP)
+                messagesOpen = true
+                messagesDay = null
+            },
             labelFilter = labelFilter,
             onLabelFilter = { labelFilter = it },
             folders = folders,
@@ -301,6 +329,7 @@ private fun CalendarHome(
     viewModel: ShiftViewModel,
     recordings: List<RecordingEntity>,
     allCount: Int,
+    whatsappCount: Int,
     query: String,
     onQueryChange: (String) -> Unit,
     player: TrackPlayerState,
@@ -312,7 +341,8 @@ private fun CalendarHome(
     onOpenLive: () -> Unit,
     onOpenGroups: () -> Unit,
     onOpenDevices: () -> Unit,
-    onOpenMessages: () -> Unit,
+    onOpenCalls: () -> Unit,
+    onOpenWhatsApp: () -> Unit,
     labelFilter: String?,
     onLabelFilter: (String?) -> Unit,
     folders: List<FolderEntity>,
@@ -406,7 +436,7 @@ private fun CalendarHome(
                     IconButton(onClick = onOpenGuide) {
                         Icon(Icons.Rounded.HelpOutline, contentDescription = stringResource(R.string.guide_one_title))
                     }
-                    IconButton(onClick = onOpenMessages) {
+                    IconButton(onClick = onOpenWhatsApp) {
                         Icon(Icons.Rounded.Email, contentDescription = stringResource(R.string.messages_title))
                     }
                     IconButton(onClick = onOpenArchive, modifier = Modifier.testTag("open_archive")) {
@@ -422,6 +452,33 @@ private fun CalendarHome(
                         )
                     }
                 }
+            }
+        }
+
+        // Divisione visibile anche in home: card Chiamate e card WhatsApp con conteggi reali
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ChannelSummaryCard(
+                    title = "Chiamate",
+                    count = allCount,
+                    subtitle = "Audio originali",
+                    icon = Icons.Rounded.Call,
+                    testTag = "open_calls",
+                    onClick = onOpenCalls,
+                    modifier = Modifier.weight(1f),
+                )
+                ChannelSummaryCard(
+                    title = "WhatsApp",
+                    count = whatsappCount,
+                    subtitle = "Testo e media",
+                    icon = Icons.Rounded.Chat,
+                    testTag = "open_whatsapp",
+                    onClick = onOpenWhatsApp,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
 
@@ -617,6 +674,63 @@ private fun CalendarHome(
                 rangeExportOpen = false
             },
         )
+    }
+}
+
+@Composable
+private fun ChannelSummaryCard(
+    title: String,
+    count: Int,
+    subtitle: String,
+    icon: ImageVector,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 76.dp)
+            .testTag(testTag),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -1869,3 +1983,4 @@ private fun EntryCard(
         }
     }
 }
+

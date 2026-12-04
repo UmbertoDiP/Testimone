@@ -142,6 +142,10 @@ dependencies {
     implementation(libs.googleid)
     implementation(libs.androidx.work.runtime)
 
+    // Playback dei media nel formato originale (Apache-2.0): nessuna conversione.
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.ui)
+
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
