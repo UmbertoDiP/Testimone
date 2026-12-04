@@ -4,6 +4,7 @@ import android.content.Context
 import com.genoma.shiftrecorder.data.vault.RecordingTargetRepository
 import com.genoma.shiftrecorder.data.vault.VaultDatabase
 import com.genoma.shiftrecorder.data.vault.VaultRepository
+import com.genoma.shiftrecorder.data.vault.groups.GroupRepository
 import com.genoma.shiftrecorder.engine.audio.HybridAudioEngine
 import com.genoma.shiftrecorder.engine.audio.ShizukuShellEngine
 import com.genoma.shiftrecorder.engine.audio.StandaloneAccessibilityEngine
@@ -32,6 +33,9 @@ object ShiftRuntime {
         private set
 
     lateinit var settings: ShiftSettings
+        private set
+
+    lateinit var groups: GroupRepository
         private set
 
     lateinit var directory: ContactDirectory
@@ -67,6 +71,7 @@ object ShiftRuntime {
             val database = VaultDatabase.get(app)
 
             vault = VaultRepository(database.recordingDao(), database.messageDao(), app, database.folderDao())
+            groups = GroupRepository(database.groupDao())
             targets = RecordingTargetRepository(database.recordingTargetDao())
             settings = ShiftSettings(app)
             directory = ContactDirectory(app)

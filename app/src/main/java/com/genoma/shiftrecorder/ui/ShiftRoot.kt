@@ -47,6 +47,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -122,7 +123,10 @@ private fun ShiftRootContent(
     var permissionTick by remember { mutableIntStateOf(0) }
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
-    ) { permissionTick++ }
+    ) {
+        permissionTick++
+        viewModel.refreshContactsPermission()
+    }
     val missingMandatory = remember(permissionTick) {
         MANDATORY_PERMISSIONS.filter {
             ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
@@ -207,6 +211,39 @@ private fun ShiftRootContent(
         FoldersScreen(viewModel = viewModel, onBack = { screen = "calendar" })
         return
     }
+    if (screen == "groups") {
+        BackHandler { screen = "calendar" }
+        LaunchedEffect(Unit) { viewModel.refreshContactsPermission() }
+        val confirmed by viewModel.confirmedGroups.collectAsStateWithLifecycle()
+        val suggestions by viewModel.groupSuggestions.collectAsStateWithLifecycle()
+        val contactsGranted by viewModel.contactsPermissionGranted.collectAsStateWithLifecycle()
+        GroupsScreen(
+            confirmedGroups = confirmed,
+            pendingSuggestions = suggestions,
+            contactsPermissionGranted = contactsGranted,
+            isAdmin = viewModel.isAdmin,
+            onRequestContactsPermission = {
+                permissionLauncher.launch(arrayOf(Manifest.permission.READ_CONTACTS))
+            },
+            onRunAnalysis = viewModel::runGroupAnalysis,
+            onConfirmSuggestion = viewModel::confirmGroup,
+            onRejectSuggestion = viewModel::rejectGroup,
+            onRenameGroup = viewModel::renameGroup,
+            onCreateGroup = { name, _ -> viewModel.createGroup(name) },
+        )
+        return
+    }
+    if (screen == "devices") {
+        BackHandler { screen = "calendar" }
+        LaunchedEffect(Unit) { viewModel.refreshDevices() }
+        val devices by viewModel.devices.collectAsStateWithLifecycle()
+        DevicesScreen(
+            devices = devices,
+            onRevokeDevice = viewModel::revokeDevice,
+            onDeleteAccount = { viewModel.deleteAccount() },
+        )
+        return
+    }
     if (screen == "calendar") {
         VaultScreen(
             viewModel = viewModel,
@@ -214,6 +251,8 @@ private fun ShiftRootContent(
             onOpenGuide = { guideOpen = true },
             onOpenLive = { screen = "live" },
             onOpenFolders = { screen = "folders" },
+            onOpenGroups = { screen = "groups" },
+            onOpenDevices = { screen = "devices" },
             optionalMissing = missingOptional,
             onRequestOptional = { permissionLauncher.launch(missingOptional.toTypedArray()) },
             completeness = completeness,

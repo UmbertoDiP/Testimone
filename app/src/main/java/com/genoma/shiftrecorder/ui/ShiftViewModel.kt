@@ -1,18 +1,28 @@
 package com.genoma.shiftrecorder.ui
 
+import android.Manifest
 import android.app.Application
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.ContactsContract
 import android.provider.OpenableColumns
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.genoma.shiftrecorder.BuildConfig
 import com.genoma.shiftrecorder.R
-import android.content.Intent
 import com.genoma.shiftrecorder.cloud.CheckoutResult
 import com.genoma.shiftrecorder.cloud.CloudBackupCoordinator
+import com.genoma.shiftrecorder.cloud.CloudPrefs
 import com.genoma.shiftrecorder.cloud.CloudRuntime
 import com.genoma.shiftrecorder.cloud.ConsumeResult
 import com.genoma.shiftrecorder.cloud.EntitlementState
 import com.genoma.shiftrecorder.cloud.PremiumClient
+import com.genoma.shiftrecorder.data.backup.SyncApiClient
+import com.genoma.shiftrecorder.data.vault.groups.ContactSignal
+import com.genoma.shiftrecorder.data.vault.groups.GroupEntity
+import com.genoma.shiftrecorder.data.vault.groups.ThreadSignal
 import com.genoma.shiftrecorder.data.vault.wallet.CoinPolicy
 import com.genoma.shiftrecorder.data.vault.FolderContactEntity
 import com.genoma.shiftrecorder.data.vault.FolderEntity
@@ -38,6 +48,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -84,6 +95,21 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    // Gruppi: confermati e suggerimenti vivono nel repository locale, la UI li osserva.
+    val confirmedGroups: StateFlow<List<GroupEntity>> = runtime.groups.observeConfirmed()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val groupSuggestions: StateFlow<List<GroupEntity>> = runtime.groups.observePendingSuggestions()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _contactsPermissionGranted = MutableStateFlow(false)
+    val contactsPermissionGranted: StateFlow<Boolean> = _contactsPermissionGranted.asStateFlow()
+
+    private val _devices = MutableStateFlow<List<DeviceItemUi>>(emptyList())
+    val devices: StateFlow<List<DeviceItemUi>> = _devices.asStateFlow()
+
+    val isAdmin: Boolean get() = CloudPrefs(appContext).role == "admin"
 
     private val _contacts = MutableStateFlow<List<ContactEntry>>(emptyList())
     val contacts: StateFlow<List<ContactEntry>> = _contacts.asStateFlow()
@@ -145,6 +171,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
     private var pendingImportUri: Uri? = null
 
     init {
+        _contactsPermissionGranted.value = hasContactsPermission()
         viewModelScope.launch {
             runCatching { runtime.autoImportIfNeeded() }
             // Un avvio "nuovo" crea lo schema senza migrazione: il predefinito va garantito qui.
@@ -589,6 +616,216 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
         _export.value = null
     }
 
+    // ------------------------------------------------------------- GRUPPI
+
+    fun refreshContactsPermission() {
+        _contactsPermissionGranted.value = hasContactsPermission()
+    }
+
+    /** Analisi locale: thread dai messaggi nel vault + rubrica (solo se concessa), zero rete. */
+    fun runGroupAnalysis() {
+        viewModelScope.launch {
+            _busy.value = true
+            _message.value = null
+            runCatching {
+                val granted = hasContactsPermission()
+                _contactsPermissionGranted.value = granted
+                val contacts = if (granted) readContactSignals() else emptyList()
+                val threads = buildThreadSignals()
+                val result = runtime.groups.analyzeAndSave(
+                    threads = threads,
+                    contacts = contacts,
+                    isAdmin = isAdmin,
+                    addressBookAvailable = granted,
+                )
+                val suffix = if (result.usedAddressBook) "rubrica usata" else "rubrica non disponibile"
+                _message.value = "Gruppi proposti: ${result.suggestions.size} · $suffix"
+            }.onFailure { _message.value = "Analisi gruppi non riuscita: ${it.message}" }
+            _busy.value = false
+        }
+    }
+
+    fun confirmGroup(id: String) {
+        viewModelScope.launch {
+            runCatching { runtime.groups.confirmGroup(id) }
+                .onSuccess { _message.value = "Gruppo confermato" }
+                .onFailure { _message.value = "Conferma non riuscita: ${it.message}" }
+        }
+    }
+
+    fun rejectGroup(id: String) {
+        viewModelScope.launch {
+            runCatching { runtime.groups.rejectGroupPermanently(id) }
+                .onSuccess { _message.value = "Gruppo rifiutato" }
+                .onFailure { _message.value = "Rifiuto non riuscito: ${it.message}" }
+        }
+    }
+
+    fun renameGroup(id: String, name: String) {
+        viewModelScope.launch {
+            val ok = runCatching { runtime.groups.renameGroup(id, name) }.getOrDefault(false)
+            _message.value = if (ok) "Gruppo rinominato" else "Nome del gruppo non valido"
+        }
+    }
+
+    fun createGroup(name: String) {
+        viewModelScope.launch {
+            val created = runCatching { runtime.groups.createCustomGroup(name) }.getOrNull()
+            _message.value = if (created != null) "Gruppo creato" else "Nome del gruppo non valido"
+        }
+    }
+
+    private fun hasContactsPermission(): Boolean =
+        ContextCompat.checkSelfPermission(appContext, Manifest.permission.READ_CONTACTS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun readContactSignals(): List<ContactSignal> {
+        if (!hasContactsPermission()) return emptyList()
+        val companies = mutableMapOf<Long, String>()
+        runCatching {
+            appContext.contentResolver.query(
+                ContactsContract.Data.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.Data.CONTACT_ID,
+                    ContactsContract.CommonDataKinds.Organization.COMPANY,
+                ),
+                ContactsContract.Data.MIMETYPE + " = ?",
+                arrayOf(ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE),
+                null,
+            )?.use { cursor ->
+                val idIndex = cursor.getColumnIndexOrThrow(ContactsContract.Data.CONTACT_ID)
+                val companyIndex =
+                    cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Organization.COMPANY)
+                while (cursor.moveToNext()) {
+                    val company = cursor.getString(companyIndex)?.trim().orEmpty()
+                    if (company.isNotEmpty()) companies[cursor.getLong(idIndex)] = company
+                }
+            }
+        }
+        val out = linkedMapOf<String, ContactSignal>()
+        runCatching {
+            appContext.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                ),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                val idIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
+                val nameIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                val numberIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                while (cursor.moveToNext()) {
+                    val displayName = cursor.getString(nameIndex)?.trim()?.takeIf { it.isNotEmpty() }
+                    val number = cursor.getString(numberIndex)?.trim()?.takeIf { it.isNotEmpty() }
+                    val normalized = RecordingGrouping.normalizeNumber(number)
+                    val key = normalized ?: displayName?.lowercase(Locale.ROOT) ?: continue
+                    val company = companies[cursor.getLong(idIndex)]
+                    val signal = ContactSignal(
+                        displayName = displayName ?: number ?: key,
+                        normalizedNumber = normalized,
+                        company = company,
+                    )
+                    val existing = out[key]
+                    if (existing == null || (existing.company.isNullOrBlank() && !company.isNullOrBlank())) {
+                        out[key] = signal
+                    }
+                }
+            }
+        }
+        return out.values.toList()
+    }
+
+    /** Un thread e' un gruppo WhatsApp quando l'esportazione contiene piu' mittenti distinti. */
+    private suspend fun buildThreadSignals(): List<ThreadSignal> {
+        val messages = runCatching { runtime.vault.observeMessages().first() }.getOrDefault(emptyList())
+        if (messages.isEmpty()) return emptyList()
+        val weekAgo = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+        return messages.groupBy { it.threadKey }.map { (threadKey, rows) ->
+            val title = rows.firstOrNull { it.threadTitle.isNotBlank() }?.threadTitle ?: threadKey
+            val senders = rows.mapNotNull { it.sender?.trim()?.takeIf(String::isNotEmpty) }.distinct()
+            val recentDays = rows.asSequence()
+                .filter { it.sentAtEpochMs >= weekAgo }
+                .map {
+                    java.time.Instant.ofEpochMilli(it.sentAtEpochMs)
+                        .atZone(java.time.ZoneId.systemDefault())
+                        .toLocalDate()
+                }
+                .distinct()
+                .count()
+            ThreadSignal(
+                threadKey = threadKey,
+                threadTitle = title,
+                messageCount = rows.size,
+                isWhatsAppGroup = threadKey.startsWith("wa:") && senders.size > 1,
+                recentDaysActive = recentDays,
+            )
+        }
+    }
+
+    // ------------------------------------------------------------- DISPOSITIVI
+
+    /** Legge i dispositivi dal worker con la sessione cloud; senza token non fa alcuna chiamata. */
+    fun refreshDevices() {
+        val token = currentCloudSessionToken()
+        if (token.isNullOrBlank()) {
+            _message.value = "Accedi con Google nella scheda Cloud per vedere i dispositivi."
+            return
+        }
+        val deviceId = CloudPrefs(appContext).deviceId
+        viewModelScope.launch {
+            SyncApiClient(BuildConfig.API_BASE_URL, token).devices(deviceId)
+                .onSuccess { rows ->
+                    _devices.value = rows.map { wire ->
+                        DeviceItemUi(
+                            id = wire.id,
+                            platform = wire.platform,
+                            appVersion = wire.appVersion,
+                            lastSeenAt = wire.lastSeenAt,
+                            current = wire.current,
+                            revoked = wire.revoked,
+                        )
+                    }
+                }
+                .onFailure { _message.value = "Dispositivi non disponibili: ${it.message}" }
+        }
+    }
+
+    fun revokeDevice(id: String) {
+        val token = currentCloudSessionToken()
+        if (token.isNullOrBlank()) {
+            _message.value = "Accedi con Google nella scheda Cloud per revocare un dispositivo."
+            return
+        }
+        viewModelScope.launch {
+            SyncApiClient(BuildConfig.API_BASE_URL, token).revokeDevice(id)
+                .onSuccess {
+                    _message.value = "Dispositivo revocato"
+                    refreshDevices()
+                }
+                .onFailure { _message.value = "Revoca non riuscita: ${it.message}" }
+        }
+    }
+
+    fun deleteAccount() {
+        val token = currentCloudSessionToken()
+        if (token.isNullOrBlank()) {
+            _message.value = "Accedi con Google nella scheda Cloud per cancellare l'account."
+            return
+        }
+        viewModelScope.launch {
+            SyncApiClient(BuildConfig.API_BASE_URL, token).deleteAccount()
+                .onSuccess {
+                    _devices.value = emptyList()
+                    _message.value = "Account eliminato: rimozione dati entro 30 giorni."
+                }
+                .onFailure { _message.value = "Cancellazione non riuscita: ${it.message}" }
+        }
+    }
+
     // ------------------------------------------------------------- CLOUD
 
     val cloudState: StateFlow<CloudBackupCoordinator.State> = CloudRuntime.coordinator.state
@@ -664,7 +901,9 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
         _cloudTrialInviteVisible.value = false
     }
 
-    private suspend fun loadContactsInternal() {        _contacts.value = runCatching { runtime.directory.contacts() }.getOrDefault(emptyList())
+    private suspend fun loadContactsInternal() {
+        _contactsPermissionGranted.value = hasContactsPermission()
+        _contacts.value = runCatching { runtime.directory.contacts() }.getOrDefault(emptyList())
         _contactsLoaded.value = true
     }
 }

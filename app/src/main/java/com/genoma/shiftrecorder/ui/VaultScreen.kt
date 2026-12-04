@@ -34,8 +34,10 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.DarkMode
@@ -82,6 +84,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -134,6 +137,8 @@ fun VaultScreen(
     onOpenGuide: () -> Unit = {},
     onOpenLive: () -> Unit = {},
     onOpenFolders: () -> Unit = {},
+    onOpenGroups: () -> Unit = {},
+    onOpenDevices: () -> Unit = {},
     isDark: Boolean = true,
     onToggleTheme: () -> Unit = {},
     optionalMissing: List<String> = emptyList(),
@@ -271,6 +276,8 @@ fun VaultScreen(
             onOpenArchive = { archiveOpen = true },
             onOpenGuide = onOpenGuide,
             onOpenLive = onOpenLive,
+            onOpenGroups = onOpenGroups,
+            onOpenDevices = onOpenDevices,
             onOpenMessages = { messagesOpen = true; messagesDay = null },
             labelFilter = labelFilter,
             onLabelFilter = { labelFilter = it },
@@ -303,6 +310,8 @@ private fun CalendarHome(
     onOpenArchive: () -> Unit,
     onOpenGuide: () -> Unit,
     onOpenLive: () -> Unit,
+    onOpenGroups: () -> Unit,
+    onOpenDevices: () -> Unit,
     onOpenMessages: () -> Unit,
     labelFilter: String?,
     onLabelFilter: (String?) -> Unit,
@@ -417,6 +426,26 @@ private fun CalendarHome(
         }
 
         item { LiveEntryCard(onOpen = onOpenLive) }
+
+        item {
+            EntryCard(
+                title = "Gruppi",
+                hint = "Lavoro, famiglia, amici: proposte locali con conferma una tantum",
+                icon = Icons.Rounded.Group,
+                testTag = "open_groups",
+                onClick = onOpenGroups,
+            )
+        }
+
+        item {
+            EntryCard(
+                title = "Dispositivi",
+                hint = "Fino a 3 attivi: revoca e cancellazione account",
+                icon = Icons.Rounded.Devices,
+                testTag = "open_devices",
+                onClick = onOpenDevices,
+            )
+        }
 
         // Avviso permanente: finche' manca un flusso, il Testimone non salva tutto.
         item { CompletenessBanner(completeness, onOpenCompleteness) }
@@ -1783,6 +1812,51 @@ private fun LiveEntryCard(onOpen: () -> Unit) {
                 )
                 Text(
                     stringResource(R.string.live_entry_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun EntryCard(
+    title: String,
+    hint: String,
+    icon: ImageVector,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().testTag(testTag),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = hint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

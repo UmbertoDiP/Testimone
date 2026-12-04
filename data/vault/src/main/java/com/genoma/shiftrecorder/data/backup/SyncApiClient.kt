@@ -1,9 +1,12 @@
 package com.genoma.shiftrecorder.data.backup
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 data class SyncOpWire(
     val id: String,
@@ -27,6 +30,15 @@ data class SyncPullResult(
     val serverSeq: Long,
     val hasMore: Boolean,
     val ops: List<SyncOpWire>,
+)
+
+data class DeviceWire(
+    val id: String,
+    val platform: String,
+    val appVersion: String?,
+    val lastSeenAt: String?,
+    val revoked: Boolean,
+    val current: Boolean,
 )
 
 /**
@@ -120,5 +132,96 @@ class SyncApiClient(
             ops = ops,
         )
     }
+
+    /** Dispositivi dell'account corrente: `current` marca quello di questa installazione. */
+    suspend fun devices(currentDeviceId: String?): Result<List<DeviceWire>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val device = currentDeviceId?.trim()?.takeIf { it.isNotEmpty() }
+            val suffix = if (device == null) "" else "?device=" + encode(device)
+            val conn = (URL("${baseUrl.trimEnd('/')}/api/my/devices$suffix").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("Authorization", "Bearer $bearerToken")
+                setRequestProperty("Accept", "application/json")
+                connectTimeout = 12_000
+                readTimeout = 15_000
+            }
+            val code = conn.responseCode
+            val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = JSONObject(text)
+            if (code !in 200..299 || !json.optBoolean("ok", false)) {
+                throw IllegalStateException(errorCode(json, code) + ": " + errorReason(json))
+            }
+            val arr = json.optJSONArray("devices") ?: JSONArray()
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val row = arr.getJSONObject(i)
+                    add(
+                        DeviceWire(
+                            id = row.getString("id"),
+                            platform = row.optString("platform", "android"),
+                            appVersion = row.optString("appVersion").ifBlank { null },
+                            lastSeenAt = row.optString("lastSeenAt").ifBlank { null },
+                            revoked = row.optBoolean("revoked", false),
+                            current = row.optBoolean("current", false),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /** Revoca un dispositivo: da quel momento scrive in sola lettura. */
+    suspend fun revokeDevice(deviceId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val conn = (URL("${baseUrl.trimEnd('/')}/api/my/devices/${encode(deviceId)}/revoke").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Authorization", "Bearer $bearerToken")
+                setRequestProperty("Accept", "application/json")
+                connectTimeout = 12_000
+                readTimeout = 15_000
+            }
+            val code = conn.responseCode
+            val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = JSONObject(text)
+            if (code !in 200..299 || !json.optBoolean("ok", false)) {
+                throw IllegalStateException(errorCode(json, code) + ": " + errorReason(json))
+            }
+        }
+    }
+
+    /** Cancellazione account soft-delete: conferma scritta obbligatoria nel body. */
+    suspend fun deleteAccount(): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val body = JSONObject().put("confirm", "DELETE").toString()
+            val conn = (URL("${baseUrl.trimEnd('/')}/api/my/account").openConnection() as HttpURLConnection).apply {
+                requestMethod = "DELETE"
+                doOutput = true
+                setRequestProperty("Authorization", "Bearer $bearerToken")
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Accept", "application/json")
+                connectTimeout = 12_000
+                readTimeout = 15_000
+            }
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = JSONObject(text)
+            if (code !in 200..299 || !json.optBoolean("ok", false)) {
+                throw IllegalStateException(errorCode(json, code) + ": " + errorReason(json))
+            }
+        }
+    }
+
+    private fun errorCode(json: JSONObject, httpCode: Int): String =
+        json.optString("code").ifBlank { "http_$httpCode" }
+
+    private fun errorReason(json: JSONObject): String =
+        json.optString("reason").ifBlank { "richiesta fallita" }
+
+    private fun encode(value: String): String =
+        URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 }
 

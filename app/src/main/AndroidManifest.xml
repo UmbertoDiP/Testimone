@@ -3,6 +3,8 @@
 
     <!-- SMS: solo per importare i messaggi dei contatti scelti, su richiesta esplicita. -->
     <uses-permission android:name="android.permission.READ_SMS" />
+    <!-- Rubrica: solo per l'analisi locale dei gruppi, su richiesta esplicita. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- La telefono e' opzionale: senza il tag il prodotto non si installa su ChromeOS. -->
     <uses-feature
         android:name="android.hardware.telephony"
