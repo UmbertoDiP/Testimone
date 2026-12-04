@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Regola 191 (Guardia hard solo chiamate in ENTRATA):
+         Nessun permesso CALL_PHONE / PROCESS_OUTGOING_CALLS ne' intent ACTION_CALL/ACTION_DIAL
+         sono ammessi nel manifest o nel codice del prodotto. -->
+
     <!-- SMS: solo per importare i messaggi dei contatti scelti, su richiesta esplicita. -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <!-- Rubrica: solo per l'analisi locale dei gruppi, su richiesta esplicita. -->

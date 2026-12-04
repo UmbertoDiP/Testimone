@@ -28,7 +28,8 @@ enum class ActiveKind { SIM, VOIP, AMBIENT }
  * Orchestratore del turno: decide quando registrare, con quale motore, e scrive nel vault.
  *
  * Regole:
- *  - si registra solo con turno attivo e PIN sbloccato;
+ *  - si registra solo con turno attivo e PIN sbloccato (o chiamata in entrata per R-888);
+ *  - Regola 191: la cattura SIM e' consentita ESCLUSIVAMENTE per chiamate in entrata;
  *  - la chiamata SIM prevale su tutto, il VoIP e' un ingresso separato, l'ambientale e' manuale;
  *  - se il motore cambia a meta' (failover) i segmenti restano legati alla stessa sessione.
  */
@@ -58,6 +59,10 @@ class RecordingCoordinator(
     private var activeContactSource: String? = null
 
     private var lastEvent: String? = null
+
+    // Traccia se la chiamata SIM corrente e' transitata da RINGING (Regola 191).
+    @Volatile
+    private var simRingingObserved: Boolean = false
 
     // Registratore libero: un gruppo lega le parti della stessa conversazione.
     private var liveGroupId: String? = null
@@ -243,8 +248,28 @@ class RecordingCoordinator(
     }
 
     private fun onSimPhase(phase: SimCallPhase) {
+        if (phase == SimCallPhase.RINGING) {
+            simRingingObserved = true
+            refreshState()
+            return
+        }
         refreshState()
         if (phase == SimCallPhase.OFFHOOK) {
+            val meta = signals.meta.value
+            val isInbound = InboundOnlyGuard.isInboundCallAllowed(
+                sawRinging = simRingingObserved,
+                callLogType = null,
+                callTypeLabel = meta.callType,
+            )
+            if (!isInbound) {
+                android.util.Log.w(
+                    "ShiftCoordinator",
+                    "Regola 191: chiamata non in entrata rifiutata (sawRinging=$simRingingObserved callType=${meta.callType})",
+                )
+                lastEvent = "Chiamata in uscita ignorata (solo entrata)"
+                refreshState()
+                return
+            }
             if (!canAutoRecord()) {
                 // Osservabilita' (R-888): se una chiamata in entrata non si innesta, si dice perche'.
                 android.util.Log.i(
@@ -265,8 +290,11 @@ class RecordingCoordinator(
                     refreshState()
                 }
             }
-        } else if (phase == SimCallPhase.IDLE && activeKind == ActiveKind.SIM) {
-            scope.launch { sessionLock.withLock { finish("Chiamata terminata", shiftId ?: "manual") } }
+        } else if (phase == SimCallPhase.IDLE) {
+            simRingingObserved = false
+            if (activeKind == ActiveKind.SIM) {
+                scope.launch { sessionLock.withLock { finish("Chiamata terminata", shiftId ?: "manual") } }
+            }
         }
     }
 
@@ -299,6 +327,22 @@ class RecordingCoordinator(
 
     private suspend fun begin(kind: ActiveKind, number: String?, contact: String?, contactSource: String): EngineStart.Started? {
         if (activeSessionId != null) return null
+
+        // Guardia hard Regola 191: mai avviare cattura SIM se non e' confermata chiamata in entrata.
+        if (kind == ActiveKind.SIM) {
+            val meta = signals.meta.value
+            val allowed = InboundOnlyGuard.isInboundCallAllowed(
+                sawRinging = simRingingObserved,
+                callLogType = null,
+                callTypeLabel = meta.callType,
+            )
+            if (!allowed) {
+                android.util.Log.w("ShiftCoordinator", "Regola 191: begin(SIM) bloccato per chiamata non in entrata")
+                lastEvent = "Chiamata in uscita bloccata (Regola 191)"
+                refreshState()
+                return null
+            }
+        }
 
         val sessionId = UUID.randomUUID().toString()
         val directory = File(appContext.filesDir, "recordings").apply { mkdirs() }

@@ -8,6 +8,7 @@
 //   rimozione blob R2 entro 30 giorni, diritto all'oblio su metadati/gruppi/contatti.
 
 export const MAX_ACTIVE_DEVICES = 3;
+const ACCOUNT_ID_RE = /^[A-Za-z0-9._:@-]{1,128}$/;
 
 export function pseudonymFor(accountId) {
   const s = String(accountId || 'anon');
@@ -17,6 +18,101 @@ export function pseudonymFor(accountId) {
     h = Math.imul(h, 16777619);
   }
   return 'usr_' + (h >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * Risolve lo scope effettivo di una richiesta:
+ * - senza header `X-Account-Scope` -> resta sul subject autenticato.
+ * - con header `X-Account-Scope` -> consentito SOLO se role === 'admin', altrimenti 403 `scope_forbidden`.
+ */
+export function resolveAccountScope(actor, requestedScope) {
+  const actorSub = String((actor && actor.subject) || '').trim();
+  const role = (actor && actor.role) || 'user';
+  const raw = requestedScope == null ? '' : String(requestedScope).trim();
+  if (!raw || raw === actorSub) {
+    return { ok: true, effectiveSubject: actorSub, switched: false };
+  }
+  if (role !== 'admin') {
+    return {
+      ok: false,
+      status: 403,
+      code: 'scope_forbidden',
+      reason: 'cambio scope riservato solo agli amministratori',
+    };
+  }
+  if (!ACCOUNT_ID_RE.test(raw)) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'invalid_account_scope',
+      reason: 'identificativo account non valido',
+    };
+  }
+  return { ok: true, effectiveSubject: raw, switched: true };
+}
+
+/**
+ * Registra un evento di audit (solo pseudonimi e metadati tecnici, mai PII o contenuti).
+ * Se la tabella `account_audit` non esiste ancora su una migrazione vecchia, non blocca il flusso.
+ */
+export async function recordAccountAudit(env, entry = {}) {
+  if (!env || !env.DB || typeof env.DB.prepare !== 'function') return { ok: false };
+  const actorSub = String(entry.actorSub || '').trim();
+  const targetSub = String(entry.targetSub || actorSub).trim();
+  if (!actorSub || !targetSub) return { ok: false };
+  const action = String(entry.action || 'unknown').slice(0, 64);
+  const route = String(entry.route || '').slice(0, 128);
+  const detail = String(entry.detail || '').slice(0, 240);
+  const id = 'aud_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  try {
+    await env.DB.prepare(
+      "INSERT INTO account_audit (id, actor_id, target_account_id, actor_pseudonym, target_pseudonym, action, route, detail, created_at) "
+      + "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, datetime('now'))",
+    ).bind(
+      id,
+      actorSub,
+      targetSub,
+      pseudonymFor(actorSub),
+      pseudonymFor(targetSub),
+      action,
+      route,
+      detail,
+    ).run();
+    return { ok: true, id };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function listAccountAudit(env, targetAccountId = null, limit = 100) {
+  if (!env || !env.DB || typeof env.DB.prepare !== 'function') {
+    return { status: 503, body: { ok: false, code: 'db_missing', reason: 'binding D1 assente' } };
+  }
+  const lim = Math.max(1, Math.min(250, Number(limit) || 100));
+  try {
+    const stmt = targetAccountId
+      ? env.DB.prepare(
+        'SELECT id, actor_pseudonym, target_pseudonym, action, route, detail, created_at '
+        + 'FROM account_audit WHERE target_account_id = ?1 ORDER BY created_at DESC LIMIT ?2',
+      ).bind(targetAccountId, lim)
+      : env.DB.prepare(
+        'SELECT id, actor_pseudonym, target_pseudonym, action, route, detail, created_at '
+        + 'FROM account_audit ORDER BY created_at DESC LIMIT ?1',
+      ).bind(lim);
+    const res = await stmt.all();
+    const rows = ((res && res.results) || []).map((r) => ({
+      id: r.id,
+      actor: r.actor_pseudonym,
+      target: r.target_pseudonym,
+      action: r.action,
+      route: r.route || null,
+      detail: r.detail || null,
+      at: r.created_at || null,
+    }));
+    return { status: 200, body: { ok: true, rows } };
+  } catch (e) {
+    return { status: 200, body: { ok: true, rows: [], note: 'audit_table_unavailable' } };
+  }
 }
 
 /**
@@ -64,6 +160,7 @@ export async function listAdminUsers(env, maskEmailFn) {
       const bkp = backupsByAcc.get(r.id) || { count: 0, bytes: 0 };
       const masked = typeof maskEmailFn === 'function' ? maskEmailFn(r.email) : 'u***@***';
       return {
+        id: r.id,
         pseudonym: pseudonymFor(r.id),
         user: masked,
         provider: r.provider || 'google',

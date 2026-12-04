@@ -1,5 +1,6 @@
 // EXPORT PERIODO — ZIP (store, nessuna compressione) dei backup CIFRATI in un intervallo + manifest
-// SHA-256. Questo modulo non decifra nulla: i byte restano ciphertext (zero-knowledge, regole 36/39/94).
+// SHA-256 + proof OpenTimestamps (.ots) opzionale. Questo modulo non decifra nulla: i byte restano
+// ciphertext (zero-knowledge, regole 36/39/94).
 //
 // Perche' esiste: la toolbar del calendario ha "Esporta periodo" (giorno/settimana/mese/anno/
 // intervallo) con filtri opzionali per fonte (`source`: all|calls|whatsapp) e tipo (`type`:
@@ -9,6 +10,8 @@
 // ZIP "store": nessuna dipendenza, nessun livello di compressione (i ciphertext sono gia' casuali e non
 // comprimibili). CRC32 obbligatorio per contratto ZIP; SHA-256 nel manifest preso dal metadato D1
 // (mai ricalcolato sui byte se il D1 lo dichiara: e' la stessa impronta salvata all'upload).
+
+import { stampManifestOts, buildOtsVerificationReadme } from './ots.js';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DEFAULT_MAX_BYTES = 64 * 1024 * 1024;
@@ -396,7 +399,27 @@ export async function panelExport(
     totalBytes: total,
     entries: manifest,
   };
-  files.push({ name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify(doc, null, 2)) });
+  const enc = new TextEncoder();
+  const manifestBytes = enc.encode(JSON.stringify(doc, null, 2));
+  files.push({ name: 'manifest.json', data: manifestBytes });
+
+  const ots = await stampManifestOts(manifestBytes, env);
+  files.push({ name: 'manifest.json.sha256', data: enc.encode(`${ots.digestHex}  manifest.json\n`) });
+  if (ots.ok && ots.otsBytes) {
+    files.push({ name: 'manifest.json.ots', data: ots.otsBytes });
+  }
+  files.push({
+    name: 'VERIFICA-OPENTIMESTAMPS.txt',
+    data: enc.encode(
+      buildOtsVerificationReadme({
+        manifestEntry: 'manifest.json',
+        otsEntry: 'manifest.json.ots',
+        digestHex: ots.digestHex,
+        status: ots.status,
+        calendarUrl: ots.calendarUrl,
+      }),
+    ),
+  });
 
   const filterSuffix = (norm.source === 'all' && norm.type === 'all')
     ? ''
@@ -409,9 +432,12 @@ export async function panelExport(
     headers: {
       'content-type': 'application/zip',
       'content-disposition': `attachment; filename="testimone-backup-${a}_${b}${filterSuffix}.zip"`,
+      'x-manifest-sha256': ots.digestHex,
+      'x-ots-status': ots.status,
       'cache-control': 'no-store',
       'access-control-allow-origin': '*',
       'access-control-allow-headers': 'authorization,content-type',
+      'access-control-expose-headers': 'content-disposition,x-manifest-sha256,x-ots-status',
     },
   };
 }

@@ -90,7 +90,8 @@ data class ExportFilter(
 
 /**
  * Export del vault verso un archivio ZIP autosufficiente:
- * CSV (foglio di calcolo), JSON (integrazione), manifest con gli hash e audio/media originali.
+ * CSV (foglio di calcolo), JSON (integrazione), manifest con gli hash, proof OpenTimestamps (.ots)
+ * opzionale sul digest SHA-256 del manifest e audio/media originali.
  */
 object ExportPackager {
 
@@ -105,6 +106,9 @@ object ExportPackager {
         messages: List<MessageEntity> = emptyList(),
         batches: List<ImportBatchEntity> = emptyList(),
         filter: ExportFilter = ExportFilter.DEFAULT_FILTER,
+        enableOpenTimestamps: Boolean = true,
+        otsCalendars: List<String> = OpenTimestampsProver.DEFAULT_CALENDARS,
+        otsTransport: ((calendarUrl: String, digest32: ByteArray) -> ByteArray?)? = null,
     ): File {
         outputDir.mkdirs()
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
@@ -135,15 +139,45 @@ object ExportPackager {
                 if (includeJson) putText(zip, "messages.json", messagesJson(filteredMessages))
             }
             if (includeManifest) {
+                val manifestJson = manifest(
+                    records = filteredRecords,
+                    includeAudio = packMedia,
+                    messages = filteredMessages,
+                    batches = filteredBatches,
+                    filter = filter,
+                )
+                val manifestBytes = manifestJson.toByteArray(Charsets.UTF_8)
+                putBytes(zip, "manifest.json", manifestBytes)
+
+                val digestHex = OpenTimestampsProver.sha256Hex(manifestBytes)
+                putText(zip, "manifest.json.sha256", "$digestHex  manifest.json\n")
+
+                val otsResult = if (enableOpenTimestamps) {
+                    OpenTimestampsProver.stamp(
+                        manifestBytes = manifestBytes,
+                        calendars = otsCalendars,
+                        transport = otsTransport,
+                    )
+                } else {
+                    OpenTimestampsProver.StampResult(
+                        ok = false,
+                        digestHex = digestHex,
+                        status = "disabled",
+                        reason = "opentimestamps disabilitato",
+                    )
+                }
+                if (otsResult.ok && otsResult.otsBytes != null) {
+                    putBytes(zip, "manifest.json.ots", otsResult.otsBytes)
+                }
                 putText(
                     zip,
-                    "manifest.json",
-                    manifest(
-                        records = filteredRecords,
-                        includeAudio = packMedia,
-                        messages = filteredMessages,
-                        batches = filteredBatches,
-                        filter = filter,
+                    "VERIFICA-OPENTIMESTAMPS.txt",
+                    OpenTimestampsProver.verificationReadme(
+                        manifestEntry = "manifest.json",
+                        otsEntry = "manifest.json.ots",
+                        digestHex = digestHex,
+                        status = otsResult.status,
+                        calendarUrl = otsResult.calendarUrl,
                     ),
                 )
             }
@@ -372,12 +406,15 @@ object ExportPackager {
     }
 
     private fun putText(zip: ZipOutputStream, name: String, content: String) {
+        putBytes(zip, name, content.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun putBytes(zip: ZipOutputStream, name: String, bytes: ByteArray) {
         zip.putNextEntry(ZipEntry(name))
-        zip.write(content.toByteArray(Charsets.UTF_8))
+        zip.write(bytes)
         zip.closeEntry()
     }
 
     private fun isoDateTime(epochMs: Long): String =
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date(epochMs))
 }
-

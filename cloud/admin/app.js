@@ -27,11 +27,18 @@ import { purchase, resumePurchase, ACTION } from './vendor/genoma-purchase/engin
 // rewrite cross-origin di Pages che possa servire l'HTML al posto del JSON.
 const API_ORIGIN = 'https://testimone-api.dipuortoumberto.workers.dev';
 const STATE_URL = API_ORIGIN + '/api/state';
+const MY_STATE_URL = API_ORIGIN + '/api/my/state';
 const AUTH_URL = API_ORIGIN + '/api/auth/google';
+const ADMIN_USERS_URL = API_ORIGIN + '/api/admin/users';
+const ADMIN_SWITCH_URL = API_ORIGIN + '/api/admin/switch';
+const ADMIN_AUDIT_URL = API_ORIGIN + '/api/admin/audit';
 const RETENTION_URL = API_ORIGIN + '/api/retention/history';
 const ENTITLEMENTS_URL = API_ORIGIN + '/api/my/entitlements';
 const CHECKOUT_URL = API_ORIGIN + '/api/coins/checkout';
-const PROFILE_KEY = 'testimone-profile';const REFRESH_MS = 60 * 1000;
+const PROFILE_KEY = 'testimone-profile';
+const ROLE_KEY = 'testimone-role';
+const SCOPE_KEY = 'testimone-account-scope';
+const REFRESH_MS = 60 * 1000;
 const HEALTH_LABEL = { ok: 'tutto ok', warn: 'attenzione', critical: 'critico', unknown: 'non so' };
 const el = (id) => document.getElementById(id);
 
@@ -47,6 +54,10 @@ let demoMode = false;
 let lastReason = null;
 let chromeMounted = false;
 let session = null;
+let sessionRole = 'user';
+let activeAccountScope = null;
+let adminAccountsCache = [];
+let recentAuditRows = [];
 let profile = null;
 let panelStarted = false;
 // STATO DEL CALENDARIO (persistente tra i refresh): mese visualizzato (`YYYY-MM`), giorno selezionato
@@ -215,9 +226,10 @@ async function refresh() {
       render(fixtureSnapshot(), { demo: true, reason: 'file aperto in locale (nessuna API)' });
       return;
     }
-    const headers = { accept: 'application/json' };
-    if (session) headers.authorization = 'Bearer ' + session;
-    const res = await fetch(STATE_URL, { headers, cache: 'no-store' });
+    const headers = authHeaders({ accept: 'application/json' });
+    const useMyScope = sessionRole !== 'admin' || Boolean(activeAccountScope);
+    const targetUrl = useMyScope ? MY_STATE_URL : STATE_URL;
+    const res = await fetch(targetUrl, { headers, cache: 'no-store' });
     let data = null;
     try { data = await res.json(); } catch { data = null; }
     if (res.status === 401 || res.status === 403) {
@@ -290,11 +302,15 @@ async function refresh() {
           data = { ...data, sections: secs };
         }
       } catch { /* entitlements opzionale in caso di errore rete */ }
+      if (sessionRole === 'admin') {
+        await loadAdminSwitchMetadata(headers);
+      }
     }
     if (session && activeTab === 'messaggi') {
       data = await enrichMessagesSection(data, headers);
     }
-    render(data, { demo: !!data.fixture, reason: null });  } catch (e) {
+    render(data, { demo: !!data.fixture, reason: null });
+    renderAccountSwitcher();  } catch (e) {
     render(fixtureSnapshot(), { demo: true, reason: 'rete: ' + String((e && e.message) || e) });
   } finally {
     inFlight = false;
@@ -451,8 +467,112 @@ function renderAvatarBadge() {
   }
 }
 
+function loadRole() {
+  try { return sessionStorage.getItem(ROLE_KEY) || 'user'; } catch { return 'user'; }
+}
+
+function saveRole(r) {
+  sessionRole = r === 'admin' ? 'admin' : 'user';
+  try { sessionStorage.setItem(ROLE_KEY, sessionRole); } catch { /* ignore */ }
+}
+
+function loadAccountScope() {
+  try { return sessionStorage.getItem(SCOPE_KEY) || null; } catch { return null; }
+}
+
+function saveAccountScope(sub) {
+  activeAccountScope = sub && String(sub).trim() ? String(sub).trim() : null;
+  try {
+    if (activeAccountScope) sessionStorage.setItem(SCOPE_KEY, activeAccountScope);
+    else sessionStorage.removeItem(SCOPE_KEY);
+  } catch { /* ignore */ }
+}
+
+function authHeaders(extra = {}) {
+  const h = { ...extra };
+  if (session) h.authorization = 'Bearer ' + session;
+  if (sessionRole === 'admin' && activeAccountScope) {
+    h['x-account-scope'] = activeAccountScope;
+  }
+  return h;
+}
+
+async function loadAdminSwitchMetadata(baseHeaders) {
+  if (sessionRole !== 'admin' || !session) return;
+  const adminOnlyHeaders = { accept: 'application/json', authorization: 'Bearer ' + session };
+  try {
+    const [uRes, aRes] = await Promise.all([
+      fetch(ADMIN_USERS_URL, { headers: adminOnlyHeaders, cache: 'no-store' }),
+      fetch(ADMIN_AUDIT_URL + '?limit=15', { headers: adminOnlyHeaders, cache: 'no-store' }),
+    ]);
+    const uJson = await uRes.json().catch(() => null);
+    if (uRes.ok && uJson && Array.isArray(uJson.rows)) {
+      adminAccountsCache = uJson.rows;
+    }
+    const aJson = await aRes.json().catch(() => null);
+    if (aRes.ok && aJson && Array.isArray(aJson.rows)) {
+      recentAuditRows = aJson.rows;
+    }
+  } catch { /* metadata switch opzionali */ }
+}
+
+function renderAccountSwitcher() {
+  const actions = document.querySelector('.top-actions');
+  if (!actions) return;
+  let host = el('account-switcher');
+  if (sessionRole !== 'admin') {
+    if (host) host.remove();
+    return;
+  }
+  if (!host) {
+    host = document.createElement('span');
+    host.id = 'account-switcher';
+    host.className = 'account-switcher';
+    actions.prepend(host);
+  }
+  const options = ['<option value="">Vista Admin (globale)</option>'];
+  for (const row of adminAccountsCache) {
+    if (!row || !row.id) continue;
+    const selected = activeAccountScope === row.id ? ' selected' : '';
+    const label = (row.pseudonym || row.id) + ' (' + (row.user || 'n/d') + ')';
+    options.push(`<option value="${escapeHtml(row.id)}"${selected}>${escapeHtml(label)}</option>`);
+  }
+  const auditCount = recentAuditRows.length;
+  host.innerHTML = `<label class="small muted" for="account-scope-select">Scope:</label>`
+    + `<select id="account-scope-select" data-account-switch aria-label="Switch account admin">${options.join('')}</select>`
+    + (auditCount ? `<span class="badge" title="Eventi audit registrati">audit:${auditCount}</span>` : '');
+}
+
+async function switchAdminAccountScope(nextAccountId) {
+  if (sessionRole !== 'admin' || !session) return;
+  lockVaultMemory();
+  calData = { days: [], backups: [] };
+  calState.selected = null;
+  const target = nextAccountId && String(nextAccountId).trim() ? String(nextAccountId).trim() : null;
+  try {
+    const res = await fetch(ADMIN_SWITCH_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + session },
+      body: JSON.stringify({ accountId: target }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || !data.ok) {
+      saveAccountScope(null);
+    } else {
+      saveAccountScope(data.switched ? data.accountId : null);
+    }
+  } catch {
+    saveAccountScope(target);
+  }
+  await refresh();
+}
+
 function dropSession() {
   session = null;
+  saveRole('user');
+  saveAccountScope(null);
+  adminAccountsCache = [];
+  recentAuditRows = [];
   saveProfile(null);
   try { sessionStorage.removeItem(SESSION_KEY); } catch { /* nulla da fare */ }
 }
@@ -509,6 +629,8 @@ async function onCredential(resp) {
     }
     session = data.session;
     saveSession(session);
+    saveRole(data.role || 'user');
+    saveAccountScope(null);
     saveProfile({ name: data.name || '', picture: data.picture || '' });
     startPanel();
     await tryResumePurchase();  } catch (e) {
@@ -732,8 +854,9 @@ async function runCalExport() {
       source,
       type,
     });
-    const res = await fetch(API_ORIGIN + '/api/export?' + qs.toString(), {
-      headers: session ? { authorization: 'Bearer ' + session } : {},
+    const exportEndpoint = (sessionRole !== 'admin' || Boolean(activeAccountScope)) ? '/api/my/export?' : '/api/export?';
+    const res = await fetch(API_ORIGIN + exportEndpoint + qs.toString(), {
+      headers: authHeaders(),
       cache: 'no-store',
     });
     if (!res.ok) {
@@ -770,8 +893,11 @@ async function downloadBackup(id, btn) {
   if (!id) return;
   if (btn) btn.disabled = true;
   try {
-    const res = await fetch(API_ORIGIN + '/api/backups/' + encodeURIComponent(id) + '/blob', {
-      headers: session ? { authorization: 'Bearer ' + session } : {},
+    const blobEndpoint = (sessionRole !== 'admin' || Boolean(activeAccountScope))
+      ? '/api/my/backups/' + encodeURIComponent(id) + '/blob'
+      : '/api/backups/' + encodeURIComponent(id) + '/blob';
+    const res = await fetch(API_ORIGIN + blobEndpoint, {
+      headers: authHeaders(),
       cache: 'no-store',
     });
     if (!res.ok) {
@@ -1105,8 +1231,7 @@ async function handleUnlockVault() {
     messagesRerender();
     return;
   }
-  const headers = { accept: 'application/json' };
-  if (session) headers.authorization = 'Bearer ' + session;
+  const headers = authHeaders({ accept: 'application/json' });
   try {
     const listRes = await fetch(API_ORIGIN + '/api/my/backups', { headers, cache: 'no-store' });
     const listJson = await listRes.json().catch(() => null);
@@ -1151,8 +1276,7 @@ async function handlePlayMessageMedia(itemId) {
     return;
   }
 
-  const headers = { accept: 'application/octet-stream' };
-  if (session) headers.authorization = 'Bearer ' + session;
+  const headers = authHeaders({ accept: 'application/octet-stream' });
 
   try {
     const entry = item.manifestEntry || (item.backupRow ? {
@@ -1237,9 +1361,16 @@ function wireMessages() {
 
 function init() {
   session = loadSession();
+  sessionRole = loadRole();
+  activeAccountScope = sessionRole === 'admin' ? loadAccountScope() : null;
   profile = loadProfile();
   wireCalendar();
   wireMessages();
+  document.addEventListener('change', (e) => {
+    const sel = e.target && e.target.matches ? (e.target.matches('[data-account-switch]') ? e.target : null) : null;
+    if (!sel) return;
+    switchAdminAccountScope(sel.value);
+  });
   document.addEventListener('click', (e) => {
     const buy = e.target && e.target.closest ? e.target.closest('[data-buy-plan]') : null;
     if (!buy) return;

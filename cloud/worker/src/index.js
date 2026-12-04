@@ -17,7 +17,7 @@ import { handleSyncPush, handleSyncPull } from './sync.js';
 import { listMyDevices, revokeMyDevice, touchDevice } from './devices.js';
 import { listMyGroups, upsertMyGroups, renameMyGroup, postTrackGroupDaily, queryGroupDaily } from './groups.js';
 import { runRetention, queryRetentionHistory, buildCleanerPanelData } from './retention.js';
-import { listAdminUsers, deleteMyAccount } from './users.js';
+import { listAdminUsers, deleteMyAccount, pseudonymFor, resolveAccountScope, recordAccountAudit, listAccountAudit } from './users.js';
 import { buildEntitlementsPayload } from './entitlements.js';
 import { consumeCoins, grantWelcomeCoinsOnce } from './coins.js';
 import { handleCheckoutPost, handleStripeWebhook } from './stripe.js';
@@ -263,10 +263,19 @@ export async function authGoogle(request, env = {}) {
   const iat = Math.floor(Date.now() / 1000);
   const exp = iat + 7 * 24 * 3600;
   const session = await signSession({ sub: v.subject, role, iat, exp, v: 1 }, secret);
+  await recordAccountAudit(env, {
+    actorSub: v.subject,
+    targetSub: v.subject,
+    action: 'auth_login',
+    route: '/api/auth/google',
+    detail: 'role=' + role,
+  });
   return {
     ok: true,
     session,
     role,
+    account_id: v.subject,
+    pseudonym: pseudonymFor(v.subject),
     expires_at: new Date(exp * 1000).toISOString(),
     email_masked: emailMasked,
     name: v.name || '',
@@ -313,8 +322,9 @@ async function requireAdmin(request, env = {}) {
   return { ok: true, subject: v.subject };
 }
 
-// Verifica un Bearer come ACCOUNT (sessione o ID token), non solo admin:
-// serve a chi carica il proprio backup, non al pannello.
+// Verifica un Bearer come ACCOUNT (sessione o ID token) e risolve lo scope effettivo.
+// Se l'admin passa l'header `X-Account-Scope`, lo scope diventa quello dell'account target
+// (solo per admin; un utente non-admin riceve 403 `scope_forbidden`).
 async function requireAccount(request, env = {}) {
   if (!env.SESSION_SECRET && !env.GOOGLE_CLIENT_ID) {
     return { ok: false, status: 501, code: 'auth_not_configured', reason: 'servono SESSION_SECRET o GOOGLE_CLIENT_ID' };
@@ -325,28 +335,44 @@ async function requireAccount(request, env = {}) {
     return { ok: false, status: 401, code: 'missing_token', reason: 'serve "Authorization: Bearer <sessione o id_token>"' };
   }
   const bearer = m[1].trim();
+  let actorSubject = '';
+  let role = 'user';
   if (bearer.split('.').length === 2) {
     if (!env.SESSION_SECRET) {
       return { ok: false, status: 501, code: 'session_not_configured', reason: 'SESSION_SECRET assente' };
     }
     const sess = await verifySession(bearer, env.SESSION_SECRET);
     if (!sess.ok) return { ok: false, status: 401, code: sess.code, reason: 'sessione non valida o scaduta' };
-    return { ok: true, subject: sess.payload.sub, role: sess.payload.role || 'user' };
+    actorSubject = sess.payload.sub;
+    role = sess.payload.role || 'user';
+  } else {
+    const v = await verifyGoogleIdToken(bearer, env);
+    if (!v.ok) return { ok: false, status: v.status || 401, code: v.code || 'invalid_token', reason: v.reason || 'token non valido' };
+    const subs = String(env.ADMIN_SUBS || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const emails = String(env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+    const isAdmin = (subs.length > 0 && subs.includes(v.subject))
+      || (emails.length > 0 && emails.includes(String(v.email || '').toLowerCase()));
+    actorSubject = v.subject;
+    role = isAdmin ? 'admin' : 'user';
   }
-  const v = await verifyGoogleIdToken(bearer, env);
-  if (!v.ok) return { ok: false, status: v.status || 401, code: v.code || 'invalid_token', reason: v.reason || 'token non valido' };
-  const subs = String(env.ADMIN_SUBS || '').split(',').map((s) => s.trim()).filter(Boolean);
-  const emails = String(env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  const isAdmin = (subs.length > 0 && subs.includes(v.subject))
-    || (emails.length > 0 && emails.includes(String(v.email || '').toLowerCase()));
-  return { ok: true, subject: v.subject, role: isAdmin ? 'admin' : 'user' };
+  const requestedScope = request.headers.get('x-account-scope');
+  const scope = resolveAccountScope({ subject: actorSubject, role }, requestedScope);
+  if (!scope.ok) return scope;
+  return {
+    ok: true,
+    actorSubject,
+    subject: scope.effectiveSubject,
+    role,
+    switched: scope.switched,
+  };
 }
 
-// Un backup e' leggibile solo dal suo proprietario; l'admin vede tutto (pannello).
+// Un backup e' leggibile solo dal suo proprietario nello scope attivo;
+// l'admin senza switch accede ai metadati/blob di servizio, con switch solo allo scope attivo.
 async function requireBlobAccess(request, env, id) {
   const gate = await requireAccount(request, env);
   if (!gate.ok) return gate;
-  if (gate.role === 'admin') return gate;
+  if (gate.role === 'admin' && !gate.switched) return gate;
   const row = await backupRow(env, id);
   if (!row) return { ok: false, status: 404, code: 'backup_not_found', reason: 'backup inesistente' };
   if (row.account_id !== gate.subject) {
@@ -409,6 +435,7 @@ export function health(env = {}) {
     : (stripeKey.startsWith('sk_live_') && !String(env.STRIPE_LIVE_PIN || '').trim()
       ? 'bloccato_live'
       : (stripeKey.startsWith('sk_test_') ? 'test' : 'live'));
+  const otsEnabled = String(env.OTS_ENABLED || '').trim().toLowerCase() !== 'false';
   // "operativo" richiede i due store: senza D1 o R2 il servizio non puo' fare il suo lavoro.
   const state = db && r2 ? 'operativo' : 'degradato';
   return {
@@ -422,6 +449,7 @@ export function health(env = {}) {
     authState,
     stripeState,
     stripeWebhookConfigured: Boolean(stripeWebhook),
+    openTimestamps: otsEnabled ? 'attivo' : 'disabilitato',
     note: authState === 'mancante' ? 'il gate admin non e configurato: /api/accounts, /api/backups e /api/state rispondono 501' : undefined,
     now: new Date().toISOString(),
   };
@@ -729,6 +757,8 @@ export async function myPanelState(env = {}, accountId, opts = {}) {
   return {
     ok: true,
     scope: 'my',
+    accountPseudonym: pseudonymFor(accountId),
+    switched: Boolean(opts.switched),
     role: opts.role || 'user',
     generatedAt: nowIso,
     audience: { filtered: true, role: opts.role || 'user' },
@@ -749,7 +779,11 @@ export async function myPanelState(env = {}, accountId, opts = {}) {
 // Backup: il ciphertext vive in R2, qui passano solo i byte cifrati. Nessun log del contenuto.
 
 function blobKey(row, id) {
-  return row && row.r2_key ? row.r2_key : 'backups/' + row.account_id + '/' + id + '.bin';
+  const expectedPrefix = 'backups/' + row.account_id + '/';
+  if (row && row.r2_key && String(row.r2_key).startsWith(expectedPrefix)) {
+    return row.r2_key;
+  }
+  return expectedPrefix + id + '.bin';
 }
 
 async function backupRow(env, id) {
@@ -768,10 +802,13 @@ export async function backupPut(request, env, id) {
     return { ok: false, status: 400, code: 'empty_body', reason: 'corpo vuoto' };
   }
   const key = blobKey(row, id);
+  if (!key.startsWith('backups/' + row.account_id + '/')) {
+    return { ok: false, status: 403, code: 'invalid_r2_scope', reason: 'prefisso R2 non coerente con account' };
+  }
   const sha = String(request.headers.get('x-backup-sha256') || '').toLowerCase();
   await env.BACKUPS.put(key, body, {
     httpMetadata: { contentType: 'application/octet-stream' },
-    customMetadata: sha ? { sha256: sha } : {},
+    customMetadata: { account_id: row.account_id, ...(sha ? { sha256: sha } : {}) },
   });
   await env.DB.prepare(
     "UPDATE backups SET bytes = ?, sha256 = COALESCE(NULLIF(?, ''), sha256), r2_key = ?, status = 'verified' WHERE id = ?",
@@ -895,16 +932,69 @@ export default {
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (request.method === 'POST') {
+      if (path === '/api/admin/switch') {
+        const gate = await requireAdmin(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        let body = null;
+        try { body = await request.json(); } catch { body = {}; }
+        const targetId = String((body && (body.accountId || body.account_id)) || '').trim();
+        if (!targetId) {
+          await recordAccountAudit(env, {
+            actorSub: gate.subject,
+            targetSub: gate.subject,
+            action: 'account_switch_reset',
+            route: '/api/admin/switch',
+            detail: 'return_to_admin',
+          });
+          return json({
+            ok: true,
+            switched: false,
+            targetPseudonym: pseudonymFor(gate.subject),
+            accountId: gate.subject,
+          });
+        }
+        const acc = await queryOne(
+          env,
+          'SELECT id, provider, email, status FROM accounts WHERE id = ?1 AND deleted_at IS NULL',
+          [targetId],
+        );
+        if (!acc.ok) return fail(502, 'account_lookup_failed', acc.reason);
+        if (!acc.row || !acc.row.id) return fail(404, 'account_not_found', 'account inesistente o eliminato');
+        await recordAccountAudit(env, {
+          actorSub: gate.subject,
+          targetSub: acc.row.id,
+          action: 'account_switch',
+          route: '/api/admin/switch',
+          detail: 'target=' + pseudonymFor(acc.row.id),
+        });
+        return json({
+          ok: true,
+          switched: acc.row.id !== gate.subject,
+          accountId: acc.row.id,
+          targetPseudonym: pseudonymFor(acc.row.id),
+          accountMasked: maskEmail(acc.row.email),
+          status: acc.row.status || 'active',
+        });
+      }
       if (path === '/api/backups') {
         const gate = await requireAccount(request, env);
         if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
         const r = await backupCreate(request, env, gate);
+        if (r.ok) {
+          await recordAccountAudit(env, {
+            actorSub: gate.actorSubject,
+            targetSub: gate.subject,
+            action: 'backup_create',
+            route: '/api/backups',
+            detail: 'id=' + r.body.id,
+          });
+        }
         return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
       }
       if (path === '/api/track') {
         const gate = await requireAccount(request, env);
         if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
-        const r = await handleTrackPost(request, env, { ownerKey: gate.subject, isAdmin: gate.role === 'admin' });
+        const r = await handleTrackPost(request, env, { ownerKey: gate.subject, isAdmin: gate.role === 'admin' && !gate.switched });
         return json(r.body, r.status);
       }
       if (path === '/api/versions') {
@@ -923,7 +1013,17 @@ export default {
       if (revokeMatch) {
         const gate = await requireAccount(request, env);
         if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
-        const r = await revokeMyDevice(env, gate.subject, decodeURIComponent(revokeMatch[1]));
+        const devId = decodeURIComponent(revokeMatch[1]);
+        const r = await revokeMyDevice(env, gate.subject, devId);
+        if (r.ok) {
+          await recordAccountAudit(env, {
+            actorSub: gate.actorSubject,
+            targetSub: gate.subject,
+            action: 'device_revoke',
+            route: '/api/my/devices/:id/revoke',
+            detail: 'device=' + devId,
+          });
+        }
         return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
       }
       if (path === '/api/my/devices/register') {
@@ -932,25 +1032,34 @@ export default {
         let body = {};
         try { body = await request.json(); } catch { return fail(400, 'invalid_json', 'atteso JSON { deviceId }'); }
         const r = await touchDevice(env, gate.subject, body && body.deviceId, body || {});
-        return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
+        if (r.ok) {
+          await recordAccountAudit(env, {
+            actorSub: gate.actorSubject,
+            targetSub: gate.subject,
+            action: 'device_register',
+            route: '/api/my/devices/register',
+            detail: 'device=' + r.device.id,
+          });
+        }
+        return r.ok ? json(r.body || { ok: true, device: r.device }, r.status || 200) : fail(r.status, r.code, r.reason);
       }
       if (path === '/api/my/groups') {
         const gate = await requireAccount(request, env);
         if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
-        const r = await upsertMyGroups(request, env, { ownerKey: gate.subject, isAdmin: gate.role === 'admin' });
+        const r = await upsertMyGroups(request, env, { ownerKey: gate.subject, isAdmin: false });
         return json(r.body, r.status);
       }
       const grpRename = /^\/api\/my\/groups\/([A-Za-z0-9_-]{3,64})\/rename$/.exec(path);
       if (grpRename) {
         const gate = await requireAccount(request, env);
         if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
-        const r = await renameMyGroup(request, env, { ownerKey: gate.subject, isAdmin: gate.role === 'admin' }, grpRename[1]);
+        const r = await renameMyGroup(request, env, { ownerKey: gate.subject, isAdmin: false }, grpRename[1]);
         return json(r.body, r.status);
       }
       if (path === '/api/track/groups') {
         const gate = await requireAccount(request, env);
         if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
-        const r = await postTrackGroupDaily(request, env, { ownerKey: gate.subject, isAdmin: gate.role === 'admin' });
+        const r = await postTrackGroupDaily(request, env, { ownerKey: gate.subject, isAdmin: gate.role === 'admin' && !gate.switched });
         return json(r.body, r.status);
       }
       if (path === '/api/auth/google') {
@@ -995,6 +1104,15 @@ export default {
         const gate = await requireAccount(request, env);
         if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
         const r = await deleteMyAccount(request, env, gate.subject);
+        if (r.status === 200) {
+          await recordAccountAudit(env, {
+            actorSub: gate.actorSubject,
+            targetSub: gate.subject,
+            action: 'account_delete',
+            route: '/api/my/account',
+            detail: 'soft_delete_30d',
+          });
+        }
         return json(r.body, r.status);
       }
       return fail(405, 'method_not_allowed', 'DELETE ammesso solo su /api/my/account');
@@ -1064,8 +1182,15 @@ export default {
       const gate = await requireAccount(request, env);
       if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
       const deviceId = url.searchParams.get('device') || null;
-      const st = await myPanelState(env, gate.subject, { role: gate.role, deviceId });
+      const st = await myPanelState(env, gate.subject, { role: gate.role, deviceId, switched: gate.switched });
       return st.ok ? json(st, st.status || 200) : fail(st.status || 502, st.code || 'state_unavailable', st.reason);
+    }
+
+    if (path === '/api/my/audit') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await listAccountAudit(env, gate.subject, Number(url.searchParams.get('limit') || 50));
+      return json(r.body, r.status);
     }
 
     if (path === '/api/my/groups') {
@@ -1091,6 +1216,14 @@ export default {
       const gate = await requireAdmin(request, env);
       if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
       const r = await listAdminUsers(env, maskEmail);
+      return json(r.body, r.status);
+    }
+
+    if (path === '/api/admin/audit') {
+      const gate = await requireAdmin(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const targetSub = url.searchParams.get('accountId') || null;
+      const r = await listAccountAudit(env, targetSub, Number(url.searchParams.get('limit') || 100));
       return json(r.body, r.status);
     }
 
@@ -1139,9 +1272,10 @@ export default {
     if (path === '/api/my/entitlements') {
       const gate = await requireAccount(request, env);
       if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
-      const granted = await grantWelcomeCoinsOnce(env, gate.subject, { isAdmin: gate.role === 'admin' });
+      const isTargetAdmin = gate.role === 'admin' && !gate.switched;
+      const granted = await grantWelcomeCoinsOnce(env, gate.subject, { isAdmin: isTargetAdmin });
       if (!granted.ok) return fail(granted.status || 502, granted.code || 'entitlements_error', granted.reason);
-      return json({ ok: true, ...buildEntitlementsPayload(granted.row, { isAdmin: gate.role === 'admin' }) });
+      return json({ ok: true, ...buildEntitlementsPayload(granted.row, { isAdmin: isTargetAdmin }) });
     }
     if (path === '/api/days') {
       const gate = await requireAccount(request, env);
@@ -1150,7 +1284,7 @@ export default {
       return r.ok ? json({ ok: true, days: r.days }) : fail(r.status || 502, r.code || 'days_unavailable', r.reason || 'lettura fallita');
     }
 
-    // EXPORT PERIODO (tab Calendario): ZIP dei backup cifrati + manifest SHA-256. Solo admin.
+    // EXPORT PERIODO (tab Calendario): ZIP dei backup cifrati + manifest SHA-256 + proof OpenTimestamps (.ots). Solo admin.
     if (path === '/api/export') {
       const gate = await requireAdmin(request, env);
       if (!gate.ok) return fail(gate.status, gate.code, gate.reason);

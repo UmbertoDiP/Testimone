@@ -38,6 +38,8 @@ dependencies {
 
     // Timeout unico della start() Enhanced: il valore vive in :bridge-api, mai duplicato qui.
     implementation(project(":bridge-api"))
+    // Cifratura at-rest dei file catturati: la logica vive in :data:vault (SecureFileStore).
+    implementation(project(":data:vault"))
 
     testImplementation(libs.junit)
 }

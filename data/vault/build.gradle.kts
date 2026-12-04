@@ -32,4 +32,6 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     testImplementation(libs.junit)
+    // Implementazione reale di org.json per i test JVM: l'export usa JSONObject anche fuori da Android.
+    testImplementation("org.json:json:20240303")
 }

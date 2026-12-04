@@ -1,6 +1,7 @@
 package com.genoma.shiftrecorder.data.vault
 
 import android.content.Context
+import com.genoma.shiftrecorder.data.vault.crypto.SecureFileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -87,7 +88,14 @@ class VaultRepository(
             runCatching { draft.file.delete() }
             return@withContext -1L
         }
-        val hash = ForensicHasher.sha256(draft.file)
+        val plaintextSize = SecureFileStore.plaintextLength(draft.file)
+        val hash = if (SecureFileStore.isEncrypted(draft.file)) {
+            SecureFileStore.sha256Plaintext(draft.file)
+        } else {
+            val rawSha = ForensicHasher.sha256(draft.file)
+            SecureFileStore.encryptInPlace(draft.file, rawSha)
+            rawSha
+        }
         val entity = RecordingEntity(
             sessionId = draft.sessionId,
             shiftId = draft.shiftId,
@@ -100,7 +108,7 @@ class VaultRepository(
             engine = draft.engine,
             source = draft.source,
             filePath = draft.file.absolutePath,
-            fileSizeBytes = draft.file.length(),
+            fileSizeBytes = plaintextSize,
             sha256 = hash,
             segmentIndex = draft.segmentIndex,
             interrupted = draft.interrupted,
@@ -247,16 +255,33 @@ class VaultRepository(
         var freed = 0L
         targets.forEach { record ->
             val file = File(record.filePath)
-            if (file.exists()) {
-                val size = file.length()
-                if (runCatching { file.delete() }.getOrDefault(false)) freed += size
+            if (file.exists() || SecureFileStore.sidecarFor(file).exists()) {
+                freed += SecureFileStore.deleteSecurely(file)
             }
         }
         val removed = dao.deleteByIds(targets.map { it.id })
         removed to freed
     }
 
-    /** Verifica che ogni audio dichiarato esista e che l'hash corrisponda ancora. */
+    /**
+     * Migrazione idempotente at-rest di tutti i file esistenti nel vault (registrazioni e media
+     * WhatsApp). Mantiene invariati path, dimensioni logiche e hash SHA-256 del plaintext.
+     */
+    suspend fun migrateVaultAtRest(): SecureFileStore.MigrationStats = withContext(Dispatchers.IO) {
+        val targets = mutableListOf<Pair<File, String?>>()
+        dao.all().forEach { rec ->
+            targets += File(rec.filePath) to rec.sha256
+        }
+        messageDao.between(Long.MIN_VALUE, Long.MAX_VALUE).forEach { msg ->
+            val path = msg.mediaPath?.takeIf { it.isNotBlank() }
+            if (path != null) {
+                targets += File(path) to msg.mediaSha256
+            }
+        }
+        SecureFileStore.migrateFiles(targets)
+    }
+
+    /** Verifica che ogni audio dichiarato esista e che l'hash del plaintext corrisponda ancora. */
     suspend fun verifyIntegrity(): IntegrityReport = withContext(Dispatchers.IO) {
         val records = dao.all()
         var ok = 0
@@ -264,9 +289,10 @@ class VaultRepository(
         var mismatch = 0
         records.forEach { record ->
             val file = File(record.filePath)
+            val computedSha = runCatching { SecureFileStore.sha256Plaintext(file) }.getOrNull()
             when {
                 !file.exists() -> missing++
-                ForensicHasher.sha256(file) != record.sha256 -> mismatch++
+                computedSha == null || !computedSha.equals(record.sha256, ignoreCase = true) -> mismatch++
                 else -> ok++
             }
         }
@@ -321,6 +347,13 @@ class VaultRepository(
                 ?: "WhatsApp"
             val parsed = WhatsAppExportParser.parse(extracted.text, chatName)
             val threadKey = "wa:" + chatName.lowercase(Locale.ROOT)
+
+            // Cifra at-rest tutti i media estratti nello storage locale mantenendo invariati path e SHA-256
+            extracted.media.values.distinctBy { it.file.absolutePath }.forEach { extractedMedia ->
+                if (extractedMedia.file.exists() && extractedMedia.file.length() > 0L) {
+                    SecureFileStore.encryptInPlace(extractedMedia.file, extractedMedia.sha256)
+                }
+            }
 
             val imported = parsed.messages.map { message ->
                 // Il nome si cerca sempre: su iOS il media e' citato come "file.jpg (file attached)".

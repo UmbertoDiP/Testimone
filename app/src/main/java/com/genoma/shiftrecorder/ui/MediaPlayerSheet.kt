@@ -71,18 +71,26 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.BaseDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.genoma.shiftrecorder.data.vault.MediaKinds
 import com.genoma.shiftrecorder.data.vault.MessageEntity
 import com.genoma.shiftrecorder.data.vault.RecordingEntity
+import com.genoma.shiftrecorder.data.vault.crypto.SecureFileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import java.net.URLConnection
 
 /**
@@ -221,6 +229,9 @@ object OriginalMediaResolver {
 
     fun openDocumentExternal(context: Context, file: File, mimeType: String): Result<Unit> = runCatching {
         if (!file.exists()) error("file non piu' nel vault")
+        if (SecureFileStore.isEncrypted(file)) {
+            error("Documento cifrato nel vault: esportalo dal pacchetto protetto per aprirlo con app esterne senza lasciare copie in chiaro su disco")
+        }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, mimeType)
@@ -232,6 +243,88 @@ object OriginalMediaResolver {
             error("Nessuna app installata sul dispositivo puo' aprire questo documento ($mimeType)")
         }
         context.startActivity(intent)
+    }
+}
+
+/**
+ * DataSource Media3 che decifra il file del vault in streaming in RAM tramite [SecureFileStore],
+ * supportando anche il seek (ricreando lo stream decifrato e saltando i byte richiesti)
+ * senza mai scrivere file temporanei in chiaro su disco.
+ */
+private class VaultEncryptedDataSource(
+    private val file: File,
+) : BaseDataSource(/* isNetwork = */ false) {
+
+    private var inputStream: InputStream? = null
+    private var uri: Uri? = null
+    private var bytesRemaining: Long = C.LENGTH_UNSET.toLong()
+    private var opened = false
+
+    override fun open(dataSpec: DataSpec): Long {
+        uri = dataSpec.uri
+        transferInitializing(dataSpec)
+        val totalPlaintextLength = SecureFileStore.plaintextLength(file)
+        if (dataSpec.position > totalPlaintextLength) {
+            throw IOException("Posizione seek oltre la fine del file decifrato")
+        }
+
+        val stream = SecureFileStore.openDecryptedStream(file)
+        var toSkip = dataSpec.position
+        while (toSkip > 0L) {
+            val skipped = stream.skip(toSkip)
+            if (skipped <= 0L) {
+                if (stream.read() == -1) break
+                toSkip--
+            } else {
+                toSkip -= skipped
+            }
+        }
+
+        inputStream = stream
+        bytesRemaining = if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
+            dataSpec.length
+        } else {
+            totalPlaintextLength - dataSpec.position
+        }
+        opened = true
+        transferStarted(dataSpec)
+        return bytesRemaining
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (length == 0) return 0
+        if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
+
+        val bytesToRead = if (bytesRemaining == C.LENGTH_UNSET.toLong()) {
+            length
+        } else {
+            minOf(bytesRemaining, length.toLong()).toInt()
+        }
+
+        val read = inputStream?.read(buffer, offset, bytesToRead) ?: C.RESULT_END_OF_INPUT
+        if (read < 0) {
+            return C.RESULT_END_OF_INPUT
+        }
+        if (bytesRemaining != C.LENGTH_UNSET.toLong()) {
+            bytesRemaining -= read.toLong()
+        }
+        bytesTransferred(read)
+        return read
+    }
+
+    override fun getUri(): Uri? = uri
+
+    override fun close() {
+        uri = null
+        try {
+            inputStream?.close()
+        } finally {
+            inputStream = null
+            if (opened) {
+                opened = false
+                transferEnded()
+            }
+        }
     }
 }
 
@@ -374,11 +467,15 @@ private fun ExoMediaContent(
     var codecError by remember { mutableStateOf<String?>(null) }
 
     val exoPlayer = remember(file.absolutePath) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
-            playWhenReady = true
-            prepare()
-        }
+        val dataSourceFactory = DataSource.Factory { VaultEncryptedDataSource(file) }
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .build()
+            .apply {
+                setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+                playWhenReady = true
+                prepare()
+            }
     }
 
     DisposableEffect(exoPlayer) {
@@ -581,17 +678,22 @@ private fun ZoomableImageContent(
         decodeFailed = false
         bitmap = withContext(Dispatchers.IO) {
             runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    val source = ImageDecoder.createSource(file)
-                    ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                        val maxDim = maxOf(info.size.width, info.size.height)
-                        if (maxDim > 2048) {
-                            val sample = (maxDim / 2048).coerceAtLeast(1)
-                            decoder.setTargetSampleSize(sample)
+                val plainBytes = SecureFileStore.readDecryptedBytes(file)
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        val source = ImageDecoder.createSource(java.nio.ByteBuffer.wrap(plainBytes))
+                        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                            val maxDim = maxOf(info.size.width, info.size.height)
+                            if (maxDim > 2048) {
+                                val sample = (maxDim / 2048).coerceAtLeast(1)
+                                decoder.setTargetSampleSize(sample)
+                            }
                         }
+                    } else {
+                        BitmapFactory.decodeByteArray(plainBytes, 0, plainBytes.size)
                     }
-                } else {
-                    BitmapFactory.decodeFile(file.absolutePath)
+                } finally {
+                    plainBytes.fill(0)
                 }
             }.getOrNull()
         }
@@ -668,7 +770,7 @@ private fun ZoomableImageContent(
             )
         }
         Text(
-            text = "Pizzica con due dita per ingrandire · ${formatBytes(file.length())}",
+            text = "Pizzica con due dita per ingrandire · ${formatBytes(SecureFileStore.plaintextLength(file))}",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -695,7 +797,7 @@ private fun DocumentOpenCard(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "Dimensione: ${formatBytes(file.length())} · MIME: $mimeType",
+                text = "Dimensione: ${formatBytes(SecureFileStore.plaintextLength(file))} · MIME: $mimeType",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

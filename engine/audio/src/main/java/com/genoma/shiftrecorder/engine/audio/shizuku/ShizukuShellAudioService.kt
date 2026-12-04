@@ -8,6 +8,7 @@ import android.util.Log
 import com.genoma.shiftrecorder.engine.audio.shizuku.IShellAudioService
 import java.io.FileOutputStream
 import java.io.IOException
+import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 
 class ShizukuShellAudioService() : IShellAudioService.Stub() {
@@ -167,6 +168,7 @@ class ShizukuShellAudioService() : IShellAudioService.Stub() {
                 Log.e(TAG, "Errore scrittura PCM VOICE_CALL", e)
             }
         } finally {
+            buffer.fill(0)
             capturing.set(false)
             cleanupResources()
         }
@@ -192,6 +194,7 @@ class ShizukuShellAudioService() : IShellAudioService.Stub() {
                 Log.e(TAG, "Errore scrittura PCM PLAYBACK", e)
             }
         } finally {
+            buffer.fill(0)
             capturing.set(false)
             cleanupResources()
         }

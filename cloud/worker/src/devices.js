@@ -35,14 +35,24 @@ export async function touchDevice(env, accountId, deviceId, meta = {}) {
   try {
     existing = await env.DB.prepare(
       'SELECT id, account_id, platform, app_version, read_only, created_at, last_seen_at, revoked_at '
-      + 'FROM sync_devices WHERE id = ?1',
-    ).bind(id).first();
+      + 'FROM sync_devices WHERE id = ?1 AND account_id = ?2',
+    ).bind(id, accountId).first();
   } catch (e) {
     return fail(502, 'devices_unavailable', 'lettura sync_devices fallita: ' + String((e && e.message) || e));
   }
 
-  if (existing && existing.account_id !== accountId) {
-    return fail(409, 'device_conflict', 'deviceId gia associato a un altro account');
+  if (!existing) {
+    let crossAccount = null;
+    try {
+      crossAccount = await env.DB.prepare(
+        'SELECT account_id FROM sync_devices WHERE id = ?1 AND account_id <> ?2',
+      ).bind(id, accountId).first();
+    } catch (e) {
+      return fail(502, 'devices_unavailable', 'verifica isolamento sync_devices fallita: ' + String((e && e.message) || e));
+    }
+    if (crossAccount) {
+      return fail(409, 'device_conflict', 'deviceId gia associato a un altro account');
+    }
   }
 
   if (existing && existing.revoked_at) {
@@ -173,12 +183,12 @@ export async function revokeMyDevice(env, accountId, deviceId) {
   let existing = null;
   try {
     existing = await env.DB.prepare(
-      'SELECT id, account_id, revoked_at FROM sync_devices WHERE id = ?1',
-    ).bind(id).first();
+      'SELECT id, account_id, revoked_at FROM sync_devices WHERE id = ?1 AND account_id = ?2',
+    ).bind(id, accountId).first();
   } catch (e) {
     return fail(502, 'devices_unavailable', 'lettura sync_devices fallita: ' + String((e && e.message) || e));
   }
-  if (!existing || existing.account_id !== accountId) {
+  if (!existing) {
     return fail(404, 'device_not_found', 'dispositivo non trovato per questo account');
   }
   if (existing.revoked_at) {

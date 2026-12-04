@@ -31,4 +31,8 @@ dependencies {
 
     // R-888: la decisione di cattura chiamata e' pura e si presidia in JVM (nessun Android).
     testImplementation(libs.junit)
+
+    // Regola 191: la guardia sugli Intent va provata con le classi Android reali.
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

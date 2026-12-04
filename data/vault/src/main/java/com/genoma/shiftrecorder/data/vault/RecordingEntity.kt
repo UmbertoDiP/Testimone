@@ -52,4 +52,10 @@ data class RecordingEntity(
 ) {
     val labelList: List<String>
         get() = labels.split('|').map { it.trim() }.filter { it.isNotEmpty() }
+
+    /** Indica se il file su disco e' cifrato at-rest con sidecar `.enc`. */
+    val isEncryptedAtRest: Boolean
+        get() = com.genoma.shiftrecorder.data.vault.crypto.SecureFileStore.isEncrypted(
+            java.io.File(filePath),
+        )
 }

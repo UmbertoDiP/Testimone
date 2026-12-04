@@ -9,10 +9,11 @@ import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 
 /**
- * Aggancio istantaneo alle chiamate SIM.
+ * Aggancio istantaneo alle chiamate SIM (solo in ENTRATA — Regola 191).
  *
  * TelephonyCallback da' la transizione di stato in tempo reale; CallLog fornisce numero e
  * nome in cache (serve READ_CALL_LOG), la rubrica completa il nome quando manca.
+ * Le chiamate in uscita (`OUTGOING_TYPE` o `OFFHOOK` non preceduto da `RINGING`) vengono scartate.
  */
 private const val RECENT_CALL_WINDOW_MS = 10 * 60 * 1000L
 
@@ -24,6 +25,9 @@ class CallStateMonitor(
     private val telephony: TelephonyManager? = context.getSystemService(TelephonyManager::class.java)
     private val executor = ContextCompat.getMainExecutor(context)
     private var callback: TelephonyCallback? = null
+
+    @Volatile
+    private var sawRingingInCurrentCall: Boolean = false
 
     fun start() {
         if (callback != null) return
@@ -39,33 +43,46 @@ class CallStateMonitor(
         val current = callback ?: return
         runCatching { telephony?.unregisterTelephonyCallback(current) }
         callback = null
+        sawRingingInCurrentCall = false
     }
 
     private fun handle(state: Int) {
         when (state) {
             TelephonyManager.CALL_STATE_RINGING -> {
+                sawRingingInCurrentCall = true
                 // Il numero va risolto PRIMA di pubblicare lo stato: chi ascolta legge
                 // signals.number nel momento stesso in cui vede OFFHOOK. (SR-02)
-                resolveCaller()
+                resolveCaller(sawRinging = true)
                 signals.setSimPhase(SimCallPhase.RINGING)
             }
             TelephonyManager.CALL_STATE_OFFHOOK -> {
-                resolveCaller()
+                val isInbound = resolveCaller(sawRinging = sawRingingInCurrentCall)
+                if (!isInbound) {
+                    // Regola 191: chiamata in uscita rilevata (nessun RINGING previo e nessuna
+                    // voce INCOMING nel CallLog). Non pubblicare OFFHOOK per non avviare cattura.
+                    signals.clearCaller()
+                    signals.setSimPhase(SimCallPhase.IDLE)
+                    return
+                }
                 signals.setSimPhase(SimCallPhase.OFFHOOK)
             }
             else -> {
+                sawRingingInCurrentCall = false
                 signals.clearCaller()
                 signals.setSimPhase(SimCallPhase.IDLE)
             }
         }
     }
 
-    private fun resolveCaller() {
+    private fun resolveCaller(sawRinging: Boolean): Boolean {
         val entry = latestCallEntry() ?: run {
-            // Nessuna riga recente: meglio "sconosciuto" che attribuire la chiamata
-            // al contatto precedente. (SR-02)
+            // Nessuna riga recente nel CallLog: ammesso solo se la chiamata ha squillato (RINGING).
             signals.clearCaller()
-            return
+            return sawRinging
+        }
+        if (!InboundOnlyGuard.isInboundCallAllowed(sawRinging = sawRinging, callLogType = entry.type)) {
+            signals.clearCaller()
+            return false
         }
         val cached = entry.cachedName?.takeIf { it.isNotBlank() }
         val contact = cached ?: lookupContactName(entry.number)
@@ -74,13 +91,6 @@ class CallStateMonitor(
             contact = contact,
             contactSource = if (cached != null) "call-log" else "rubrica",
         )
-        val callType = when (entry.type) {
-            CallLog.Calls.INCOMING_TYPE -> "INCOMING"
-            CallLog.Calls.OUTGOING_TYPE -> "OUTGOING"
-            CallLog.Calls.MISSED_TYPE -> "MISSED"
-            CallLog.Calls.REJECTED_TYPE -> "REJECTED"
-            else -> "UNKNOWN"
-        }
         val json = runCatching {
             org.json.JSONObject()
                 .put("callLogType", entry.type)
@@ -91,12 +101,13 @@ class CallStateMonitor(
         }.getOrDefault("{}")
         signals.setCallMeta(
             CallMeta(
-                callType = callType,
+                callType = "INCOMING",
                 simSlot = -1,
                 phoneAccount = entry.accountId,
                 metadataJson = json,
             ),
         )
+        return true
     }
 
     private data class CallEntry(
@@ -126,7 +137,8 @@ class CallStateMonitor(
                 null
             } else {
                 val type = cursor.getInt(cursor.getColumnIndexOrThrow(CallLog.Calls.TYPE))
-                if (type != CallLog.Calls.INCOMING_TYPE && type != CallLog.Calls.OUTGOING_TYPE) {
+                // Regola 191: accetta esclusivamente chiamate in entrata.
+                if (type != CallLog.Calls.INCOMING_TYPE) {
                     null
                 } else {
                     CallEntry(

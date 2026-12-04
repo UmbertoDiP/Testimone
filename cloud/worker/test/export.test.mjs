@@ -146,6 +146,8 @@ function env(extra = {}) {
     SESSION_SECRET: SECRET,
     GOOGLE_CLIENT_ID: 'client-id.test',
     ADMIN_SUBS: 'sub-admin',
+    // Test deterministici: nessuna chiamata di rete ai calendari OTS in questa suite.
+    OTS_ENABLED: 'false',
     ...extra,
   };
 }
@@ -235,7 +237,15 @@ for (const tc of MATRIX_CASES) {
     assert.equal(manifest.count, tc.expectedIds.length);
     assert.deepEqual(manifest.entries.map((e) => e.id), tc.expectedIds);
 
-    const dataEntries = entries.filter((e) => e.name !== 'manifest.json');
+    // I sidecar del manifest (sha256, proof .ots, readme) non sono "file indesiderati":
+    // sono artefatti dichiarati dal contratto export. I dati sono solo il resto.
+    const manifestSidecars = new Set([
+      'manifest.json',
+      'manifest.json.sha256',
+      'manifest.json.ots',
+      'VERIFICA-OPENTIMESTAMPS.txt',
+    ]);
+    const dataEntries = entries.filter((e) => !manifestSidecars.has(e.name));
     assert.equal(dataEntries.length, tc.expectedIds.length);
 
     for (const item of manifest.entries) {

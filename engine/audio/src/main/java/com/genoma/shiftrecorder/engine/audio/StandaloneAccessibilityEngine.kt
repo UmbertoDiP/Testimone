@@ -108,6 +108,13 @@ class StandaloneAccessibilityEngine(context: Context) : CallAudioEngine {
             return null
         }
 
+        val plaintextBytes = file.length()
+        runCatching {
+            com.genoma.shiftrecorder.data.vault.crypto.SecureFileStore.encryptInPlace(file)
+        }.onFailure { err ->
+            android.util.Log.e("ShiftStandalone", "Cifratura at-rest fallita per ${file.name}", err)
+        }
+
         CaptureOutcome(
             sessionId = request.sessionId,
             segment = request.segment,
@@ -115,7 +122,7 @@ class StandaloneAccessibilityEngine(context: Context) : CallAudioEngine {
             file = file,
             startedAtMs = startedAtMs,
             endedAtMs = endedAt,
-            bytes = file.length(),
+            bytes = plaintextBytes,
             interrupted = interrupted,
         )
     }
