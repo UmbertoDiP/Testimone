@@ -25,7 +25,7 @@ bucket_name = "testimone-backups"
 crons = ["0 3 * * *"]
 
 [vars]
-APP_VERSION = "0.1.6"
+APP_VERSION = "0.1.7"
 # Quota dichiarata dello storage per il calcolo `usedPct` (byte). 5 GiB = 5368709120.
 STORAGE_QUOTA_BYTES = "5368709120"
 
