@@ -83,7 +83,68 @@ export const SECTIONS_MAP = {
   },
 
   // ---------------------------------------------------------------------------------------------
-  // TAB (5). UNA tab per volta; deep-link `?tab=<id>`; tastiera con le frecce.
+  // MESSAGGI E CHIAMATE (due assi separati: Chiamate = audio, WhatsApp = testo/audio/video/immagini/doc)
+  // ---------------------------------------------------------------------------------------------
+  messagesView: {
+    channels: [
+      {
+        id: 'calls',
+        title: 'Chiamate',
+        icon: 'phone',
+        filters: [
+          { id: 'all', label: 'Tutti' },
+          { id: 'audio', label: 'Audio' },
+        ],
+        emptyByFilter: {
+          all: 'nessuna chiamata registrata importata',
+          audio: 'nessuna registrazione audio importata',
+        },
+      },
+      {
+        id: 'whatsapp',
+        title: 'WhatsApp',
+        icon: 'message-circle',
+        filters: [
+          { id: 'all', label: 'Tutti' },
+          { id: 'text', label: 'Testo' },
+          { id: 'audio', label: 'Audio' },
+          { id: 'video', label: 'Video' },
+          { id: 'image', label: 'Immagini' },
+          { id: 'document', label: 'Documenti' },
+        ],
+        emptyByFilter: {
+          all: 'nessun messaggio WhatsApp importato',
+          text: 'nessun messaggio di testo importato',
+          audio: 'nessun audio importato',
+          video: 'nessun video importato',
+          image: 'nessuna immagine importata',
+          document: 'nessun documento importato',
+        },
+      },
+    ],
+    labels: {
+      unlockTitle: 'Sblocca il vault zero-knowledge',
+      unlockHint: 'Inserisci il codice di recupero (52 caratteri): la chiave resta solo nella RAM del browser.',
+      unlockPlaceholder: 'Codice di recupero (es. ABCD-EFGH-...)',
+      unlockGo: 'Decifra in memoria',
+      lockGo: 'Blocca e cancella chiave',
+      unlockedBadge: 'VMK in memoria',
+      lockedBadge: 'Vault bloccato',
+      playAudio: 'Riproduci audio',
+      playVideo: 'Riproduci video',
+      viewImage: 'Apri immagine',
+      openDoc: 'Apri documento',
+      closePlayer: 'Chiudi player',
+      missingBlob: 'file non caricato sul cloud',
+      unsupportedFormat: 'formato non supportato dal browser',
+      unsafeDocument: 'documento non apribile direttamente nel browser per sicurezza',
+      tooLarge: 'file oltre il limite di 200 MB per la decifratura in memoria',
+      noMetadataBackup: 'nessun backup metadata (messages.json) trovato nel cloud',
+    },
+  },
+
+  // ---------------------------------------------------------------------------------------------
+  // TAB. UNA tab per volta; deep-link `?tab=<id>`; tastiera con le frecce.
   // `count` = chiave numerica in `snapshot.summary` (se manca, nessun numerino: mai uno 0 inventato).
   // ---------------------------------------------------------------------------------------------
   defaultTab: 'calendario',
@@ -91,6 +152,8 @@ export const SECTIONS_MAP = {
     // Calendario-first (direttiva 2026-12-03): la vista principale e' una vera calendar app mese.
     { id: 'calendario', title: 'Calendario', icon: 'calendar', order: 5,
       hint: 'cosa e successo giorno per giorno: chiamate, minuti, messaggi, media' },
+    { id: 'messaggi', title: 'Messaggi', icon: 'message-circle', order: 8,
+      hint: 'chiamate registrate e chat WhatsApp (testo, audio, video, immagini, documenti)' },
     { id: 'panoramica', title: 'Panoramica', icon: 'layout-dashboard', order: 10,
       hint: 'stato del servizio, spazio usato, attivita' },
     { id: 'account', title: 'Account', icon: 'users', order: 20, count: 'accountsTotal',
@@ -148,6 +211,18 @@ export const SECTIONS_MAP = {
       health: {
         warn: [{ path: 'trackingOk', op: '==', value: false, optional: true }],
       },
+    },
+    {
+      id: 'messagesHub',
+      title: 'Chiamate e WhatsApp',
+      icon: 'message-circle',
+      tab: 'messaggi',
+      order: 5,
+      wide: true,
+      renderer: 'messages',
+      compose: 'messages',
+      source: 'GET /api/my/backups (audio + metadata + media decifrati solo in RAM)',
+      reasonPath: 'reason',
     },
     {
       id: 'service',
@@ -331,7 +406,8 @@ export const SECTIONS_MAP = {
       source: 'contratto (regola 125: solo fonti macchina, mai testi umani)',
       labels: { apre: 'apre un incidente', nonApre: 'non lo apre', pii: 'dati personali', generatedAt: 'letto' },
     },
-  ],};
+  ],
+};
 
 // Ordina le sezioni della mappa per `order` (stabile). PURA.
 export function orderedSections(map = SECTIONS_MAP) {
@@ -352,3 +428,4 @@ export function orderedTabs(map = SECTIONS_MAP) {
 export function tabDef(map, id) {
   return (map.tabs || []).find((t) => t.id === id) || null;
 }
+

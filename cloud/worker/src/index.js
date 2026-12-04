@@ -495,7 +495,7 @@ export async function backupsList(env = {}) {
 export async function myBackupsList(env = {}, accountId) {
   if (!accountId) return { ok: false, status: 401, code: 'missing_account', reason: 'account assente' };
   const res = await queryAll(env,
-    'SELECT id, created_at, bytes, status FROM backups '
+    'SELECT id, created_at, bytes, sha256, r2_key, status FROM backups '
     + 'WHERE deleted_at IS NULL AND account_id = ? ORDER BY created_at DESC LIMIT 500',
     [accountId]);
   if (!res.ok) return { ok: false, reason: res.reason };
@@ -505,6 +505,8 @@ export async function myBackupsList(env = {}, accountId) {
       id: r.id,
       creato: r.created_at || null,
       bytes: num(r.bytes),
+      sha256: r.sha256 || null,
+      path: r.r2_key || null,
       stato: r.status || 'n/d',
     })),
   };

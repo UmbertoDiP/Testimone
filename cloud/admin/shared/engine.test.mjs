@@ -13,9 +13,9 @@ import { sectionStatus } from './health.mjs';
 
 const NOW = Date.parse('2026-12-02T12:00:00Z');
 
-test('mappa: sette tab, calendario-first, id e ordine attesi', () => {
+test('mappa: otto tab, calendario-first, id e ordine attesi', () => {
   const ids = orderedTabs(SECTIONS_MAP).map((t) => t.id);
-  assert.deepEqual(ids, ['calendario', 'panoramica', 'account', 'backup', 'versioni', 'premium', 'incidenti']);
+  assert.deepEqual(ids, ['calendario', 'messaggi', 'panoramica', 'account', 'backup', 'versioni', 'premium', 'incidenti']);
   assert.equal(SECTIONS_MAP.defaultTab, 'calendario');
 });
 

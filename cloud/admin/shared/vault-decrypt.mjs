@@ -20,6 +20,16 @@ export function pickLatestByPrefix(rows, prefix) {
   return list[0] || null;
 }
 
+/** Deriva la VMK dal keyfile e dal codice di recupero (usato dal pannello). */
+export async function unlockVmk(keyBytes, recoveryCode) {
+  return deriveVmk(recoveryCode, keyBytes);
+}
+
+/** Decifra un singolo chunk già scaricato (usato dal pannello per media e metadati). */
+export async function decryptChunk(vmk, blob, chunkId, epoch = 1) {
+  return openChunk(vmk, blob, chunkId, epoch);
+}
+
 /** Decifra e valida il JSON del manifest `shiftrecorder.backup.v1`. */
 export async function decryptManifest(vmk, manifestBlob, chunkId, epoch = 1) {
   const plain = await openChunk(vmk, manifestBlob, chunkId, epoch);

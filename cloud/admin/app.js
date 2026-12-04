@@ -11,8 +11,11 @@
 // (`shared/sections.mjs`). Aggiungere una sezione = una voce di mappa.
 
 import { SECTIONS_MAP } from './shared/sections.mjs';
-import { renderPage, calendarDynamicHtml, calendarDataScript } from './shared/render.mjs';
+import { renderPage, calendarDynamicHtml, calendarDataScript, messagesDynamicHtml } from './shared/render.mjs';
 import { monthKeyOf, toDayKey, shiftMonth, rangeFor, isValidDayKey } from './shared/calendar.mjs';
+import { unlockVmk, decryptChunk, decryptFile } from './shared/vault-decrypt.mjs';
+import { loadDecryptedMedia } from './shared/vault-player.mjs';
+import { resolveMediaDescriptor, checkBrowserMediaSupport, MEDIA_KINDS } from './shared/media-kinds.mjs';
 import { tabFromSearch, nextTabId } from './shared/tabs.mjs';
 import { pickTheme, THEME_KEY, THEME_QUERY, isTheme } from './shared/theme.mjs';
 import { chromeHtml, menuItems, menuHtml } from './shared/chrome.mjs';
@@ -50,6 +53,27 @@ let panelStarted = false;
 // I dati arrivano dallo snapshot composto (`tracking` + `backups`), mai da una seconda fonte.
 let calState = { month: null, selected: null, types: null };
 let calData = { days: [], backups: [] };
+
+// STATO MESSAGGI E CHIAMATE (T7-TER): chiave VMK solo in RAM (mai localStorage/IndexedDB),
+// canale attivo, filtri per canale e player attivo con revoca immediata dell'Object URL.
+let msgVmk = null;
+let msgEpoch = 1;
+let msgState = {
+  unlocked: false,
+  unlockError: null,
+  channel: 'calls',
+  filters: { calls: 'all', whatsapp: 'all' },
+  activePlayer: null,
+};
+let msgData = {
+  loading: false,
+  error: null,
+  noMetadata: false,
+  calls: [],
+  whatsapp: [],
+  manifestFiles: new Map(),
+  backupRows: [],
+};
 
 // ---------------------------------------------------------------------------------------------
 // IMPALCATURA: si monta una volta sola. Il refresh aggiorna solo i pezzi dinamici, cosi' il focus e
@@ -196,6 +220,7 @@ async function refresh() {
     let data = null;
     try { data = await res.json(); } catch { data = null; }
     if (res.status === 401 || res.status === 403) {
+      lockVaultMemory();
       dropSession();
       panelStarted = false;
       showLogin('Sessione scaduta: rifai l\'accesso con Google.');
@@ -223,6 +248,9 @@ async function refresh() {
         }
       } catch { /* entitlements opzionale in caso di errore rete */ }
     }
+    if (session && activeTab === 'messaggi') {
+      data = await enrichMessagesSection(data, headers);
+    }
     render(data, { demo: !!data.fixture, reason: null });  } catch (e) {
     render(fixtureSnapshot(), { demo: true, reason: 'rete: ' + String((e && e.message) || e) });
   } finally {
@@ -237,7 +265,12 @@ function render(data, opts = {}) {
   if (opts.reason !== undefined) lastReason = opts.reason;
   mountChrome();
 
-  const page = renderPage(data, SECTIONS_MAP, Date.now(), { tab: activeTab, counts: !demoMode, calendarState: calState });
+  const page = renderPage(data, SECTIONS_MAP, Date.now(), {
+    tab: activeTab,
+    counts: !demoMode,
+    calendarState: calState,
+    messagesState: msgState,
+  });
   activeTab = page.activeTab;
   if (!opts.silent) syncUrl(activeTab, false);
 
@@ -669,10 +702,380 @@ function wireCalendar() {
   });
 }
 
+// ---------------------------------------------------------------------------------------------
+// MESSAGGI E CHIAMATE (T7-TER): decifratura zero-knowledge in memoria e playback originale
+// ---------------------------------------------------------------------------------------------
+function closeActiveMediaPlayer() {
+  if (msgState.activePlayer && typeof msgState.activePlayer.revoke === 'function') {
+    try { msgState.activePlayer.revoke(); } catch { /* noop */ }
+  }
+  msgState.activePlayer = null;
+}
+
+function lockVaultMemory() {
+  closeActiveMediaPlayer();
+  if (msgVmk && typeof msgVmk.fill === 'function') msgVmk.fill(0);
+  msgVmk = null;
+  msgEpoch = 1;
+  msgState = {
+    ...msgState,
+    unlocked: false,
+    unlockError: null,
+    activePlayer: null,
+  };
+  msgData = {
+    loading: false,
+    error: null,
+    noMetadata: false,
+    calls: [],
+    whatsapp: [],
+    manifestFiles: new Map(),
+    backupRows: [],
+  };
+}
+
+function messagesRerender() {
+  const root = document.querySelector('[data-msg-root]');
+  if (!root || !root.parentElement) return;
+  root.parentElement.innerHTML = messagesDynamicHtml(msgData, SECTIONS_MAP, msgState);
+}
+
+function upsertMessagesHubSection(snapshot, sectionObj) {
+  const secs = Array.isArray(snapshot.sections)
+    ? snapshot.sections.filter((s) => s && s.id !== 'messagesHub')
+    : [];
+  secs.push(sectionObj);
+  return { ...snapshot, sections: secs };
+}
+
+async function fetchMyBlobBytes(backupOrChunkId, headers) {
+  const res = await fetch(API_ORIGIN + '/api/my/backups/' + encodeURIComponent(backupOrChunkId) + '/blob', {
+    headers,
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    let why = 'HTTP ' + res.status;
+    try { const j = await res.json(); why = (j && (j.reason || j.error)) || why; } catch { /* corpo non JSON */ }
+    throw new Error(why);
+  }
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+function findMediaBackupRow(rows, manifestMap, item) {
+  const byId = rows.find((r) => r && r.kind === 'media' && r.id === item.id);
+  if (byId) return byId;
+  if (item.mediaSha256) {
+    const bySha = rows.find((r) => r && r.kind === 'media' && r.sha256 === item.mediaSha256);
+    if (bySha) return bySha;
+  }
+  if (item.mediaName) {
+    const suffix = '-' + item.mediaName;
+    const byName = rows.find((r) => r && r.kind === 'media' && typeof r.path === 'string' && r.path.endsWith(suffix));
+    if (byName) return byName;
+  }
+  const byPrefix = rows.find((r) => r && r.kind === 'media' && typeof r.path === 'string' && r.path.startsWith('media/' + item.id + '-'));
+  if (byPrefix) return byPrefix;
+  if (manifestMap.has(item.id)) return manifestMap.get(item.id);
+  return null;
+}
+
+async function loadMessagesFromVault(headers) {
+  const listRes = await fetch(API_ORIGIN + '/api/my/backups', { headers, cache: 'no-store' });
+  const listJson = await listRes.json().catch(() => null);
+  if (!listRes.ok || !listJson || !listJson.ok) {
+    throw new Error((listJson && (listJson.reason || listJson.error)) || ('HTTP ' + listRes.status));
+  }
+  const rows = Array.isArray(listJson.rows) ? listJson.rows : [];
+  msgData.backupRows = rows;
+
+  const manifestMap = new Map();
+  let metaManifestEntry = null;
+  const manifestRows = rows.filter((r) => r && r.kind === 'manifest');
+  for (const mf of manifestRows) {
+    const mfBytes = await fetchMyBlobBytes(mf.id, headers);
+    const mfPlain = await decryptChunk(msgVmk, mfBytes, msgEpoch);
+    const doc = JSON.parse(new TextDecoder().decode(mfPlain));
+    const files = Array.isArray(doc && doc.files) ? doc.files : [];
+    for (const f of files) {
+      if (!f) continue;
+      if (f.kind === 'metadata' && typeof f.path === 'string' && f.path.endsWith('messages.json')) {
+        metaManifestEntry = f;
+      }
+      if (f.id) manifestMap.set(f.id, f);
+      if (f.path) manifestMap.set(f.path, f);
+      if (f.sha256) manifestMap.set(f.sha256, f);
+    }
+  }
+  msgData.manifestFiles = manifestMap;
+
+  const calls = rows
+    .filter((r) => r && r.kind === 'audio')
+    .map((r) => {
+      const desc = resolveMediaDescriptor({
+        media: true,
+        mediaKind: MEDIA_KINDS.AUDIO,
+        mediaMime: r.media_mime || null,
+        mediaName: r.path || null,
+        path: r.path || null,
+      });
+      const entry = manifestMap.get(r.id) || manifestMap.get(r.path) || null;
+      return {
+        id: r.id,
+        channel: 'calls',
+        thread: r.contactName || r.thread || 'Chiamata',
+        sender: r.contactName || '',
+        at: r.startedAtEpochMs || r.creato || null,
+        durationMs: Number(r.durationMs) || null,
+        sizeBytes: Number(r.sizeBytes || r.bytes) || 0,
+        mediaKind: desc.kind,
+        mediaMime: desc.mime,
+        mediaName: r.path || r.id,
+        hasBlob: true,
+        backupRow: r,
+        manifestEntry: entry,
+      };
+    });
+
+  const metaRow = rows.find((r) => r && r.kind === 'metadata' && typeof r.path === 'string' && r.path.endsWith('messages.json'));
+  let rawMessages = null;
+  if (metaRow) {
+    const metaBytes = await fetchMyBlobBytes(metaRow.id, headers);
+    const metaPlain = await decryptChunk(msgVmk, metaBytes, msgEpoch);
+    rawMessages = JSON.parse(new TextDecoder().decode(metaPlain));
+  } else if (metaManifestEntry) {
+    const metaPlain = await decryptFile({
+      vmk: msgVmk,
+      epoch: msgEpoch,
+      entry: metaManifestEntry,
+      fetchChunkBytes: (cid) => fetchMyBlobBytes(cid, headers),
+    });
+    rawMessages = JSON.parse(new TextDecoder().decode(metaPlain));
+  }
+
+  const msgArray = Array.isArray(rawMessages)
+    ? rawMessages
+    : (rawMessages && Array.isArray(rawMessages.messages) ? rawMessages.messages : []);
+
+  const whatsapp = msgArray.map((m, idx) => {
+    const id = String((m && m.id) || ('msg-' + idx));
+    const hasMediaFlag = !!(m && (m.media || m.media_name || m.media_kind || m.media_mime || m.media_sha256));
+    const desc = resolveMediaDescriptor({
+      media: hasMediaFlag,
+      mediaKind: m && m.media_kind,
+      mediaMime: m && m.media_mime,
+      mediaName: m && m.media_name,
+    });
+    const matchedBackup = desc.kind !== MEDIA_KINDS.TEXT
+      ? findMediaBackupRow(rows, manifestMap, {
+        id,
+        mediaName: m && m.media_name,
+        mediaSha256: m && m.media_sha256,
+      })
+      : null;
+    const manifestEntry = (matchedBackup && matchedBackup.path && manifestMap.get(matchedBackup.path))
+      || (m && m.media_sha256 && manifestMap.get(m.media_sha256))
+      || (matchedBackup && Array.isArray(matchedBackup.chunks) ? matchedBackup : null);
+    return {
+      id,
+      channel: 'whatsapp',
+      thread: (m && (m.thread || m.sender)) || 'Chat',
+      sender: (m && m.sender) || '',
+      at: (m && (m.sent_at || m.at)) || null,
+      body: (m && m.body) || '',
+      sizeBytes: Number((matchedBackup && (matchedBackup.sizeBytes || matchedBackup.bytes)) || (m && m.media_bytes)) || 0,
+      mediaKind: desc.kind,
+      mediaMime: desc.mime,
+      mediaName: (m && m.media_name) || '',
+      hasBlob: !!(matchedBackup || manifestEntry),
+      backupRow: matchedBackup,
+      manifestEntry,
+    };
+  });
+
+  msgData = {
+    ...msgData,
+    loading: false,
+    error: null,
+    noMetadata: !metaRow && !metaManifestEntry,
+    calls,
+    whatsapp,
+  };
+}
+
+async function enrichMessagesSection(snapshot, headers) {
+  if (!msgVmk) {
+    return upsertMessagesHubSection(snapshot, {
+      id: 'messagesHub',
+      status: 'ok',
+      source: 'GET /api/my/backups (audio + metadata + media decifrati solo in RAM)',
+      generatedAt: new Date().toISOString(),
+      data: msgData,
+    });
+  }
+  try {
+    await loadMessagesFromVault(headers);
+    return upsertMessagesHubSection(snapshot, {
+      id: 'messagesHub',
+      status: 'ok',
+      source: 'GET /api/my/backups (audio + metadata + media decifrati solo in RAM)',
+      generatedAt: new Date().toISOString(),
+      data: msgData,
+    });
+  } catch (e) {
+    msgData = { ...msgData, loading: false, error: 'Errore decifratura/rete: ' + String((e && e.message) || e) };
+    return upsertMessagesHubSection(snapshot, {
+      id: 'messagesHub',
+      status: 'unavailable',
+      reason: msgData.error,
+      source: 'GET /api/my/backups',
+      data: msgData,
+    });
+  }
+}
+
+async function handleUnlockVault() {
+  const input = document.querySelector('[data-msg-root] input[name="recoveryCode"]');
+  const code = input ? input.value : '';
+  if (!code || !code.trim()) {
+    msgState.unlockError = 'Inserisci il codice di recupero per sbloccare il vault.';
+    messagesRerender();
+    return;
+  }
+  const headers = { accept: 'application/json' };
+  if (session) headers.authorization = 'Bearer ' + session;
+  try {
+    const listRes = await fetch(API_ORIGIN + '/api/my/backups', { headers, cache: 'no-store' });
+    const listJson = await listRes.json().catch(() => null);
+    if (!listRes.ok || !listJson || !listJson.ok) {
+      throw new Error((listJson && (listJson.reason || listJson.error)) || ('HTTP ' + listRes.status));
+    }
+    const rows = Array.isArray(listJson.rows) ? listJson.rows : [];
+    const keyRow = rows.find((r) => r && r.kind === 'keyfile');
+    if (!keyRow) throw new Error('keyfile non trovato nel cloud');
+    const keyBytes = await fetchMyBlobBytes(keyRow.id, headers);
+    const unlocked = await unlockVmk(keyBytes, code);
+    msgVmk = unlocked.vmk;
+    msgEpoch = unlocked.epoch;
+    msgState.unlocked = true;
+    msgState.unlockError = null;
+    msgData.loading = true;
+    messagesRerender();
+    await loadMessagesFromVault(headers);
+    messagesRerender();
+  } catch (e) {
+    msgState.unlocked = false;
+    msgState.unlockError = String((e && e.message) || e);
+    messagesRerender();
+  }
+}
+
+async function handlePlayMessageMedia(itemId) {
+  if (!msgVmk) return;
+  const all = [...msgData.calls, ...msgData.whatsapp];
+  const item = all.find((x) => x && x.id === itemId);
+  if (!item) return;
+
+  closeActiveMediaPlayer();
+  const labels = (SECTIONS_MAP.messagesView && SECTIONS_MAP.messagesView.labels) || {};
+  const support = checkBrowserMediaSupport(item.mediaKind, item.mediaMime);
+  if (!support.supported && item.mediaKind !== MEDIA_KINDS.DOCUMENT) {
+    msgState.activePlayer = {
+      id: item.id,
+      error: `${labels.unsupportedFormat || 'formato non supportato dal browser'}: ${item.mediaMime || 'n/d'}`,
+    };
+    messagesRerender();
+    return;
+  }
+
+  const headers = { accept: 'application/octet-stream' };
+  if (session) headers.authorization = 'Bearer ' + session;
+
+  try {
+    const entry = item.manifestEntry || (item.backupRow ? {
+      sizeBytes: Number(item.backupRow.sizeBytes || item.backupRow.bytes) || 0,
+      chunks: [item.backupRow.id],
+    } : null);
+    if (!entry) throw new Error(labels.missingBlob || 'file non caricato sul cloud');
+
+    const loaded = await loadDecryptedMedia({
+      vmk: msgVmk,
+      epoch: msgEpoch,
+      entry,
+      mime: item.mediaMime || 'application/octet-stream',
+      kind: item.mediaKind,
+      fetchChunkBytes: (cid) => fetchMyBlobBytes(cid, headers),
+    });
+    msgState.activePlayer = {
+      id: item.id,
+      kind: loaded.kind,
+      url: loaded.url,
+      mime: loaded.mime,
+      revoke: loaded.revoke,
+    };
+    messagesRerender();
+  } catch (e) {
+    const code = e && e.code;
+    let msg = String((e && e.message) || e);
+    if (code === 'media_too_large' || code === 'audio_too_large') {
+      msg = labels.tooLarge || 'file oltre il limite di 200 MB per la decifratura in memoria';
+    } else if (code === 'unsafe_document_mime') {
+      msg = `${labels.unsafeDocument || 'documento non apribile direttamente nel browser per sicurezza'} (${item.mediaMime || 'n/d'})`;
+    }
+    msgState.activePlayer = { id: item.id, error: msg };
+    messagesRerender();
+  }
+}
+
+function wireMessages() {
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('[data-vault-unlock-btn]')) {
+      handleUnlockVault();
+      return;
+    }
+    if (t.closest('[data-vault-lock]')) {
+      lockVaultMemory();
+      messagesRerender();
+      return;
+    }
+    const chBtn = t.closest('[data-msg-channel]');
+    if (chBtn) {
+      const nextCh = chBtn.getAttribute('data-msg-channel');
+      if (nextCh && nextCh !== msgState.channel) {
+        closeActiveMediaPlayer();
+        msgState.channel = nextCh;
+        messagesRerender();
+      }
+      return;
+    }
+    const fltBtn = t.closest('[data-msg-filter]');
+    if (fltBtn) {
+      const fId = fltBtn.getAttribute('data-msg-filter');
+      const chId = fltBtn.getAttribute('data-msg-filter-channel') || msgState.channel;
+      closeActiveMediaPlayer();
+      msgState.filters = { ...msgState.filters, [chId]: fId };
+      messagesRerender();
+      return;
+    }
+    const playBtn = t.closest('[data-msg-play]');
+    if (playBtn) {
+      handlePlayMessageMedia(playBtn.getAttribute('data-msg-play'));
+      return;
+    }
+    const closeBtn = t.closest('[data-msg-close]');
+    if (closeBtn) {
+      closeActiveMediaPlayer();
+      messagesRerender();
+    }
+  });
+}
+
 function init() {
   session = loadSession();
   profile = loadProfile();
   wireCalendar();
+  wireMessages();
   document.addEventListener('click', (e) => {
     const buy = e.target && e.target.closest ? e.target.closest('[data-buy-plan]') : null;
     if (!buy) return;

@@ -22,6 +22,7 @@ import { normalizeGovernance } from './governance.mjs';
 import {
   MONTHS_IT, buildMonth, monthKeyOf, nowDayKey, dayBadges, dayDetail, fmtDuration, daySummary,
 } from './calendar.mjs';
+import { MEDIA_KINDS, resolveMediaDescriptor } from './media-kinds.mjs';
 
 export const BADGE = { ok: 'ok', warn: 'attenzione', critical: 'critico', unknown: 'non so' };
 
@@ -2958,6 +2959,194 @@ function bodyPremium(d) {
   return `${summary}${subBlock}${packBlock}${msg}`;
 }
 
+// ---------------------------------------------------------------------------------------------
+// MESSAGGI E CHIAMATE (tab `messaggi`, T7-TER): due assi separati (Chiamate vs WhatsApp), filtri
+// dichiarati in `messagesView`, conteggi reali, decifratura solo in memoria e playback originale.
+// ---------------------------------------------------------------------------------------------
+function fmtMediaSize(bytes) {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  if (n < 1024) return fmtNum(n, 0) + ' B';
+  if (n < 1024 * 1024) return fmtNum(n / 1024, 1) + ' KB';
+  return fmtNum(n / (1024 * 1024), 1) + ' MB';
+}
+
+function fmtCallDuration(ms) {
+  const n = Number(ms);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const totalSec = Math.round(n / 1000);
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  return min > 0 ? `${min}m ${String(sec).padStart(2, '0')}s` : `${sec}s`;
+}
+
+function fmtMsgWhen(isoOrMs) {
+  if (isoOrMs == null || isoOrMs === '') return 'n/d';
+  const d = typeof isoOrMs === 'number' ? new Date(isoOrMs) : new Date(String(isoOrMs));
+  if (Number.isNaN(d.getTime())) return 'n/d';
+  const p = (v) => String(v).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function msgActionLabel(kind, labels) {
+  if (kind === MEDIA_KINDS.AUDIO) return labels.playAudio || 'Riproduci audio';
+  if (kind === MEDIA_KINDS.VIDEO) return labels.playVideo || 'Riproduci video';
+  if (kind === MEDIA_KINDS.IMAGE) return labels.viewImage || 'Apri immagine';
+  return labels.openDoc || 'Apri documento';
+}
+
+function msgMediaPlayerHtml(item, active, labels) {
+  if (!active || active.id !== item.id) return '';
+  const closeBtn = `<button type="button" class="btn btn-secondary msg-close-btn" data-msg-close="${esc(item.id)}">`
+    + `${iconSvg('x')}<span>${esc(labels.closePlayer || 'Chiudi player')}</span></button>`;
+  if (active.error) {
+    return `<div class="msg-player" data-msg-player="${esc(item.id)}">`
+      + `<div class="nablock">${esc(active.error)}</div>${closeBtn}</div>`;
+  }
+  let el = '';
+  if (active.kind === MEDIA_KINDS.AUDIO) {
+    el = `<audio controls preload="metadata" src="${esc(active.url)}"></audio>`;
+  } else if (active.kind === MEDIA_KINDS.VIDEO) {
+    el = `<video controls playsinline preload="metadata" src="${esc(active.url)}"></video>`;
+  } else if (active.kind === MEDIA_KINDS.IMAGE) {
+    el = `<img src="${esc(active.url)}" alt="${esc(item.mediaName || item.thread || 'immagine')}">`;
+  } else {
+    el = `<a class="btn btn-secondary" href="${esc(active.url)}" target="_blank" rel="noopener">${esc(labels.openDoc || 'Apri documento')} (${esc(active.mime)})</a>`;
+  }
+  return `<div class="msg-player" data-msg-player="${esc(item.id)}">${el}`
+    + `<div class="msg-player-bar"><span class="muted small">${esc(active.mime)}</span>${closeBtn}</div></div>`;
+}
+
+function bodyMessagesChannel(channelDef, items, state, labels) {
+  const chId = channelDef.id;
+  const activeFilter = (state.filters && state.filters[chId]) || 'all';
+  const filters = Array.isArray(channelDef.filters) ? channelDef.filters : [];
+  const counts = {};
+  for (const f of filters) {
+    counts[f.id] = f.id === 'all' ? items.length : items.filter((it) => it.mediaKind === f.id).length;
+  }
+  const filtered = activeFilter === 'all'
+    ? items
+    : items.filter((it) => it.mediaKind === activeFilter);
+
+  const filterBar = `<div class="msg-filters" role="group" aria-label="${esc(channelDef.title)}">`
+    + filters.map((f) => {
+      const on = f.id === activeFilter;
+      return `<button type="button" class="calfilter${on ? ' is-on' : ''}" data-msg-filter="${esc(f.id)}"`
+        + ` data-msg-filter-channel="${esc(chId)}" aria-pressed="${on ? 'true' : 'false'}">`
+        + `<span>${esc(f.label)}</span><span class="chip">${esc(counts[f.id] ?? 0)}</span></button>`;
+    }).join('')
+    + '</div>';
+
+  if (!filtered.length) {
+    const emptyMsg = (channelDef.emptyByFilter && channelDef.emptyByFilter[activeFilter])
+      || (channelDef.emptyByFilter && channelDef.emptyByFilter.all)
+      || 'nessun elemento importato';
+    return `${filterBar}<div class="note" data-msg-empty>${esc(emptyMsg)}</div>`;
+  }
+
+  const rowsHtml = filtered.map((it) => {
+    const isMedia = it.mediaKind !== MEDIA_KINDS.TEXT;
+    const metaParts = [
+      fmtMsgWhen(it.at),
+      it.mediaKind,
+      it.durationMs ? fmtCallDuration(it.durationMs) : fmtMediaSize(it.sizeBytes),
+      it.mediaMime || null,
+    ].filter(Boolean);
+    let actionHtml = '';
+    if (isMedia) {
+      if (it.hasBlob) {
+        actionHtml = `<button type="button" class="btn btn-secondary msg-play-btn" data-msg-play="${esc(it.id)}">`
+          + `${iconSvg('play')}<span>${esc(msgActionLabel(it.mediaKind, labels))}</span></button>`;
+      } else {
+        actionHtml = `<span class="muted small">${esc(labels.missingBlob || 'file non caricato sul cloud')}</span>`;
+      }
+    }
+    const playerHtml = msgMediaPlayerHtml(it, state.activePlayer, labels);
+    return `<article class="msg-row" data-msg-row="${esc(it.id)}" data-msg-kind="${esc(it.mediaKind)}">`
+      + `<div class="msg-row-head">`
+      + `<div><b>${esc(it.thread || 'Sconosciuto')}</b>`
+      + `${it.sender && it.sender !== it.thread ? ` <span class="muted small">(${esc(it.sender)})</span>` : ''}`
+      + `<div class="muted small">${esc(metaParts.join(' · '))}</div></div>`
+      + `<div class="msg-row-act">${actionHtml}</div></div>`
+      + `${it.body ? `<div class="msg-body">${esc(it.body)}</div>` : ''}`
+      + `${playerHtml}</article>`;
+  }).join('');
+
+  return `${filterBar}<div class="msg-list">${rowsHtml}</div>`;
+}
+
+export function messagesDynamicHtml(data, map = SECTIONS_MAP, state = {}) {
+  const view = (map && map.messagesView) || {};
+  const labels = view.labels || {};
+  const channels = Array.isArray(view.channels) ? view.channels : [];
+  const d = data && typeof data === 'object' ? data : {};
+  const unlocked = !!state.unlocked;
+  const activeChannel = state.channel && channels.some((c) => c.id === state.channel)
+    ? state.channel
+    : (channels[0] ? channels[0].id : 'calls');
+
+  const vaultBox = unlocked
+    ? `<div class="msg-vault is-unlocked">
+        <div class="kv">
+          <span>${statusPill('ok', map, labels.unlockedBadge || 'VMK in memoria')}</span>
+          <span class="muted small">${esc(labels.unlockHint || '')}</span>
+        </div>
+        <button type="button" class="btn btn-secondary" data-vault-lock>${iconSvg('lock')}<span>${esc(labels.lockGo || 'Blocca e cancella chiave')}</span></button>
+      </div>`
+    : `<div class="msg-vault is-locked">
+        <div class="cardhead">
+          <h3>${esc(labels.unlockTitle || 'Sblocca il vault zero-knowledge')}</h3>
+          ${statusPill('unknown', map, labels.lockedBadge || 'Vault bloccato')}
+        </div>
+        <p class="muted small">${esc(labels.unlockHint || 'Inserisci il codice di recupero (52 caratteri): la chiave resta solo nella RAM del browser.')}</p>
+        <div class="msg-unlock-row">
+          <input type="password" name="recoveryCode" autocomplete="off" spellcheck="false"
+            placeholder="${esc(labels.unlockPlaceholder || 'Codice di recupero (es. ABCD-EFGH-...)')}"
+            aria-label="${esc(labels.unlockTitle || 'Codice di recupero')}">
+          <button type="button" class="btn btn-primary" data-vault-unlock-btn>${esc(labels.unlockGo || 'Decifra in memoria')}</button>
+        </div>
+        ${state.unlockError ? `<div class="nablock" role="alert">${esc(state.unlockError)}</div>` : ''}
+      </div>`;
+
+  const callsList = Array.isArray(d.calls) ? d.calls : [];
+  const waList = Array.isArray(d.whatsapp) ? d.whatsapp : [];
+  const byChannel = { calls: callsList, whatsapp: waList };
+
+  const channelTabs = `<div class="msg-channels" role="tablist" aria-label="Canali">`
+    + channels.map((c) => {
+      const selected = c.id === activeChannel;
+      const count = (byChannel[c.id] || []).length;
+      return `<button type="button" role="tab" class="tab${selected ? ' is-active' : ''}"`
+        + ` data-msg-channel="${esc(c.id)}" aria-selected="${selected ? 'true' : 'false'}">`
+        + `${iconSvg(c.icon || 'message-circle')}<span>${esc(c.title)}</span>`
+        + `<span class="tabcount">${esc(count)}</span></button>`;
+    }).join('')
+    + '</div>';
+
+  let bodyHtml = '';
+  if (d.error) {
+    bodyHtml = `<div class="nablock" role="alert">${esc(d.error)}</div>`;
+  } else if (!unlocked) {
+    bodyHtml = `<div class="note">${esc(labels.unlockHint || 'Sblocca il vault per decifrare messaggi e media in memoria.')}</div>`;
+  } else if (d.loading) {
+    bodyHtml = '<div class="muted">decifratura metadati in memoria...</div>';
+  } else if (d.noMetadata && !callsList.length && !waList.length) {
+    bodyHtml = `<div class="note" data-msg-empty>${esc(labels.noMetadataBackup || 'nessun backup metadata (messages.json) trovato nel cloud')}</div>`;
+  } else {
+    const chDef = channels.find((c) => c.id === activeChannel) || channels[0];
+    bodyHtml = chDef ? bodyMessagesChannel(chDef, byChannel[chDef.id] || [], state, labels) : '';
+  }
+
+  return `<div class="msg-root" data-msg-root>${vaultBox}${channelTabs}${bodyHtml}</div>`;
+}
+
+function bodyMessages(d, ctx = {}) {
+  const map = (ctx && ctx.map) || SECTIONS_MAP;
+  const state = (ctx && ctx.messagesState) || {};
+  return messagesDynamicHtml(d, map, state);
+}
+
 export const RENDERERS = {
   ram: bodyRam, projects: bodyProjects, errors: bodyErrors, gate: bodyGate, jobs: bodyJobs,
   gateHub: bodyGateHub, sessions: bodySessions, vitals: bodyVitals, connectors: bodyConnectors,
@@ -2966,6 +3155,7 @@ export const RENDERERS = {
   markets: bodyMarkets,
   camMeasure: bodyCamMeasure, sanitize: bodySanitize,
   calendar: bodyCalendar,
+  messages: bodyMessages,
   premium: bodyPremium,
   generic: bodyGeneric,
 };
@@ -3136,7 +3326,11 @@ export function renderPage(snapshot, map = SECTIONS_MAP, now = Date.now(), opts 
   // sezioni dalla mappa. La coda di lavoro di Genoma (`renderTodayHtml`) e la tab cam non esistono in
   // questo prodotto: restano nel file copiato come codice non usato, non come ramo del motore.
   const list = tabEntries(entries, activeTab, map);
-  const sectionOpts = { detailUrlTemplate: opts.detailUrlTemplate, calendarState: opts.calendarState };
+  const sectionOpts = {
+    detailUrlTemplate: opts.detailUrlTemplate,
+    calendarState: opts.calendarState,
+    messagesState: opts.messagesState,
+  };
   sectionsHtml = note + list.map((e) => renderSection(e, map, snap, now, sectionOpts)).join('');
   return {
     staleness, health,

@@ -507,3 +507,25 @@ th[data-sort].sorted[data-dir="desc"]::after{content:" \25BC"}
   .calfreqlabel select,.calexport select{flex:1 1 auto}
   .caltoolbar{justify-content:flex-start}
 }
+
+/* ---- MESSAGGI E CHIAMATE (T7-TER): vault in memoria, filtri >= 44px, player senza flottanti ---- */
+.msg-root{display:flex;flex-direction:column;gap:var(--s3);min-width:0}
+.msg-vault{padding:var(--s3);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);
+  display:flex;flex-direction:column;gap:var(--s2)}
+.msg-vault.is-unlocked{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.msg-unlock-row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
+.msg-unlock-row input{flex:1 1 220px;min-width:0;min-height:44px;padding:0 var(--s3);border-radius:var(--r-md);
+  border:1px solid var(--line);background:var(--panel);color:var(--fg);font:inherit}
+.msg-unlock-row .btn,.msg-vault .btn,.msg-play-btn,.msg-close-btn{min-height:44px}
+.msg-channels{display:flex;flex-wrap:wrap;gap:var(--s2);border-bottom:1px solid var(--line);padding-bottom:var(--s2)}
+.msg-filters{display:flex;flex-wrap:wrap;gap:6px}
+.msg-list{display:flex;flex-direction:column;gap:var(--s2)}
+.msg-row{padding:var(--s3);border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel2);
+  display:flex;flex-direction:column;gap:var(--s2);min-width:0}
+.msg-row-head{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;justify-content:space-between}
+.msg-body{overflow-wrap:anywhere;white-space:pre-wrap}
+.msg-player{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s2);border-radius:var(--r-sm);
+  border:1px solid var(--line);background:var(--panel)}
+.msg-player audio,.msg-player video{width:100%;max-width:100%;display:block}
+.msg-player img{max-width:100%;max-height:360px;object-fit:contain;border-radius:var(--r-sm);display:block}
+.msg-player-bar{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;justify-content:space-between}
