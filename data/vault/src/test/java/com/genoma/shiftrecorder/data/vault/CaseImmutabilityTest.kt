@@ -86,16 +86,21 @@ class CaseImmutabilityTest {
     }
 
     @Test
-    fun `la migrazione e additiva e porta la versione a 10`() {
+    fun `la migrazione e additiva e porta la versione a 11`() {
         val db = listOf(
             File("src/main/java/com/genoma/shiftrecorder/data/vault/VaultDatabase.kt"),
             File("data/vault/src/main/java/com/genoma/shiftrecorder/data/vault/VaultDatabase.kt"),
         ).firstOrNull { it.isFile }?.readText() ?: error("VaultDatabase.kt non trovato")
         assertTrue("migrazione 9 -> 10 registrata", db.contains("MIGRATION_9_10"))
+        assertTrue("migrazione 10 -> 11 registrata", db.contains("MIGRATION_10_11"))
         assertTrue("CREATE TABLE cases", db.contains("CREATE TABLE IF NOT EXISTS `cases`"))
         assertTrue("CREATE TABLE case_items", db.contains("CREATE TABLE IF NOT EXISTS `case_items`"))
+        assertTrue(
+            "descrizione additiva su cases",
+            db.contains("ALTER TABLE `cases` ADD COLUMN `description`"),
+        )
         assertFalse("nessun DROP TABLE nella migrazione", db.contains("DROP TABLE"))
-        assertTrue("versione 10", db.contains("version = 10"))
+        assertTrue("versione 11", db.contains("version = 11"))
     }
 
     @Test
