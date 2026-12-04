@@ -9,10 +9,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 /**
  * Filtri espliciti per l'export forense per fonte e tipo contenuto.
+
  * Nessuna conversione: solo selezione coerente di metadati e file originali.
  */
 enum class ExportSourceFilter(val wireValue: String) {
@@ -215,6 +217,7 @@ object ExportPackager {
             )
         }
         val elements = resolvedEntries.map { it.third }
+        val chainDocument = buildChainForElements(spec, elements)
 
         ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { zip ->
             putText(
@@ -229,14 +232,17 @@ object ExportPackager {
             )
             putText(zip, "case_items.csv", caseItemsCsv(sortedItems))
             putText(zip, "case_items.json", caseItemsJson(caseEntity, resolvedEntries))
+            putText(zip, "chain.json", ChainOfCustody.toJsonString(chainDocument))
 
             val manifestJson = caseManifest(
                 caseEntity = caseEntity,
                 spec = spec,
                 elements = elements,
+                chainDocument = chainDocument,
             )
             val manifestBytes = manifestJson.toByteArray(Charsets.UTF_8)
             putBytes(zip, "manifest.json", manifestBytes)
+
 
             val digestHex = ForensicHasher.sha256(manifestBytes)
             putText(zip, "manifest.json.sha256", "$digestHex  manifest.json\n")
@@ -353,6 +359,7 @@ object ExportPackager {
         caseEntity: CaseEntity,
         spec: FascicoloSpec,
         elements: List<FascicoloElement>,
+        chainDocument: ChainOfCustody.ChainDocument,
     ): String {
         val root = JSONObject()
         root.put("schema", "shiftrecorder.manifest.v1")
@@ -400,6 +407,8 @@ object ExportPackager {
             )
         }
         root.put("elements", elementsArray)
+        root.put("chain", ChainOfCustody.toJsonObject(chainDocument))
+        root.put("chainRoot", chainDocument.chainRoot)
         root.put(
             "totals",
             JSONObject().apply {
@@ -413,6 +422,139 @@ object ExportPackager {
             },
         )
         return root.toString(2)
+    }
+
+    /**
+     * Verifica offline la catena di custodia contenuta nello ZIP esportato (`chain.json`,
+     * coerenza con `manifest.json` se presente e impronta SHA-256/dimensione di ciascun
+     * file allegato nello ZIP), senza accesso al database ne' alla rete.
+     */
+    fun verifyFascicoloChain(zipFile: File): ChainOfCustody.ChainReport {
+        if (!zipFile.exists() || !zipFile.isFile) {
+            return ChainOfCustody.ChainReport(
+                ok = false,
+                checkedCount = 0,
+                chainRoot = "",
+                firstBrokenIndex = 0,
+                reason = "archivio ZIP non trovato: ${zipFile.absolutePath}",
+            )
+        }
+
+        return runCatching {
+            ZipFile(zipFile).use { zip ->
+                val chainEntry = zip.getEntry("chain.json")
+                    ?: return@use ChainOfCustody.ChainReport(
+                        ok = false,
+                        checkedCount = 0,
+                        chainRoot = "",
+                        firstBrokenIndex = 0,
+                        reason = "chain.json assente nell'archivio",
+                    )
+                val chainRaw = zip.getInputStream(chainEntry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val chainDoc = ChainOfCustody.fromJsonString(chainRaw)
+
+                val baseReport = ChainOfCustody.verify(
+                    entries = chainDoc.entries,
+                    seed = chainDoc.seed,
+                    expectedRoot = chainDoc.chainRoot,
+                )
+                if (!baseReport.ok) {
+                    return@use baseReport
+                }
+
+                val manifestEntry = zip.getEntry("manifest.json")
+                if (manifestEntry != null) {
+                    val manifestRaw = zip.getInputStream(manifestEntry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val manifestJson = JSONObject(manifestRaw)
+                    if (manifestJson.has("chainRoot")) {
+                        val manifestRoot = manifestJson.optString("chainRoot", "").trim()
+                        if (!manifestRoot.equals(chainDoc.chainRoot, ignoreCase = true)) {
+                            return@use ChainOfCustody.ChainReport(
+                                ok = false,
+                                checkedCount = chainDoc.entries.size,
+                                chainRoot = chainDoc.chainRoot,
+                                firstBrokenIndex = (chainDoc.entries.size - 1).coerceAtLeast(0),
+                                expectedHash = chainDoc.chainRoot,
+                                actualHash = manifestRoot,
+                                reason = "chainRoot in manifest.json diverso da chain.json",
+                            )
+                        }
+                    }
+                    if (manifestJson.has("chain") && !manifestJson.isNull("chain")) {
+                        val embeddedDoc = ChainOfCustody.fromJsonObject(manifestJson.getJSONObject("chain"))
+                        val embeddedReport = ChainOfCustody.verify(
+                            entries = embeddedDoc.entries,
+                            seed = embeddedDoc.seed,
+                            expectedRoot = embeddedDoc.chainRoot,
+                        )
+                        if (!embeddedReport.ok) {
+                            return@use embeddedReport
+                        }
+                        if (!embeddedDoc.chainRoot.equals(chainDoc.chainRoot, ignoreCase = true) ||
+                            embeddedDoc.entries.size != chainDoc.entries.size
+                        ) {
+                            return@use ChainOfCustody.ChainReport(
+                                ok = false,
+                                checkedCount = chainDoc.entries.size,
+                                chainRoot = chainDoc.chainRoot,
+                                firstBrokenIndex = 0,
+                                expectedHash = chainDoc.chainRoot,
+                                actualHash = embeddedDoc.chainRoot,
+                                reason = "catena in manifest.json incoerente con chain.json",
+                            )
+                        }
+                    }
+                }
+
+                chainDoc.entries.forEachIndexed { idx, entry ->
+                    val relPath = entry.path?.takeIf { it.isNotBlank() } ?: return@forEachIndexed
+                    val packedEntry = zip.getEntry(relPath)
+                        ?: return@use ChainOfCustody.ChainReport(
+                            ok = false,
+                            checkedCount = idx,
+                            chainRoot = entry.prevHash,
+                            firstBrokenIndex = idx,
+                            expectedHash = entry.sha256,
+                            actualHash = "<missing:$relPath>",
+                            reason = "file allegato mancante nello ZIP: $relPath",
+                        )
+                    val packedBytes = zip.getInputStream(packedEntry).use { it.readBytes() }
+                    val actualFileSha = ForensicHasher.sha256(packedBytes)
+                    if (!actualFileSha.equals(entry.sha256, ignoreCase = true)) {
+                        return@use ChainOfCustody.ChainReport(
+                            ok = false,
+                            checkedCount = idx,
+                            chainRoot = entry.prevHash,
+                            firstBrokenIndex = idx,
+                            expectedHash = entry.sha256,
+                            actualHash = actualFileSha,
+                            reason = "SHA-256 file nello ZIP non corrisponde alla catena per $relPath",
+                        )
+                    }
+                    if (entry.bytes >= 0L && packedBytes.size.toLong() != entry.bytes) {
+                        return@use ChainOfCustody.ChainReport(
+                            ok = false,
+                            checkedCount = idx,
+                            chainRoot = entry.prevHash,
+                            firstBrokenIndex = idx,
+                            expectedHash = entry.bytes.toString(),
+                            actualHash = packedBytes.size.toString(),
+                            reason = "dimensione file nello ZIP non corrisponde alla catena per $relPath",
+                        )
+                    }
+                }
+
+                baseReport
+            }
+        }.getOrElse { err ->
+            ChainOfCustody.ChainReport(
+                ok = false,
+                checkedCount = 0,
+                chainRoot = "",
+                firstBrokenIndex = 0,
+                reason = "errore lettura ZIP/chain.json: ${err.message ?: err.javaClass.simpleName}",
+            )
+        }
     }
 
     fun export(
@@ -458,6 +600,22 @@ object ExportPackager {
         } else {
             emptyList()
         }
+        val producedAt = fascicolo?.producedAtEpochMs ?: System.currentTimeMillis()
+        val chainElements = if (fascicolo != null) {
+            fascicoloElements
+        } else {
+            buildFascicoloElements(
+                records = filteredRecords,
+                messages = filteredMessages,
+                includeFiles = packMedia,
+            )
+        }
+        val chainSpec = fascicolo ?: FascicoloSpec(
+            subject = "vault-export",
+            counterparty = "${filter.source.wireValue}:${filter.type.wireValue}",
+            producedAtEpochMs = producedAt,
+        )
+        val chainDocument = buildChainForElements(chainSpec, chainElements)
 
         ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { zip ->
             if (fascicolo != null) {
@@ -481,6 +639,7 @@ object ExportPackager {
                 if (includeJson) putText(zip, "messages.json", messagesJson(filteredMessages))
             }
             if (includeManifest) {
+                putText(zip, "chain.json", ChainOfCustody.toJsonString(chainDocument))
                 val manifestJson = manifest(
                     records = filteredRecords,
                     includeAudio = packMedia,
@@ -489,9 +648,11 @@ object ExportPackager {
                     filter = filter,
                     fascicolo = fascicolo,
                     fascicoloElements = fascicoloElements,
+                    chainDocument = chainDocument,
                 )
                 val manifestBytes = manifestJson.toByteArray(Charsets.UTF_8)
                 putBytes(zip, "manifest.json", manifestBytes)
+
 
                 val digestHex = ForensicHasher.sha256(manifestBytes)
                 putText(zip, "manifest.json.sha256", "$digestHex  manifest.json\n")
@@ -674,6 +835,29 @@ object ExportPackager {
         return root.toString(2)
     }
 
+    private fun buildChainForElements(
+        spec: FascicoloSpec,
+        elements: List<FascicoloElement>,
+    ): ChainOfCustody.ChainDocument {
+        val seed = ChainOfCustody.seedFor(
+            subject = spec.subject,
+            counterparty = spec.counterparty,
+            producedAtEpochMs = spec.producedAtEpochMs,
+        )
+        val inputs = elements.map { el ->
+            ChainOfCustody.EntryInput(
+                index = el.index,
+                path = el.zipPath,
+                sha256 = el.sha256,
+                bytes = el.bytes,
+                mime = el.mime,
+                origin = el.origin,
+                addedAtEpochMs = el.addedAtEpochMs,
+            )
+        }
+        return ChainOfCustody.build(seed = seed, inputs = inputs)
+    }
+
     private fun manifest(
         records: List<RecordingEntity>,
         includeAudio: Boolean,
@@ -682,6 +866,7 @@ object ExportPackager {
         filter: ExportFilter = ExportFilter.DEFAULT_FILTER,
         fascicolo: FascicoloSpec? = null,
         fascicoloElements: List<FascicoloElement> = emptyList(),
+        chainDocument: ChainOfCustody.ChainDocument? = null,
     ): String {
         // Il manifest dichiara solo cio' che parte davvero nell'archivio: un file assente
         // non deve comparire con un hash che non e' verificabile. (SR-05)
@@ -751,6 +936,10 @@ object ExportPackager {
             )
         }
         root.put("imports", imports)
+        if (chainDocument != null) {
+            root.put("chain", ChainOfCustody.toJsonObject(chainDocument))
+            root.put("chainRoot", chainDocument.chainRoot)
+        }
         if (fascicolo != null) {
             root.put(
                 "fascicolo",
@@ -798,6 +987,7 @@ object ExportPackager {
         }
         return root.toString(2)
     }
+
 
     private fun buildFascicoloElements(
         records: List<RecordingEntity>,
