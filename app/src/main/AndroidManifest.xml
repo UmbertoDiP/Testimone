@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.READ_SMS" />
     <!-- Rubrica: solo per l'analisi locale dei gruppi, su richiesta esplicita. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Media del telefono (WhatsApp e affini): solo lettura, per il backup cifrato. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <!-- La telefono e' opzionale: senza il tag il prodotto non si installa su ChromeOS. -->
     <uses-feature
         android:name="android.hardware.telephony"

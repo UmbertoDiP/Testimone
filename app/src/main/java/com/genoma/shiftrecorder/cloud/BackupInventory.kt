@@ -29,6 +29,8 @@ data class WhatsAppMediaRow(
     val relativePath: String,
     val mediaKind: String,
     val sourcePath: String = "",
+    /** URI MediaStore del file: e' la via leggibile anche con scoped storage. */
+    val contentUri: String = "",
 )
 
 object BackupInventory {
@@ -210,6 +212,7 @@ object BackupInventory {
         return try {
             val uri = MediaStore.Files.getContentUri("external")
             val projection = arrayOf(
+                MediaStore.MediaColumns._ID,
                 MediaStore.MediaColumns.DISPLAY_NAME,
                 MediaStore.MediaColumns.MIME_TYPE,
                 MediaStore.MediaColumns.SIZE,
@@ -234,6 +237,7 @@ object BackupInventory {
                 selectionArgs,
                 null,
             )?.use { cursor ->
+                val idIdx = cursor.getColumnIndex(MediaStore.MediaColumns._ID)
                 val nameIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
                 val mimeIdx = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
                 val sizeIdx = cursor.getColumnIndex(MediaStore.MediaColumns.SIZE)
@@ -257,6 +261,7 @@ object BackupInventory {
                     val normalizedRel = normalizeWhatsAppRelativePath(rawRel, rawData)
                     val resolvedSourcePath = resolveSourcePath(rawData, rawRel, displayName)
 
+                    val contentId = if (idIdx >= 0 && !cursor.isNull(idIdx)) cursor.getLong(idIdx) else 0L
                     rows += WhatsAppMediaRow(
                         displayName = displayName,
                         mime = mime,
@@ -265,6 +270,11 @@ object BackupInventory {
                         relativePath = normalizedRel,
                         mediaKind = classifyMediaKind(mime, displayName),
                         sourcePath = resolvedSourcePath,
+                        contentUri = if (contentId > 0L) {
+                            android.content.ContentUris.withAppendedId(uri, contentId).toString()
+                        } else {
+                            ""
+                        },
                     )
                 }
             }

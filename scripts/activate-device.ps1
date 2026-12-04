@@ -31,7 +31,10 @@ $permissions = @(
     "android.permission.READ_PHONE_STATE",
     "android.permission.READ_SMS",
     "android.permission.RECORD_AUDIO",
-    "android.permission.POST_NOTIFICATIONS"
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.READ_MEDIA_IMAGES",
+    "android.permission.READ_MEDIA_VIDEO",
+    "android.permission.READ_MEDIA_AUDIO"
 )
 
 if (-not $DryRun) {

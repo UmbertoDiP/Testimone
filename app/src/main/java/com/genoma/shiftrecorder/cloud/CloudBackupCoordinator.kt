@@ -591,15 +591,15 @@ class CloudBackupCoordinator(
         val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
+        // Piu' recenti prima: il primo backup utile parte dai media di oggi.
         val sortedWhatsApp = whatsAppMedia.sortedWith(
-            compareBy({ it.modifiedAtEpochMs }, { it.displayName }, { it.relativePath }),
+            compareByDescending<WhatsAppMediaRow> { it.modifiedAtEpochMs }
+                .thenBy { it.displayName }
+                .thenBy { it.relativePath },
         )
         for (wa in sortedWhatsApp) {
             if (wa.sizeBytes !in 1L..WA_MAX_SINGLE_FILE_BYTES) continue
-            val path = wa.sourcePath
-            if (path.isBlank()) continue
-            val file = File(path)
-            if (!file.isFile || !file.canRead()) continue
+            val file = readableMediaFile(wa) ?: continue
             val actualSize = file.length()
             if (actualSize !in 1L..WA_MAX_SINGLE_FILE_BYTES) continue
             if (totalAddedBytes + actualSize > MAX_BACKUP_BATCH_BYTES) break
@@ -619,6 +619,26 @@ class CloudBackupCoordinator(
         }
 
         return out
+    }
+
+    /**
+     * Con scoped storage il path di WhatsApp non e' leggibile direttamente: si copia il
+     * contenuto dal MediaStore in cache (una volta per file) e si carica quello.
+     */
+    private fun readableMediaFile(wa: WhatsAppMediaRow): File? {
+        val direct = wa.sourcePath.takeIf { it.isNotBlank() }?.let { File(it) }
+        if (direct != null && direct.isFile && direct.canRead()) return direct
+        if (wa.contentUri.isBlank()) return null
+        val cacheDir = File(appContext.cacheDir, "wa-upload").apply { mkdirs() }
+        val name = wa.displayName.ifBlank { "media" }
+        val target = File(cacheDir, name)
+        if (target.isFile && (wa.sizeBytes <= 0L || target.length() == wa.sizeBytes)) return target
+        return runCatching {
+            appContext.contentResolver.openInputStream(android.net.Uri.parse(wa.contentUri))?.use { input ->
+                target.outputStream().use { output -> input.copyTo(output, 256 * 1024) }
+            }
+            if (target.isFile && target.length() > 0) target else null
+        }.getOrNull()
     }
 
     private fun metadataCandidates(
