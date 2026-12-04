@@ -435,15 +435,6 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         _contactsPermissionGranted.value = hasContactsPermission()
-        // Segnalazioni persistenti: il fascicolo vive nel database append-only, non in RAM.
-        runCatching {
-            bindReportVault(
-                VaultReportPort(
-                    dao = VaultDatabase.get(appContext).caseDao(),
-                    context = appContext,
-                ),
-            )
-        }
         viewModelScope.launch {
             runCatching { runtime.autoImportIfNeeded() }
             // Un avvio "nuovo" crea lo schema senza migrazione: il predefinito va garantito qui.
@@ -1146,6 +1137,19 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
 
     private var reportCasesJob: kotlinx.coroutines.Job? = null
     private var reportItemsJob: kotlinx.coroutines.Job? = null
+
+    // L'ordine conta: questo init gira DOPO l'inizializzazione di _reportsState (dichiarato sopra).
+    // Metterlo nell'init iniziale della classe lasciava _reportsState null e faceva crashare l'avvio.
+    init {
+        runCatching {
+            bindReportVault(
+                VaultReportPort(
+                    dao = VaultDatabase.get(appContext).caseDao(),
+                    context = appContext,
+                ),
+            )
+        }
+    }
 
     fun bindReportVault(port: ReportVaultPort) {
         reportVault = port

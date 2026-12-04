@@ -56,7 +56,10 @@ foreach ($perm in $permissions) {
 Write-Host "[2/4] Batteria e dati in background"
 $battery = Invoke-Phone "cmd deviceidle whitelist +$appId"
 if (-not $DryRun) { Write-Host "    batteria: $(if ($battery) { $battery } else { 'ok' })" }
-$net = Invoke-Phone "cmd netpolicy add restrict-background-whitelist $appId"
+$uidLine = Invoke-Phone "dumpsys package $appId | grep appId="
+$uid = ([regex]::Match($uidLine, "appId=(\d+)")).Groups[1].Value
+if (-not $uid) { Write-Host "    UID non trovato: whitelist dati background saltata"; $net = "" }
+else { $net = Invoke-Phone "cmd netpolicy add restrict-background-whitelist $uid" }
 if (-not $DryRun) { Write-Host "    dati background: $(if ($net) { $net } else { 'ok' })" }
 
 Write-Host "[3/4] Verifica permessi"
