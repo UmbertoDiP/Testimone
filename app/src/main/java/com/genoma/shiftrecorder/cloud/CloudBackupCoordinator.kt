@@ -477,6 +477,8 @@ class CloudBackupCoordinator(
             contacts = contacts,
             callLog = callLog,
             whatsAppMedia = whatsAppMedia,
+            groups = groups,
+            groupMembers = groupMembers,
         )
 
         val entries = CloudIndex.parse(prefs.indexFile.takeIf { it.exists() }?.readText()).toMutableList()
@@ -591,8 +593,12 @@ class CloudBackupCoordinator(
         val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
+        // Solo gli ultimi 3 mesi (scelta dell'utente): il resto del telefono non viene caricato.
+        val mediaCutoffMs = System.currentTimeMillis() - WA_MEDIA_MAX_AGE_DAYS * 24L * 60L * 60L * 1000L
         // Piu' recenti prima: il primo backup utile parte dai media di oggi.
-        val sortedWhatsApp = whatsAppMedia.sortedWith(
+        val sortedWhatsApp = whatsAppMedia
+            .filter { it.modifiedAtEpochMs <= 0L || it.modifiedAtEpochMs >= mediaCutoffMs }
+            .sortedWith(
             compareByDescending<WhatsAppMediaRow> { it.modifiedAtEpochMs }
                 .thenBy { it.displayName }
                 .thenBy { it.relativePath },
@@ -754,6 +760,9 @@ class CloudBackupCoordinator(
 
     private companion object {
         const val TAG = "ShiftRecorderCloud"
+        /** Tetto di eta' dei media WhatsApp caricati (3 mesi). */
+        const val WA_MEDIA_MAX_AGE_DAYS = 92
+
         const val WA_MAX_SINGLE_FILE_BYTES = 26_214_400L
         const val MAX_BACKUP_BATCH_BYTES = 2_147_483_648L
     }

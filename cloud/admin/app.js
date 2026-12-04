@@ -66,7 +66,7 @@ let panelStarted = false;
 // STATO DEL CALENDARIO (persistente tra i refresh): mese visualizzato (`YYYY-MM`), giorno selezionato
 // (`YYYY-MM-DD`) e tipi attivi nei filtri. `null` = default (mese corrente, nessuna selezione, tutti).
 // I dati arrivano dallo snapshot composto (`tracking` + `backups`), mai da una seconda fonte.
-let calState = { month: null, selected: null, focusKey: null, types: null, exportSource: 'all', exportType: 'all', zipPending: null };
+let calState = { month: null, selected: null, focusKey: null, types: null, dayScope: 'day', exportSource: 'all', exportType: 'all', zipPending: null };
 let calData = { days: [], backups: [] };
 
 // STATO MESSAGGI E CHIAMATE (T7-TER): chiave VMK solo in RAM (mai localStorage/IndexedDB),
@@ -78,7 +78,8 @@ let msgState = {
   unlockError: null,
   channel: 'calls',
   group: 'all',
-  filters: { calls: 'all', whatsapp: 'all', contacts: 'all' },
+  mediaLimit: 200,
+  filters: { calls: 'all', whatsapp: 'all', contacts: 'all', media: 'all', conversations: 'all' },
   activePlayer: null,
 };
 let msgData = {
@@ -1701,6 +1702,31 @@ function wireMessages() {
     }
     if (t.closest('[data-vault-lock]')) {
       lockVaultMemory();
+      messagesRerender();
+      return;
+    }
+    const scopeBtn = t.closest('[data-cal-scope]');
+    if (scopeBtn) {
+      calState.dayScope = scopeBtn.getAttribute('data-cal-scope') === 'all' ? 'all' : 'day';
+      calRerender();
+      return;
+    }
+    const mediaMore = t.closest('[data-msg-media-more]');
+    if (mediaMore) {
+      msgState.mediaLimit = (Number(msgState.mediaLimit) || 200) + 200;
+      messagesRerender();
+      return;
+    }
+    const clearThread = t.closest('[data-msg-clear-thread]');
+    if (clearThread) {
+      msgState.thread = null;
+      messagesRerender();
+      return;
+    }
+    const openConv = t.closest('[data-msg-open-conv]');
+    if (openConv) {
+      msgState.channel = 'whatsapp';
+      msgState.thread = openConv.getAttribute('data-msg-open-conv') || null;
       messagesRerender();
       return;
     }

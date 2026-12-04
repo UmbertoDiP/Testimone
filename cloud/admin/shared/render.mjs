@@ -2878,17 +2878,33 @@ function calDialogHtml(data, model, selected, view, state) {
     return '<div class="caldialog" data-cal-dialog hidden></div>';
   }
   const detail = dayDetail({ days: data.days, backups: data.backups, byDay: model.byDay }, selected);
-  const items = (Array.isArray(data.items) ? data.items : []).filter((it) => it && it.day === selected);
-  const title = (labels.detailTitle || 'Dettaglio giorno') + ' - ' + calDayName(selected, view);
-  const summary = daySummary(detail.agg, { calls: labels.calls || 'voci', messages: labels.messages || 'messaggi', media: labels.media || 'media' });
-  const line = summary ? `<div class="kv"><span>${esc(labels.daySummary || 'Totale giorno')} <b>${esc(summary)}</b></span></div>`
+  const scope = state && state.dayScope === 'all' ? 'all' : 'day';
+  const allItems = (Array.isArray(data.items) ? data.items : []).filter(Boolean);
+  const items = scope === 'all' ? allItems : allItems.filter((it) => it.day === selected);
+  const title = scope === 'all'
+    ? (labels.allItemsTitle || 'Tutti gli elementi')
+    : (labels.detailTitle || 'Dettaglio giorno') + ' - ' + calDayName(selected, view);
+  const aggAll = items.reduce((acc, it) => {
+    const kind = it.kind === 'calls' ? 'calls' : 'messages';
+    acc[kind] += 1;
+    if (it.mediaKind && it.mediaKind !== 'text') acc.media += 1;
+    return acc;
+  }, { calls: 0, messages: 0, media: 0 });
+  const summary = scope === 'all'
+    ? daySummary(aggAll, { calls: labels.calls || 'voci', messages: labels.messages || 'messaggi', media: labels.media || 'media' })
+    : daySummary(detail.agg, { calls: labels.calls || 'voci', messages: labels.messages || 'messaggi', media: labels.media || 'media' });
+  const scopeToggle = `<div class="calscope" role="group" aria-label="${esc(labels.scopeLabel || 'Vista')}">`
+    + `<button type="button" class="calfilter${scope === 'day' ? ' is-on' : ''}" data-cal-scope="day" aria-pressed="${scope === 'day' ? 'true' : 'false'}">${esc(labels.scopeDay || 'Questo giorno')}</button>`
+    + `<button type="button" class="calfilter${scope === 'all' ? ' is-on' : ''}" data-cal-scope="all" aria-pressed="${scope === 'all' ? 'true' : 'false'}">${esc(labels.scopeAll || 'Tutto')}</button>`
+    + '</div>';
+  const line = summary ? `<div class="kv"><span>${esc(scope === 'all' ? (labels.allSummary || 'Totale complessivo') : (labels.daySummary || 'Totale giorno'))} <b>${esc(summary)}</b></span></div>`
     : `<div class="muted">${esc(labels.noData || 'nessuna voce in questo giorno nella fonte')}</div>`;
   return `<div class="caldialog is-open" data-cal-dialog role="dialog" aria-modal="true" aria-labelledby="cal-dialog-title">
     <div class="caldialogcard">
       <div class="caldialoghead"><h3 id="cal-dialog-title">${esc(title)}</h3>
         <button type="button" class="iconbtn" data-cal-close aria-label="${esc(labels.closeLabel || 'Chiudi dettaglio')}"
           title="${esc(labels.closeLabel || 'Chiudi dettaglio')}">${iconSvg('x')}</button></div>
-      <div class="caldialogbody">${line}${calEntriesHtml(detail.agg, view)}
+      <div class="caldialogbody">${scopeToggle}${line}${scope === 'day' ? calEntriesHtml(detail.agg, view) : ''}
         ${calTimelineHtml(items, view, state && state.activePlayer)}
         ${calBackupsHtml(detail.backups, view)}
         <div class="muted small">${esc(labels.zeroKnowledgeNote || 'i backup sono cifrati (AES-GCM): la decifratura resta nell app con il codice di recupero')}</div>
@@ -3136,14 +3152,20 @@ function msgMediaPlayerHtml(item, active, labels) {
 function bodyMessagesChannel(channelDef, items, state, labels) {
   const chId = channelDef.id;
   const activeFilter = (state.filters && state.filters[chId]) || 'all';
+  const activeThread = chId === 'whatsapp' && state.thread ? String(state.thread) : null;
+  const source = activeThread ? items.filter((it) => String(it.thread || '') === activeThread) : items;
+  const threadNotice = activeThread
+    ? `<div class="msg-thread-note"><span>${esc(labels.onlyConversation || 'Solo la conversazione')}: <b>${esc(activeThread)}</b></span>`
+      + `<button type="button" class="iconbtn" data-msg-clear-thread aria-label="${esc(labels.showAllConversations || 'Mostra tutte')}">×</button></div>`
+    : '';
   const filters = Array.isArray(channelDef.filters) ? channelDef.filters : [];
   const counts = {};
   for (const f of filters) {
-    counts[f.id] = f.id === 'all' ? items.length : items.filter((it) => it.mediaKind === f.id).length;
+    counts[f.id] = f.id === 'all' ? source.length : source.filter((it) => it.mediaKind === f.id).length;
   }
   const filtered = activeFilter === 'all'
-    ? items
-    : items.filter((it) => it.mediaKind === activeFilter);
+    ? source
+    : source.filter((it) => it.mediaKind === activeFilter);
 
   const filterBar = `<div class="msg-filters" role="group" aria-label="${esc(channelDef.title)}">`
     + filters.map((f) => {
@@ -3158,7 +3180,7 @@ function bodyMessagesChannel(channelDef, items, state, labels) {
     const emptyMsg = (channelDef.emptyByFilter && channelDef.emptyByFilter[activeFilter])
       || (channelDef.emptyByFilter && channelDef.emptyByFilter.all)
       || 'nessun elemento importato';
-    return `${filterBar}<div class="note" data-msg-empty>${esc(emptyMsg)}</div>`;
+    return `${threadNotice}${filterBar}<div class="note" data-msg-empty>${esc(emptyMsg)}</div>`;
   }
 
   const rowsHtml = filtered.map((it) => {
@@ -3189,7 +3211,24 @@ function bodyMessagesChannel(channelDef, items, state, labels) {
       + `${playerHtml}</article>`;
   }).join('');
 
-  return `${filterBar}<div class="msg-list">${rowsHtml}</div>`;
+  return `${threadNotice}${filterBar}<div class="msg-list">${rowsHtml}</div>`;
+}
+
+function conversationsHtml(conversations, labels) {
+  if (!conversations.length) {
+    return `<div class="note" data-msg-empty>${esc(labels.noConversations || 'nessuna conversazione nel backup')}</div>`;
+  }
+  const rows = conversations.map((c) => {
+    const meta = [fmtMsgWhen(c.lastAt), `${c.count} ${c.count === 1 ? 'messaggio' : 'messaggi'}`];
+    if (c.media) meta.push(`${c.media} media`);
+    const grp = c.group ? `<span class="chip">${esc(c.group.kind || '')}</span>` : '';
+    return `<article class="msg-row" data-msg-conv="${esc(c.thread)}">`
+      + `<div class="msg-row-head"><div><b>${esc(c.thread)}</b> ${grp}`
+      + `<div class="muted small">${esc(meta.filter(Boolean).join(' · '))}</div></div>`
+      + `<div class="msg-row-act"><button type="button" class="btn btn-secondary" data-msg-open-conv="${esc(c.thread)}">Apri chat</button></div></div>`
+      + '</article>';
+  }).join('');
+  return `<div class="msg-list">${rows}</div>`;
 }
 
 export function messagesDynamicHtml(data, map = SECTIONS_MAP, state = {}) {
@@ -3231,7 +3270,35 @@ export function messagesDynamicHtml(data, map = SECTIONS_MAP, state = {}) {
   const callsList = (Array.isArray(d.calls) ? d.calls : []).filter(inGroup);
   const waList = (Array.isArray(d.whatsapp) ? d.whatsapp : []).filter(inGroup);
   const contactsList = Array.isArray(d.contacts) ? d.contacts : [];
-  const byChannel = { calls: callsList, whatsapp: waList, contacts: contactsList };
+  // Conversazioni: aggregato per thread (nome chat), con conteggio, ultimo evento e media.
+  const convMap = new Map();
+  for (const it of waList) {
+    const key = String(it.thread || 'Sconosciuto');
+    const prev = convMap.get(key);
+    const at = it.at || null;
+    const isMedia = it.mediaKind && it.mediaKind !== 'text';
+    if (!prev) {
+      convMap.set(key, { id: key, thread: key, count: 1, media: isMedia ? 1 : 0, lastAt: at, group: it.group || null });
+    } else {
+      prev.count += 1;
+      if (isMedia) prev.media += 1;
+      if (at && (!prev.lastAt || String(at) > String(prev.lastAt))) prev.lastAt = at;
+      if (!prev.group && it.group) prev.group = it.group;
+    }
+  }
+  const conversations = [...convMap.values()].sort((a, b) => String(b.lastAt || '').localeCompare(String(a.lastAt || '')));
+  const mediaAll = [...callsList, ...waList]
+    .filter((it) => it && it.mediaKind && it.mediaKind !== 'text')
+    .sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  const mediaLimit = Math.max(100, Math.min(2000, Number(state.mediaLimit) || 200));
+  const mediaList = mediaAll.slice(0, mediaLimit);
+  const byChannel = {
+    calls: callsList,
+    conversations,
+    media: mediaList,
+    whatsapp: waList,
+    contacts: contactsList,
+  };
 
   const groupChips = groupsList.length
     ? `<div class="msg-groups" role="group" aria-label="${esc(labels.groupFilter || 'Gruppo')}">`
@@ -3252,7 +3319,7 @@ export function messagesDynamicHtml(data, map = SECTIONS_MAP, state = {}) {
   const channelTabs = `<div class="msg-channels" role="tablist" aria-label="Canali">`
     + channels.map((c) => {
       const selected = c.id === activeChannel;
-      const count = (byChannel[c.id] || []).length;
+      const count = c.id === 'media' ? mediaAll.length : (byChannel[c.id] || []).length;
       return `<button type="button" role="tab" class="tab${selected ? ' is-active' : ''}"`
         + ` data-msg-channel="${esc(c.id)}" aria-selected="${selected ? 'true' : 'false'}">`
         + `${iconSvg(c.icon || 'message-circle')}<span>${esc(c.title)}</span>`
@@ -3271,7 +3338,17 @@ export function messagesDynamicHtml(data, map = SECTIONS_MAP, state = {}) {
     bodyHtml = `<div class="note" data-msg-empty>${esc(labels.noMetadataBackup || 'nessun backup metadata (messages.json) trovato nel cloud')}</div>`;
   } else {
     const chDef = channels.find((c) => c.id === activeChannel) || channels[0];
-    bodyHtml = chDef ? bodyMessagesChannel(chDef, byChannel[chDef.id] || [], state, labels) : '';
+    if (chDef && chDef.id === 'conversations') {
+      bodyHtml = conversationsHtml(conversations, labels);
+    } else if (chDef && chDef.id === 'media') {
+      bodyHtml = bodyMessagesChannel(chDef, mediaList, state, labels)
+        + (mediaAll.length > mediaList.length
+          ? `<div class="msg-more"><button type="button" class="btn btn-secondary" data-msg-media-more>`
+            + `Mostra altri ${Math.min(200, mediaAll.length - mediaList.length)} (${mediaList.length} di ${mediaAll.length})</button></div>`
+          : '');
+    } else {
+      bodyHtml = chDef ? bodyMessagesChannel(chDef, byChannel[chDef.id] || [], state, labels) : '';
+    }
   }
 
   return `<div class="msg-root" data-msg-root>${vaultBox}${groupChips}${channelTabs}${bodyHtml}</div>`;

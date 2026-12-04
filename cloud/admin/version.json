@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.17",
-  "builtAt": "2026-12-04T18:12:00Z",
+  "version": "0.1.19",
+  "builtAt": "2026-12-04T21:20:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Pannello: i gruppi vengono applicati anche alle voci del registro chiamate (match per titolo chat), non solo alle registrazioni. Test 61/61."
+  "notes": "Pannello: canale Media paginato (200 per volta) per reggere migliaia di file senza bloccare; conversazioni e dettaglio giorno Tutto invariati. Test 65/65."
 }
