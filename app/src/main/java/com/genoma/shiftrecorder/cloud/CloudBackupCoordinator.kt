@@ -19,6 +19,9 @@ import com.genoma.shiftrecorder.data.backup.SyncApiClient
 import com.genoma.shiftrecorder.data.backup.RecoveryCode
 import com.genoma.shiftrecorder.data.vault.ExportPackager
 import com.genoma.shiftrecorder.data.vault.VaultDatabase
+import com.genoma.shiftrecorder.data.vault.groups.ContactSignal
+import com.genoma.shiftrecorder.data.vault.groups.GroupRepository
+import com.genoma.shiftrecorder.data.vault.groups.ThreadSignal
 import com.genoma.shiftrecorder.data.vault.VaultRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -421,6 +424,46 @@ class CloudBackupCoordinator(
         val callLog = BackupInventory.readCallLog(appContext.contentResolver)
         val whatsAppMedia = BackupInventory.readWhatsAppMedia(appContext.contentResolver)
         val groupDao = runCatching { VaultDatabase.get(appContext).groupDao() }.getOrNull()
+        // Classificazione locale prima di leggere i gruppi: il primo backup non deve uscire senza
+        // gruppi solo perche' l'utente non ha ancora aperto la schermata Gruppi. Deterministico e
+        // idempotente (fingerprint), nessun testo dei messaggi viene letto.
+        runCatching {
+            if (groupDao != null && messages.isNotEmpty()) {
+                val weekAgo = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+                val signals = messages.groupBy { it.threadKey }.map { (threadKey, rows) ->
+                    val title = rows.firstOrNull { it.threadTitle.isNotBlank() }?.threadTitle ?: threadKey
+                    val senders = rows.mapNotNull { it.sender?.trim()?.takeIf(String::isNotEmpty) }.distinct()
+                    ThreadSignal(
+                        threadKey = threadKey,
+                        threadTitle = title,
+                        messageCount = rows.size,
+                        isWhatsAppGroup = threadKey.startsWith("wa:") && senders.size > 1,
+                        recentDaysActive = rows.asSequence()
+                            .filter { it.sentAtEpochMs >= weekAgo }
+                            .map {
+                                java.time.Instant.ofEpochMilli(it.sentAtEpochMs)
+                                    .atZone(java.time.ZoneId.systemDefault())
+                                    .toLocalDate()
+                            }
+                            .distinct()
+                            .count(),
+                    )
+                }
+                val signalsContacts = contacts.map { contact ->
+                    ContactSignal(
+                        displayName = contact.name,
+                        normalizedNumber = contact.normalized,
+                        company = contact.company,
+                    )
+                }
+                GroupRepository(groupDao).analyzeAndSave(
+                    threads = signals,
+                    contacts = signalsContacts,
+                    isAdmin = CloudPrefs(appContext).role == "admin",
+                    addressBookAvailable = contacts.isNotEmpty(),
+                )
+            }
+        }
         val groups = runCatching { groupDao?.allNonDeleted().orEmpty() }.getOrDefault(emptyList())
             .filter { !it.rejected }
             .map { GroupRow(it.id, it.name, it.kind, it.confirmed) }
