@@ -761,19 +761,31 @@ async function fetchMyBlobBytes(backupOrChunkId, headers) {
   return new Uint8Array(await res.arrayBuffer());
 }
 
+function isBackupKind(row, targetKind, prefix) {
+  if (!row) return false;
+  if (row.kind === targetKind) return true;
+  return typeof row.id === 'string' && row.id.startsWith(prefix);
+}
+
+function isMediaOrFileRow(row) {
+  if (!row) return false;
+  if (row.kind === 'media' || row.kind === 'file') return true;
+  return typeof row.id === 'string' && row.id.startsWith('f-');
+}
+
 function findMediaBackupRow(rows, manifestMap, item) {
-  const byId = rows.find((r) => r && r.kind === 'media' && r.id === item.id);
+  const byId = rows.find((r) => isMediaOrFileRow(r) && r.id === item.id);
   if (byId) return byId;
   if (item.mediaSha256) {
-    const bySha = rows.find((r) => r && r.kind === 'media' && r.sha256 === item.mediaSha256);
+    const bySha = rows.find((r) => isMediaOrFileRow(r) && r.sha256 === item.mediaSha256);
     if (bySha) return bySha;
   }
   if (item.mediaName) {
     const suffix = '-' + item.mediaName;
-    const byName = rows.find((r) => r && r.kind === 'media' && typeof r.path === 'string' && r.path.endsWith(suffix));
+    const byName = rows.find((r) => isMediaOrFileRow(r) && typeof r.path === 'string' && r.path.endsWith(suffix));
     if (byName) return byName;
   }
-  const byPrefix = rows.find((r) => r && r.kind === 'media' && typeof r.path === 'string' && r.path.startsWith('media/' + item.id + '-'));
+  const byPrefix = rows.find((r) => isMediaOrFileRow(r) && typeof r.path === 'string' && r.path.startsWith('media/' + item.id + '-'));
   if (byPrefix) return byPrefix;
   if (manifestMap.has(item.id)) return manifestMap.get(item.id);
   return null;
@@ -790,7 +802,7 @@ async function loadMessagesFromVault(headers) {
 
   const manifestMap = new Map();
   let metaManifestEntry = null;
-  const manifestRows = rows.filter((r) => r && r.kind === 'manifest');
+  const manifestRows = rows.filter((r) => isBackupKind(r, 'manifest', 'm-'));
   for (const mf of manifestRows) {
     const mfBytes = await fetchMyBlobBytes(mf.id, headers);
     const mfPlain = await decryptChunk(msgVmk, mfBytes, msgEpoch);
@@ -809,7 +821,7 @@ async function loadMessagesFromVault(headers) {
   msgData.manifestFiles = manifestMap;
 
   const calls = rows
-    .filter((r) => r && r.kind === 'audio')
+    .filter((r) => isBackupKind(r, 'audio', 'a-'))
     .map((r) => {
       const desc = resolveMediaDescriptor({
         media: true,
@@ -950,7 +962,7 @@ async function handleUnlockVault() {
       throw new Error((listJson && (listJson.reason || listJson.error)) || ('HTTP ' + listRes.status));
     }
     const rows = Array.isArray(listJson.rows) ? listJson.rows : [];
-    const keyRow = rows.find((r) => r && r.kind === 'keyfile');
+    const keyRow = rows.find((r) => isBackupKind(r, 'keyfile', 'k-'));
     if (!keyRow) throw new Error('keyfile non trovato nel cloud');
     const keyBytes = await fetchMyBlobBytes(keyRow.id, headers);
     const unlocked = await unlockVmk(keyBytes, code);

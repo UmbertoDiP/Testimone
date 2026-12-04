@@ -12,10 +12,21 @@ import {
 
 const DEC = new TextDecoder();
 
-/** Seleziona il backup piu' recente con un dato prefisso (`k-` per keyfile, `m-` per manifest). */
+const PREFIX_TO_KIND = {
+  'k-': 'keyfile',
+  'm-': 'manifest',
+  'f-': 'file',
+  'a-': 'audio',
+};
+
+/** Seleziona il backup piu' recente per `kind` esplicito o prefisso id (`k-` keyfile, `m-` manifest). */
 export function pickLatestByPrefix(rows, prefix) {
+  const expectedKind = PREFIX_TO_KIND[prefix] || null;
   const list = (Array.isArray(rows) ? rows : [])
-    .filter((r) => r && typeof r.id === 'string' && r.id.startsWith(prefix))
+    .filter((r) => r && (
+      (expectedKind && r.kind === expectedKind)
+      || (typeof r.id === 'string' && r.id.startsWith(prefix))
+    ))
     .sort((a, b) => String(b.creato || '').localeCompare(String(a.creato || '')));
   return list[0] || null;
 }

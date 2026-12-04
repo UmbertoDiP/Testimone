@@ -18,7 +18,10 @@ class CloudBackupWorker(
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val cloud = runCatching { CloudRuntime.coordinator }.getOrNull() ?: return@withContext Result.success()
         if (!cloud.isEnabled) return@withContext Result.success()
-        runCatching { cloud.backupNowSuspending() }
+        val ok = runCatching { cloud.backupNowSuspending() }.getOrDefault(false)
+        if (!ok && cloud.state.value.blocked) {
+            return@withContext Result.retry()
+        }
         Result.success()
     }
 }

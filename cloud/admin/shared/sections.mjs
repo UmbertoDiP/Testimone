@@ -123,10 +123,10 @@ export const SECTIONS_MAP = {
       },
     ],
     labels: {
-      unlockTitle: 'Sblocca il vault zero-knowledge',
+      unlockTitle: 'Sblocca il vault',
       unlockHint: 'Inserisci il codice di recupero (52 caratteri): la chiave resta solo nella RAM del browser.',
       unlockPlaceholder: 'Codice di recupero (es. ABCD-EFGH-...)',
-      unlockGo: 'Decifra in memoria',
+      unlockGo: 'Sblocca il vault',
       lockGo: 'Blocca e cancella chiave',
       unlockedBadge: 'VMK in memoria',
       lockedBadge: 'Vault bloccato',

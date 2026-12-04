@@ -60,6 +60,8 @@ class CloudBackupCoordinator(
         val consentGiven: Boolean = false,
         val enabled: Boolean = false,
         val busy: Boolean = false,
+        val blocked: Boolean = false,
+        val blockReason: String? = null,
         val canResume: Boolean = false,
         val emailMasked: String? = null,
         val lastBackupAtMs: Long = 0L,
@@ -182,9 +184,9 @@ class CloudBackupCoordinator(
     }
 
     /** Versione per il worker: attende la fine, cosi' il job non viene chiuso a meta'. */
-    suspend fun backupNowSuspending() {
-        if (!isEnabled) return
-        backupNowInternal()
+    suspend fun backupNowSuspending(): Boolean {
+        if (!isEnabled) return false
+        return backupNowInternal()
     }
 
     /**
@@ -311,27 +313,37 @@ class CloudBackupCoordinator(
         }
     }
 
-    private suspend fun backupNowInternal() {
-        if (!mutex.tryLock()) return
+    private suspend fun backupNowInternal(): Boolean {
+        if (!mutex.tryLock()) return false
         try {
             val token = prefs.sessionToken
             if (token.isNullOrBlank() || isExpired(prefs.expiresAt)) {
                 prefs.clearSession()
                 _state.value = readState().copy(needsLogin = true)
-                return
+                return false
             }
             val vmk = loadVmk()
             if (vmk == null) {
-                _state.value = readState().copy(error = CloudError("key_unavailable"))
-                return
+                _state.value = readState().copy(
+                    blocked = true,
+                    blockReason = "keyfile locale non decifrabile o assente",
+                    error = CloudError("key_unavailable", "keyfile locale non decifrabile o assente"),
+                )
+                return false
             }
             val keyFile = prefs.keyFile
-            if (keyFile == null) {
-                _state.value = readState().copy(error = CloudError("key_unavailable"))
-                return
+            if (keyFile == null || keyFile.isEmpty()) {
+                _state.value = readState().copy(
+                    blocked = true,
+                    blockReason = "keyfile locale assente: impossibile garantire il ripristino",
+                    error = CloudError("key_unavailable", "keyfile locale assente"),
+                )
+                return false
             }
             _state.value = readState().copy(
                 busy = true,
+                blocked = false,
+                blockReason = null,
                 uploadedFiles = 0,
                 uploadedBytes = 0,
                 error = null,
@@ -339,16 +351,30 @@ class CloudBackupCoordinator(
             withContext(Dispatchers.IO) {
                 runBackup(token, vmk, keyFile)
             }
+            return true
+        } catch (error: KeyfileUploadBlockedException) {
+            val reason = error.message ?: "upload del keyfile k-* fallito"
+            Log.e(TAG, "backup bloccato (fail-closed keyfile): $reason")
+            _state.value = readState().copy(
+                busy = false,
+                blocked = true,
+                blockReason = reason,
+                error = CloudError("keyfile_upload_failed", reason),
+            )
+            return false
         } catch (error: Exception) {
             Log.w(TAG, "backup: ${error.javaClass.simpleName} ${error.message} ${error.cause?.message}")
             _state.value = readState().copy(
                 busy = false,
                 error = mapError(error),
             )
+            return false
         } finally {
             mutex.unlock()
         }
     }
+
+    private class KeyfileUploadBlockedException(reason: String, cause: Throwable? = null) : Exception(reason, cause)
 
     private suspend fun runBackup(token: String, vmk: ByteArray, keyFile: ByteArray) {
         val engine = CloudBackupEngine(
@@ -358,9 +384,21 @@ class CloudBackupCoordinator(
             epoch = prefs.epoch,
             tempDir = File(appContext.cacheDir, "cloud"),
         )
-        // La chiave si ricarica a ogni giro: 98 byte, e cosi' un primo invio fallito
-        // non lascia un backup che nessuno puo' riaprire.
-        engine.uploadRaw("k", keyFile)
+        // Fail-closed: il keyfile k-* DEVE essere caricato con successo prima di qualsiasi
+        // manifest o dato; senza k-* nel cloud il backup non e' valido e non si procede.
+        val uploadedKey = try {
+            engine.uploadRaw("k", keyFile)
+        } catch (e: Exception) {
+            throw KeyfileUploadBlockedException(
+                "upload keyfile fallito: ${e.message ?: e.javaClass.simpleName}",
+                e,
+            )
+        }
+        if (!uploadedKey.id.startsWith("k-")) {
+            throw KeyfileUploadBlockedException(
+                "id keyfile non valido (${uploadedKey.id}): atteso prefisso k-",
+            )
+        }
 
         val records = vault.all()
         val messages = vault.messagesBetween(0, Long.MAX_VALUE)

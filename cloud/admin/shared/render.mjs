@@ -2720,7 +2720,27 @@ function composeCalendarSection(byId) {
   };
 }
 
-const COMPOSERS = { calendar: composeCalendarSection };
+function composeMessagesSection(byId, def) {
+  const existing = byId.get('messagesHub');
+  if (existing && typeof existing === 'object') {
+    return existing;
+  }
+  return {
+    status: 'ok',
+    source: (def && def.source) || 'GET /api/my/backups (audio + metadata + media decifrati solo in RAM)',
+    reason: null,
+    data: {
+      locked: true,
+      loading: false,
+      error: null,
+      noMetadata: false,
+      calls: [],
+      whatsapp: [],
+    },
+  };
+}
+
+const COMPOSERS = { calendar: composeCalendarSection, messages: composeMessagesSection };
 
 function calActiveTypes(types, filters) {
   const out = {};
@@ -3096,7 +3116,7 @@ export function messagesDynamicHtml(data, map = SECTIONS_MAP, state = {}) {
       </div>`
     : `<div class="msg-vault is-locked">
         <div class="cardhead">
-          <h3>${esc(labels.unlockTitle || 'Sblocca il vault zero-knowledge')}</h3>
+          <h3>${esc(labels.unlockTitle || 'Sblocca il vault')}</h3>
           ${statusPill('unknown', map, labels.lockedBadge || 'Vault bloccato')}
         </div>
         <p class="muted small">${esc(labels.unlockHint || 'Inserisci il codice di recupero (52 caratteri): la chiave resta solo nella RAM del browser.')}</p>
@@ -3104,7 +3124,7 @@ export function messagesDynamicHtml(data, map = SECTIONS_MAP, state = {}) {
           <input type="password" name="recoveryCode" autocomplete="off" spellcheck="false"
             placeholder="${esc(labels.unlockPlaceholder || 'Codice di recupero (es. ABCD-EFGH-...)')}"
             aria-label="${esc(labels.unlockTitle || 'Codice di recupero')}">
-          <button type="button" class="btn btn-primary" data-vault-unlock-btn>${esc(labels.unlockGo || 'Decifra in memoria')}</button>
+          <button type="button" class="btn btn-primary" data-vault-unlock-btn>${esc(labels.unlockGo || 'Sblocca il vault')}</button>
         </div>
         ${state.unlockError ? `<div class="nablock" role="alert">${esc(state.unlockError)}</div>` : ''}
       </div>`;

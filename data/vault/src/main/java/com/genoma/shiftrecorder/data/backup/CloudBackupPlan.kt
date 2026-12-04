@@ -39,7 +39,10 @@ object CloudBackupPlan {
 
     /** Id del worker: 8-64 caratteri, solo lettere, cifre, trattino e underscore. */
     fun remoteId(prefix: String, sha256: String): String {
+        val cleanPrefix = prefix.trim().filter { it in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_" }
+        require(cleanPrefix.isNotEmpty()) { "prefisso backup mancante" }
         val clean = sha256.lowercase().filter { it in "0123456789abcdef" }.take(56)
-        return (prefix + "-" + clean).take(64)
+        require(clean.length >= 6) { "sha256 insufficiente per generare id valido" }
+        return (cleanPrefix + "-" + clean).take(64)
     }
 }

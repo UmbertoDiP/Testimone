@@ -50,8 +50,14 @@ class CloudBackupEngine(
      * gia' sigillato dal codice di recupero e dal PBKDF2.
      */
     fun uploadRaw(prefix: String, payload: ByteArray): Uploaded {
+        if (payload.isEmpty()) {
+            throw CloudBackupException("payload vuoto per prefisso $prefix")
+        }
         val sha = hex(MessageDigest.getInstance("SHA-256").digest(payload))
         val id = CloudBackupPlan.remoteId(prefix, sha)
+        if (!id.startsWith("$prefix-")) {
+            throw CloudBackupException("id generato non valido ($id): atteso prefisso $prefix-")
+        }
         api.createBackup(session = session, id = id, bytes = payload.size.toLong(), sha256 = sha)
         api.putBlob(session, id, payload, sha)
         return Uploaded(id = id, bytes = payload.size.toLong(), sha256 = sha, chunks = emptyList())

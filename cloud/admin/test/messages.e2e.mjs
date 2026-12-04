@@ -138,12 +138,12 @@ async function buildVaultFixture() {
   ]);
 
   const backupRows = [
-    { id: 'k-test-1', kind: 'keyfile', creato: '2026-12-03T10:20:00Z', bytes: keyFile.length, sizeBytes: keyFile.length, stato: 'verified' },
-    { id: 'm-' + manifestSealed.id, kind: 'manifest', creato: '2026-12-03T10:20:00Z', bytes: manifestSealed.blob.length, sizeBytes: manifestSealed.blob.length, stato: 'verified' },
+    { id: 'k-test-1', kind: 'keyfile', path: 'backups/u1/k-test-1.bin', sha256: await sha256Hex(keyFile), creato: '2026-12-03T10:20:00Z', bytes: keyFile.length, sizeBytes: keyFile.length, stato: 'verified' },
+    { id: 'm-' + manifestSealed.id, kind: 'manifest', path: 'backups/u1/m-' + manifestSealed.id + '.bin', sha256: await sha256Hex(manifestSealed.blob), creato: '2026-12-03T10:20:00Z', bytes: manifestSealed.blob.length, sizeBytes: manifestSealed.blob.length, stato: 'verified' },
     { id: 'a-call-1', kind: 'audio', path: 'audio/call-1.opus', contactName: 'Luca Bianchi', startedAtEpochMs: Date.parse('2026-12-03T09:00:00Z'), durationMs: 42000, bytes: callChunk.blob.length, sizeBytes: SAMPLE_OPUS.length, sha256: callSha, stato: 'verified' },
-    { id: 'med-wa-2', kind: 'media', path: 'media/wa-2-PTT-20261203-WA0001.opus', bytes: opusChunk.blob.length, sizeBytes: SAMPLE_OPUS.length, sha256: opusSha, stato: 'verified' },
-    { id: 'med-wa-3', kind: 'media', path: 'media/wa-3-VID-20261203-WA0002.mp4', bytes: mp4Chunk.blob.length, sizeBytes: SAMPLE_MP4.length, sha256: mp4Sha, stato: 'verified' },
-    { id: 'med-wa-4', kind: 'media', path: 'media/wa-4-IMG-20261203-WA0003.webp', bytes: webpChunk.blob.length, sizeBytes: SAMPLE_WEBP.length, sha256: webpSha, stato: 'verified' },
+    { id: 'f-med-wa-2', kind: 'file', path: 'media/wa-2-PTT-20261203-WA0001.opus', bytes: opusChunk.blob.length, sizeBytes: SAMPLE_OPUS.length, sha256: opusSha, stato: 'verified' },
+    { id: 'f-med-wa-3', kind: 'file', path: 'media/wa-3-VID-20261203-WA0002.mp4', bytes: mp4Chunk.blob.length, sizeBytes: SAMPLE_MP4.length, sha256: mp4Sha, stato: 'verified' },
+    { id: 'f-med-wa-4', kind: 'file', path: 'media/wa-4-IMG-20261203-WA0003.webp', bytes: webpChunk.blob.length, sizeBytes: SAMPLE_WEBP.length, sha256: webpSha, stato: 'verified' },
   ];
 
   return { blobs, backupRows };
@@ -204,7 +204,10 @@ for (const vp of VIEWPORTS) {
       await page.goto(`${BASE_URL}/?tab=messaggi&theme=${theme}`, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('[data-msg-root]');
 
-      // 1. Verifica tab Chiamate e sblocco vault in memoria
+      // 1. Verifica stato locked esplicito (CTA "Sblocca il vault", nessun "sezione non presente")
+      await expect(page.locator('#sections')).not.toContainText('sezione non presente nello snapshot');
+      await expect(page.locator('[data-vault-unlock-btn]')).toBeVisible();
+      await expect(page.locator('[data-vault-unlock-btn]')).toContainText('Sblocca il vault');
       await expect(page.locator('[data-msg-channel="calls"]')).toHaveAttribute('aria-selected', 'true');
       await page.fill('input[name="recoveryCode"]', RECOVERY_CODE);
       await page.click('[data-vault-unlock-btn]');
@@ -249,6 +252,12 @@ for (const vp of VIEWPORTS) {
       // Filtro Documenti -> stato vuoto esplicito
       await page.click('[data-msg-filter="document"]');
       await expect(page.locator('[data-msg-empty]')).toContainText('nessun documento importato');
+
+      // 3b. Verifica navigazione tra tab e ritorno su Messaggi (no "sezione non presente")
+      await page.click('[data-tab="panoramica"]');
+      await page.click('[data-tab="messaggi"]');
+      await expect(page.locator('#sections')).not.toContainText('sezione non presente nello snapshot');
+      await expect(page.locator('[data-msg-root]')).toBeVisible();
 
       // 4. Layout: 0 overflow orizzontale, target >= 44px sui controlli visibili, 0 errori console
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
