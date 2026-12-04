@@ -23,6 +23,9 @@ param(
 $ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $PSScriptRoot
 $adb = if ($env:ANDROID_HOME) { Join-Path $env:ANDROID_HOME "platform-tools\adb.exe" } else { "adb" }
+. (Join-Path $PSScriptRoot 'adb-resolve-serial.ps1')
+$adb = Resolve-GenomaAdb -Adb $adb
+$Serial = Resolve-GenomaAdbSerial -Adb $adb -Serial $Serial -Optional:$DryRun
 $appId = "com.genoma.shiftrecorder"
 $debugId = "com.genoma.shiftrecorder.debug"
 $releaseDir = Join-Path $root "dist\release-v$Version"

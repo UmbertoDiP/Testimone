@@ -11,5 +11,5 @@ If Not fso.FileExists(script) Then
 End If
 Do
   sh.Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File """ & script & """ -Once", 0, True
-  WScript.Sleep 300000
+  WScript.Sleep 120000
 Loop

@@ -25,6 +25,9 @@ $ErrorActionPreference = "Continue"
 
 $root = Split-Path -Parent $PSScriptRoot
 $adb = if ($env:ANDROID_HOME) { Join-Path $env:ANDROID_HOME "platform-tools\adb.exe" } else { "adb" }
+. (Join-Path $PSScriptRoot 'adb-resolve-serial.ps1')
+$adb = Resolve-GenomaAdb -Adb $adb
+$Serial = Resolve-GenomaAdbSerial -Adb $adb -Serial $Serial
 $audit = Join-Path $root "docs\audit"
 New-Item -ItemType Directory -Force -Path $audit | Out-Null
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"

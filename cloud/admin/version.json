@@ -1,7 +1,7 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.14",
+  "version": "0.2.0",
   "builtAt": "2026-12-04T17:45:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
   "notes": "Pannello: Stampa/Salva PDF del periodo (vista A4 con copertina, indice numerato, timeline, hash SHA-256 abbreviati e chainRoot dal manifest), pulsante nel calendario con CSS @page; fix lettura vault SRB1; canale Rubrica e registro chiamate. Test 55/55."

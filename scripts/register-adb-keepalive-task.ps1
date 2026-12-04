@@ -54,8 +54,8 @@ if ($Register) {
   $via = @()
   if (-not (TaskInstalled)) {
     schtasks /Create /TN $TaskName /TR ('wscript.exe "' + $vbs + '"') /SC MINUTE /MO 5 /F /RL LIMITED 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0 -and (TaskInstalled)) { $via += 'task-5min' }
-  } else { $via += 'task-5min' }
+    if ($LASTEXITCODE -eq 0 -and (TaskInstalled)) { $via += 'task-2min' }
+  } else { $via += 'task-2min' }
 
   # Fallback (o complemento): loop invisibile al logon, utile se il task e' negato o se si vuole
   # comunque ripartire senza privilegi dopo un riavvio.
@@ -81,7 +81,7 @@ if ($Register) {
 if ($Verify) {
   $ok = $true
   $notes = @()
-  if (TaskInstalled) { $notes += 'task-5min' } else { $notes += 'task-assente(fallback-run)' }
+  if (TaskInstalled) { $notes += 'task-2min' } else { $notes += 'task-assente(fallback-run)' }
   if (RunInstalled) { $notes += 'run-loop' } else { $notes += 'run-assente'; $ok = $false }
   if (LoopAlive) { $notes += 'loop-vivo' } else { $notes += 'loop-morto'; $ok = $false }
 
