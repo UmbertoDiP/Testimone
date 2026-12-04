@@ -17,7 +17,8 @@ param(
     [string]$Apk = "",
     [string]$Sums = "",
     [switch]$DryRun,
-    [switch]$NoLaunch
+    [switch]$NoLaunch,
+    [switch]$KeepData
 )
 
 $ErrorActionPreference = "Continue"
@@ -56,11 +57,15 @@ if ($DryRun) {
 }
 
 Write-Host "[3/5] Disinstallazione build precedente"
-foreach ($id in @($appId, $debugId)) {
-    if ($DryRun) {
-        Write-Host "    (dry) $adb -s $Serial uninstall $id"
-    } else {
-        & $adb -s $Serial uninstall $id 2>&1 | Out-Host
+if ($KeepData) {
+    Write-Host "    -KeepData: aggiornamento in place, dati e permessi conservati"
+} else {
+    foreach ($id in @($appId, $debugId)) {
+        if ($DryRun) {
+            Write-Host "    (dry) $adb -s $Serial uninstall $id"
+        } else {
+            & $adb -s $Serial uninstall $id 2>&1 | Out-Host
+        }
     }
 }
 
