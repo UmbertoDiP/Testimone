@@ -12,7 +12,12 @@
 
 import { handleTrackPost, queryTrackSummary } from './track.js';
 import { handleVersionsPost, queryVersions } from './versions.js';
-import { panelExport } from './export.js';
+import { panelExport, myExport } from './export.js';
+import { handleSyncPush, handleSyncPull } from './sync.js';
+import { listMyDevices, revokeMyDevice, touchDevice } from './devices.js';
+import { listMyGroups, upsertMyGroups, renameMyGroup, postTrackGroupDaily, queryGroupDaily } from './groups.js';
+import { runRetention, queryRetentionHistory } from './retention.js';
+import { listAdminUsers, deleteMyAccount } from './users.js';
 import { buildEntitlementsPayload } from './entitlements.js';
 import { consumeCoins, grantWelcomeCoinsOnce } from './coins.js';
 import { handleCheckoutPost, handleStripeWebhook } from './stripe.js';
@@ -600,6 +605,120 @@ export async function panelState(env = {}) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// /api/my/state — snapshot OWNER-SCOPED per il pannello utente.
+// Mai espone accounts globali ne' incidents globali: l'utente (incluso l'admin in vista utente)
+// vede solo i propri backup, il proprio tracciamento, i propri dispositivi e le versioni.
+// ---------------------------------------------------------------------------------------------
+export async function myPanelState(env = {}, accountId, opts = {}) {
+  if (!accountId) return { ok: false, status: 401, code: 'missing_account', reason: 'account assente' };
+
+  const myBak = await queryAll(env,
+    'SELECT id, created_at, bytes, cipher, sha256, status FROM backups '
+    + 'WHERE deleted_at IS NULL AND account_id = ?1 ORDER BY created_at DESC LIMIT 500',
+    [accountId]);
+  if (!myBak.ok) return { ok: false, reason: myBak.reason };
+
+  const bakRows = myBak.rows.map((r) => ({
+    id: r.id,
+    creato: r.created_at || null,
+    bytes: num(r.bytes) || 0,
+    cifratura: r.cipher || 'AES-256-GCM',
+    sha256: r.sha256 ? String(r.sha256).slice(0, 12) + '...' : null,
+    stato: r.status || 'n/d',
+  }));
+  const totalBytes = bakRows.reduce((acc, r) => acc + (r.bytes || 0), 0);
+  const failed24h = bakRows.filter((r) => r.stato === 'failed').length;
+  const unverified = bakRows.filter((r) => r.stato === 'unverified').length;
+
+  const trk = await queryTrackSummary(env, { ownerKey: accountId, isAdmin: false }, null, null);
+  const ver = await queryAll(env, 'SELECT channel, version, build, published_at, min_supported FROM versions ORDER BY published_at DESC LIMIT 50');
+  const dev = await listMyDevices(env, accountId, opts.deviceId || null);
+
+  const nowIso = new Date().toISOString();
+  const quotaBytes = num(env.STORAGE_QUOTA_BYTES) || 0;
+  const usedPct = quotaBytes > 0 ? Math.round((totalBytes / quotaBytes) * 1000) / 1000 : null;
+
+  const sections = [
+    section('service', health(env), 'worker:/api/health'),
+    section('storage', {
+      usedBytes: totalBytes,
+      quotaBytes: quotaBytes || null,
+      usedPct,
+      rows: [],
+      generatedAt: nowIso,
+    }, 'D1 backups (propri byte) / STORAGE_QUOTA_BYTES', quotaBytes > 0 ? {} : { reason: 'quota non dichiarata: imposta STORAGE_QUOTA_BYTES' }),
+    section('activity', {
+      rows: bakRows.slice(0, 10).map((b) => ({ quando: b.creato, cosa: 'backup ' + b.stato, esito: b.stato })),
+      generatedAt: nowIso,
+    }, 'D1 backups (proprie ultime 10 righe)'),
+    trk.status === 200 && trk.body && trk.body.ok ? section('tracking', {
+      calls: trk.body.totals.calls,
+      minutes: Math.round(trk.body.totals.callsSeconds / 60),
+      messages: trk.body.totals.messages,
+      media: trk.body.totals.media,
+      lastEvent: trk.body.totals.lastEventMs
+        ? new Date(trk.body.totals.lastEventMs).toISOString().replace('T', ' ').slice(0, 16)
+        : null,
+      rows: (trk.body.days || []).map((d) => ({
+        day: d.day,
+        calls: d.calls,
+        minutes: Math.round(d.callsSeconds / 60),
+        messages: d.messages,
+        media: d.media,
+        lastEvent: d.lastEventMs
+          ? new Date(d.lastEventMs).toISOString().replace('T', ' ').slice(0, 16)
+          : '-',
+      })),
+      generatedAt: nowIso,
+    }, 'D1 track_daily (propri contatori aggregati: zero PII)')
+      : unavailableSection('tracking', 'D1 track_daily', trk.body?.reason || 'lettura fallita'),
+    section('backups', {
+      total: bakRows.length,
+      bytes: totalBytes,
+      failed24h,
+      unverified,
+      rows: bakRows,
+      generatedAt: nowIso,
+    }, 'D1 backups (propri)'),
+    dev.ok ? section('devices', {
+      limit: dev.body.limit,
+      activeCount: dev.body.activeCount,
+      rows: dev.body.devices,
+      generatedAt: nowIso,
+    }, 'D1 sync_devices (propri dispositivi)')
+      : unavailableSection('devices', 'D1 sync_devices', dev.body?.reason || 'lettura fallita'),
+    section('backupPolicy', {
+      cifratura: 'AES-GCM lato client; chiave derivata dal codice di recupero nel browser',
+      server: 'il Worker conserva solo il ciphertext (R2)',
+      optIn: 'nessun backup senza consenso esplicito',
+    }, 'contratto del prodotto'),
+    ver.ok ? section('versions', {
+      total: ver.rows.length,
+      rows: ver.rows.map((r) => ({
+        canale: r.channel, versione: r.version, build: num(r.build), pubblicata: r.published_at,
+        minima: r.min_supported, supported: true,
+      })),
+    }, 'D1 versions') : unavailableSection('versions', 'D1 versions', ver.reason),
+  ];
+
+  return {
+    ok: true,
+    scope: 'my',
+    role: opts.role || 'user',
+    generatedAt: nowIso,
+    audience: { filtered: true, role: opts.role || 'user' },
+    summary: {
+      backupsTotal: bakRows.length,
+      storageMb: Math.round((totalBytes / (1024 * 1024)) * 10) / 10,
+      devicesActive: dev.ok ? dev.body.activeCount : null,
+      versionsTotal: ver.ok ? ver.rows.length : null,
+      authConfigured: health(env).authState === 'cablata',
+    },
+    sections,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------------------------
 // Backup: il ciphertext vive in R2, qui passano solo i byte cifrati. Nessun log del contenuto.
@@ -769,6 +888,46 @@ export default {
         const r = await handleVersionsPost(request, env, { ownerKey: gate.subject, isAdmin: true });
         return json(r.body, r.status);
       }
+      if (path === '/api/sync/push') {
+        const gate = await requireAccount(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        const r = await handleSyncPush(request, env, gate.subject);
+        return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
+      }
+      const revokeMatch = /^\/api\/my\/devices\/([A-Za-z0-9._:-]{4,64})\/revoke$/.exec(path);
+      if (revokeMatch) {
+        const gate = await requireAccount(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        const r = await revokeMyDevice(env, gate.subject, decodeURIComponent(revokeMatch[1]));
+        return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
+      }
+      if (path === '/api/my/devices/register') {
+        const gate = await requireAccount(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        let body = {};
+        try { body = await request.json(); } catch { return fail(400, 'invalid_json', 'atteso JSON { deviceId }'); }
+        const r = await touchDevice(env, gate.subject, body && body.deviceId, body || {});
+        return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
+      }
+      if (path === '/api/my/groups') {
+        const gate = await requireAccount(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        const r = await upsertMyGroups(request, env, { ownerKey: gate.subject, isAdmin: gate.role === 'admin' });
+        return json(r.body, r.status);
+      }
+      const grpRename = /^\/api\/my\/groups\/([A-Za-z0-9_-]{3,64})\/rename$/.exec(path);
+      if (grpRename) {
+        const gate = await requireAccount(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        const r = await renameMyGroup(request, env, { ownerKey: gate.subject, isAdmin: gate.role === 'admin' }, grpRename[1]);
+        return json(r.body, r.status);
+      }
+      if (path === '/api/track/groups') {
+        const gate = await requireAccount(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        const r = await postTrackGroupDaily(request, env, { ownerKey: gate.subject, isAdmin: gate.role === 'admin' });
+        return json(r.body, r.status);
+      }
       if (path === '/api/auth/google') {
         const r = await authGoogle(request, env);
         if (!r.ok) return fail(r.status || 401, r.code || 'auth_failed', r.reason || 'accesso non riuscito');
@@ -806,6 +965,15 @@ export default {
         return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason, r.extra || {});
       }
       return fail(405, 'method_not_allowed', 'POST non ammesso su ' + path);    }
+    if (request.method === 'DELETE') {
+      if (path === '/api/my/account') {
+        const gate = await requireAccount(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        const r = await deleteMyAccount(request, env, gate.subject);
+        return json(r.body, r.status);
+      }
+      return fail(405, 'method_not_allowed', 'DELETE ammesso solo su /api/my/account');
+    }
     if (request.method === 'PUT') {
       const blobPut = /^\/api\/backups\/([A-Za-z0-9_-]{1,64})\/blob$/.exec(path);
       if (!blobPut) return fail(405, 'method_not_allowed', 'PUT ammesso solo su /api/backups/:id/blob');
@@ -840,11 +1008,145 @@ export default {
       return new Response(request.method === 'HEAD' ? null : r.raw, { status: r.status, headers: r.headers });
     }
 
+    const myBlobGet = /^\/api\/my\/backups\/([A-Za-z0-9_-]{1,64})\/blob$/.exec(path);
+    if (myBlobGet) {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const row = await backupRow(env, myBlobGet[1]);
+      if (!row) return fail(404, 'backup_not_found', 'backup inesistente');
+      if (row.account_id !== gate.subject) {
+        return fail(403, 'not_owner', 'backup di un altro account');
+      }
+      const r = await backupBlob(request, env, myBlobGet[1]);
+      if (!r.ok) {
+        return new Response(
+          JSON.stringify({ ok: false, code: r.code, reason: r.reason }),
+          {
+            status: r.status,
+            headers: {
+              'content-type': 'application/json; charset=utf-8',
+              'cache-control': 'no-store',
+              ...CORS,
+              ...(r.headers || {}),
+            },
+          },
+        );
+      }
+      return new Response(request.method === 'HEAD' ? null : r.raw, { status: r.status, headers: r.headers });
+    }
+
+    if (path === '/api/my/state') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const deviceId = url.searchParams.get('device') || null;
+      const st = await myPanelState(env, gate.subject, { role: gate.role, deviceId });
+      return st.ok ? json(st, st.status || 200) : fail(st.status || 502, st.code || 'state_unavailable', st.reason);
+    }
+
+    if (path === '/api/my/groups') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await listMyGroups(env, gate.subject);
+      return json(r.body, r.status);
+    }
+
+    if (path === '/api/track/groups') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await queryGroupDaily(
+        env,
+        { ownerKey: gate.subject, isAdmin: gate.role === 'admin' },
+        url.searchParams.get('from'),
+        url.searchParams.get('to'),
+      );
+      return json(r.body, r.status);
+    }
+
+    if (path === '/api/admin/users') {
+      const gate = await requireAdmin(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await listAdminUsers(env, maskEmail);
+      return json(r.body, r.status);
+    }
+
+    if (path === '/api/retention/history') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await queryRetentionHistory(env, gate.role === 'admin' ? null : gate.subject);
+      return json(r.body, r.status);
+    }
+
+    if (path === '/api/my/devices') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const current = url.searchParams.get('device') || null;
+      const r = await listMyDevices(env, gate.subject, current);
+      return json(r.body, r.status);
+    }
+
+    if (path === '/api/my/export') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await myExport(env, gate.subject, {
+        from: url.searchParams.get('from'),
+        to: url.searchParams.get('to'),
+      }, maskEmail);
+      if (!r.ok) return fail(r.status, r.code, r.reason);
+      return new Response(request.method === 'HEAD' ? null : r.raw, { status: r.status, headers: r.headers });
+    }
+
+    if (path === '/api/sync/pull') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await handleSyncPull(url, env, gate.subject);
+      return json(r.body, r.status);
+    }
+
     if (path === '/api/my/backups') {
       const gate = await requireAccount(request, env);
       if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
       const r = await myBackupsList(env, gate.subject);
       return r.ok ? json(r) : fail(502, 'backups_unavailable', r.reason);
+    }
+
+    if (path === '/api/my/groups') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await listMyGroups(env, gate.subject);
+      return json(r.body, r.status);
+    }
+
+    if (path === '/api/track/groups') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await queryGroupDaily(
+        env,
+        { ownerKey: gate.subject, isAdmin: gate.role === 'admin' },
+        url.searchParams.get('from'),
+        url.searchParams.get('to'),
+      );
+      return json(r.body, r.status);
+    }
+
+    if (path === '/api/my/devices') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await listMyDevices(env, gate.subject, url.searchParams.get('device'));
+      return json(r.body, r.status);
+    }
+
+    if (path === '/api/admin/users') {
+      const gate = await requireAdmin(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await listAdminUsers(env, maskEmail);
+      return json(r.body, r.status);
+    }
+
+    if (path === '/api/retention/history') {
+      const gate = await requireAccount(request, env);
+      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+      const r = await queryRetentionHistory(env, gate.role === 'admin' ? null : gate.subject);
+      return json(r.body, r.status);
     }
 
     if (path === '/api/my/entitlements') {
@@ -912,5 +1214,11 @@ export default {
     }
 
     return fail(404, 'not_found', 'percorso non previsto: ' + path);
+  },
+
+  async scheduled(_event, env = {}, ctx) {
+    const task = runRetention(env);
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(task);
+    else await task;
   },
 };

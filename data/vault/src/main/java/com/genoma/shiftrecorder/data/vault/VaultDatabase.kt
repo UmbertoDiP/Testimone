@@ -6,6 +6,10 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.genoma.shiftrecorder.data.vault.groups.CleanerJournalEntity
+import com.genoma.shiftrecorder.data.vault.groups.GroupDao
+import com.genoma.shiftrecorder.data.vault.groups.GroupEntity
+import com.genoma.shiftrecorder.data.vault.groups.GroupMemberEntity
 import com.genoma.shiftrecorder.data.vault.wallet.CoinTransactionEntity
 import com.genoma.shiftrecorder.data.vault.wallet.CoinWalletDao
 import com.genoma.shiftrecorder.data.vault.wallet.CoinWalletEntity
@@ -20,8 +24,11 @@ import com.genoma.shiftrecorder.data.vault.wallet.CoinWalletEntity
         FolderContactEntity::class,
         CoinWalletEntity::class,
         CoinTransactionEntity::class,
+        GroupEntity::class,
+        GroupMemberEntity::class,
+        CleanerJournalEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class VaultDatabase : RoomDatabase() {
@@ -35,6 +42,8 @@ abstract class VaultDatabase : RoomDatabase() {
     abstract fun folderDao(): FolderDao
 
     abstract fun coinWalletDao(): CoinWalletDao
+
+    abstract fun groupDao(): GroupDao
 
     companion object {
         private const val DB_NAME = "shift-vault.db"
@@ -195,6 +204,60 @@ abstract class VaultDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v8: gruppi locali (classificatore + conferma una tantum + rifiuto permanente)
+         * e journal del cleaner telefono. Additiva, senza fallback distruttivo.
+         */
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `groups` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`fingerprint` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`kind` TEXT NOT NULL, " +
+                        "`confidence` REAL NOT NULL, " +
+                        "`confirmed` INTEGER NOT NULL, " +
+                        "`rejected` INTEGER NOT NULL, " +
+                        "`autoApproved` INTEGER NOT NULL, " +
+                        "`createdAtEpochMs` INTEGER NOT NULL, " +
+                        "`updatedAtEpochMs` INTEGER NOT NULL, " +
+                        "`deletedAtEpochMs` INTEGER, " +
+                        "PRIMARY KEY(`id`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_groups_kind` ON `groups` (`kind`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_groups_confirmed` ON `groups` (`confirmed`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_groups_rejected` ON `groups` (`rejected`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_groups_deletedAtEpochMs` ON `groups` (`deletedAtEpochMs`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_groups_fingerprint` ON `groups` (`fingerprint`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `group_members` (" +
+                        "`groupId` TEXT NOT NULL, " +
+                        "`threadKey` TEXT NOT NULL, " +
+                        "`confidence` REAL NOT NULL, " +
+                        "`confirmed` INTEGER NOT NULL, " +
+                        "`updatedAtEpochMs` INTEGER NOT NULL, " +
+                        "`deletedAtEpochMs` INTEGER, " +
+                        "PRIMARY KEY(`groupId`, `threadKey`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_group_members_threadKey` ON `group_members` (`threadKey`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_group_members_deletedAtEpochMs` ON `group_members` (`deletedAtEpochMs`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `cleaner_journal` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`ranAtEpochMs` INTEGER NOT NULL, " +
+                        "`freeSpacePctBefore` REAL NOT NULL, " +
+                        "`deletedRecordings` INTEGER NOT NULL, " +
+                        "`freedBytes` INTEGER NOT NULL, " +
+                        "`reason` TEXT NOT NULL, " +
+                        "`detailsJson` TEXT NOT NULL)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_cleaner_journal_ranAtEpochMs` ON `cleaner_journal` (`ranAtEpochMs`)")
+            }
+        }
+
         /** Migrazioni in un unico punto: l'app e i test di migrazione usano le stesse. */
         fun migrations(): Array<Migration> = arrayOf(
             MIGRATION_1_2,
@@ -203,6 +266,7 @@ abstract class VaultDatabase : RoomDatabase() {
             MIGRATION_4_5,
             MIGRATION_5_6,
             MIGRATION_6_7,
+            MIGRATION_7_8,
         )
 
         @Volatile

@@ -282,3 +282,31 @@ node --test worker/test/*.test.mjs           # 54/54 (incluso export)
 Misure Playwright (8 combinazioni 360/390/768/1440 x light/dark): calendario presente, 31 celle,
 4 badge sul giorno con dati, overflow X 0, tap target < 44 = 0, flottanti = 0, errori console = 0,
 risposte 4xx/5xx = 0. Screenshot in `%TEMP%/opencode/falco-testimone/calendar-after/`.
+
+---
+
+## 9. Sito unificato (`cloud/site` + `scripts/build-site.mjs`)
+
+Un unico progetto Cloudflare Pages (`testimone` -> `https://testimone.pages.dev/`) ospita:
+- la **landing** e le pagine legali/informative alla radice `/` (sorgente `cloud/site`);
+- il **pannello admin** invariato sotto `/app/` (copiato dal build da `cloud/admin`, escludendo file locali/test).
+
+### Struttura e build
+
+```powershell
+# Costruzione e verifica del bundle statico in cloud/site-dist
+node scripts/build-site.mjs
+node scripts/build-site.mjs --check
+node scripts/build-site.mjs --check --json
+
+# Deploy su Cloudflare Pages (eseguito dal centralino dopo verifica)
+npx wrangler pages deploy cloud/site-dist --project-name testimone --branch master
+
+```-
+**Localizzazione**: `cloud/site/i18n/it.json` e' la sorgente unica attiva; le lingue successive sono gestite esclusivamente dalla pipeline `@genoma/i18n` (`cloud/site/i18n/README.md`).
+
+-
+**Sicurezza e indicizzazione**: `_headers` applica una CSP unica valida sia per la landing sia per GSI/Worker su `/app/*`, piu' `X-Robots-Tag: noindex, nofollow` su `/app/*` (affiancato a `Disallow: /app/` in `robots.txt`).
+
+-
+**Recensioni**: predisposte via `window.TESTIMONE_REVIEWS` in `js/chrome.js`, assenti dal DOM finche' il conteggio resta 0.

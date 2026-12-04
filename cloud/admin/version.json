@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.5",
-  "builtAt": "2026-12-03T21:45:00Z",
+  "version": "0.1.6",
+  "builtAt": "2026-12-04T09:02:18Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Tab Calendario-first: calendario mese lun-dom con i numeri reali del giorno (calls/minutes/messages/media da D1 track_daily), dettaglio giorno con backup cifrato, filtri tipo ed Esporta periodo (ZIP ciphertext + manifest SHA-256 via GET /api/export). Calendario vendorizzato da lukeed/calendarize (MIT, 202B). Premium: entitlements owner-scoped, prova 7 giorni, wallet monete (50 di benvenuto non scadenti), checkout Stripe test con ripresa intento, webhook idempotente fail-closed, tab Premium nel pannello."
+  "notes": "Sito unico su testimone.pages.dev: landing a / e pannello a /app (asset assoluti, _headers CSP unica, robots/sitemap). T1 sync bidirezionale metadati owner-scoped (push/pull con serverSeq, tombstone, LWW, devices max 3 con revoca, my/state e my/export, decifratura zero-knowledge nel browser). T3 gruppi smart con nomi sensati e rinomina, tab Utenti admin-only, cleaner telefono al 20% solo su dati esportati, retention cloud 7gg prova -> 30gg sola lettura -> oldest-first, cancellazione account soft-delete da app e pannello. T4 copy landing allineato."
 }

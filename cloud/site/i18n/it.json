@@ -1,0 +1,234 @@
+{
+  "meta": {
+    "lang": "it",
+    "label": "Italiano",
+    "title": "Testimone — il registro verificabile delle tue chiamate di lavoro",
+    "description": "App Android gratuita e open source per registrare chiamate di lavoro, messaggi WhatsApp e SMS sul telefono con verifica SHA-256. Sync cloud opzionale zero-knowledge con prova gratuita di 7 giorni.",
+    "ogDescription": "Registra chiamate e messaggi sul telefono, organizza in gruppi e consegna un archivio verificabile con SHA-256. Gratis in locale; sync cloud cifrato opzionale."
+  },
+  "header": {
+    "skipToContent": "Salta al contenuto",
+    "navLabel": "Navigazione principale",
+    "brandAria": "Testimone — pagina iniziale",
+    "features": "Funzioni",
+    "how": "Come funziona",
+    "pricing": "Prezzi",
+    "faq": "FAQ",
+    "langLabel": "Lingua",
+    "langCurrent": "Italiano",
+    "langComingSoon": "Altre lingue in arrivo tramite pipeline dedicata",
+    "themeToLight": "Passa al tema chiaro",
+    "themeToDark": "Passa al tema scuro",
+    "themeLabel": "Tema",
+    "supportLabel": "Supporto e guida rapida",
+    "admin": "Admin",
+    "menuOpen": "Apri il menu",
+    "menuClose": "Chiudi il menu"
+  },
+  "support": {
+    "title": "Aiuto rapido",
+    "subtitle": "Come funziona Testimone e dove trovare documentazione e codice.",
+    "q1Title": "Nessun account richiesto",
+    "q1Body": "L'app funziona interamente offline sul telefono Android. Il backup cifrato nel cloud e' facoltativo.",
+    "q2Title": "Codice sorgente e segnalazioni",
+    "q2Body": "Il codice e le release firmate sono pubblicati sul repository ufficiale. Puoi aprire una segnalazione dalla pagina Sorgente.",
+    "linkDownload": "Scarica per Android",
+    "linkSource": "Vai al codice sorgente",
+    "linkPrivacy": "Informativa privacy",
+    "close": "Chiudi"
+  },
+  "hero": {
+    "badge": "Gratis e open source su Android 12+",
+    "title": "Il registro verificabile delle tue chiamate di lavoro",
+    "lead": "Testimone registra le chiamate di lavoro e le tiene sul telefono, in ordine giorno per giorno. A fine giornata esporti quello che serve: audio, messaggi e un codice che dimostra che i file non sono cambiati dopo la registrazione.",
+    "ctaPrimary": "Scarica per Android",
+    "ctaSecondary": "Guarda come funziona",
+    "micro": "APK firmato, nessun account. La copia cifrata nel cloud e' facoltativa: se non la attivi, l'app non contatta nessun server.",
+    "phoneAlt": "Testimone su Android: PIN del turno e avvio registrazione"
+  },
+  "trust": {
+    "screenOff": "Registra anche a schermo spento",
+    "sha256": "Codice di verifica SHA-256 per file",
+    "pin": "PIN per proteggere il turno",
+    "export": "Esporta in ZIP, CSV e JSON",
+    "messages": "WhatsApp e SMS nella stessa giornata",
+    "live": "Registrazioni dal vivo"
+  },
+  "features": {
+    "kicker": "Funzioni",
+    "title": "Tutto quello che ti serve mentre lavori, senza passaggi inutili",
+    "lead": "Le tue registrazioni restano sul telefono finche' scegli tu di esportarle. Non serve creare un account e non c'e' alcun invio automatico online.",
+    "f1Title": "Chiamate in entrata e uscita senza interruzioni",
+    "f1Body": "Puoi usare subito il microfono del telefono oppure collegare Shizuku per registrare lo stream interno della chiamata. Se Shizuku si scollega, la registrazione prosegue senza interrompere il turno.",
+    "f2Title": "WhatsApp e SMS nella stessa giornata",
+    "f2Body": "Importa l'esportazione di una chat WhatsApp (messaggi, foto e vocali) e gli SMS dei soli contatti che selezioni, affiancati alle chiamate dello stesso giorno.",
+    "f3Title": "Export verificabile con impronta SHA-256",
+    "f3Body": "Scarica un archivio ZIP con i file audio, i dati in CSV e JSON e l'elenco dei codici SHA-256 calcolati sul file salvato, per dimostrare che non e' stato modificato.",
+    "f4Title": "Gruppi e fascicoli: lavoro, famiglia, amici",
+    "f4Body": "Organizza contatti e giornate per ambito (lavoro principale, committenti, famiglia o gruppi personali) con filtri immediati sul calendario e nell'archivio.",
+    "f5Title": "Registratore dal vivo a schermo spento",
+    "f5Body": "Avvia una sessione libera per riunioni o colloqui dal vivo con segmentazione periodica contro le interruzioni improvvise.",
+    "f6Title": "Controllo di integrita' nel tempo",
+    "f6Body": "Conserva lo storico anno per anno senza cancellazioni automatiche e verifica in qualsiasi momento che ogni file corrisponda ancora al suo SHA-256."
+  },
+  "how": {
+    "kicker": "Come funziona",
+    "title": "Come si usa, in tre passi",
+    "lead": "Nessuna registrazione obbligatoria: installi l'app sul telefono Android e inizi subito; il cloud e' opzionale.",
+    "s1Title": "Installa e scegli il PIN",
+    "s1Body": "Scarica l'APK firmato, apri Testimone e imposta un PIN di 4-8 cifre protetto dal Keystore Android per avviare e fermare il turno.",
+    "s2Title": "Avvia il turno e registra",
+    "s2Body": "Scegli i contatti o i gruppi da registrare: l'app lavora anche a schermo spento e raccoglie chiamate, chat WhatsApp, SMS e sessioni dal vivo giorno per giorno.",
+    "s3Title": "Esporta l'archivio verificabile",
+    "s3Body": "Dal calendario seleziona un giorno, una settimana, un mese o un intervallo e genera uno ZIP completo di audio, CSV, JSON e impronte SHA-256.",
+    "shot1Alt": "Schermata PIN di Testimone",
+    "shot1Cap": "PIN del turno protetto dal Keystore Android",
+    "shot2Alt": "Schermata principale di Testimone",
+    "shot2Cap": "Calendario, contatti e registrazioni del giorno"
+  },
+  "privacySection": {
+    "kicker": "Privacy e zero-knowledge",
+    "title": "I tuoi dati restano sul telefono. Il cloud e' cifrato a chiave tua.",
+    "lead": "Di default Testimone non contatta nessun server: audio, messaggi e registro vivono nello spazio privato del tuo dispositivo Android.",
+    "p1Title": "Zero account obbligatori",
+    "p1Body": "Puoi usare tutte le funzioni principali senza email, senza login e senza inviare alcun dato in rete.",
+    "p2Title": "Cifratura AES-256-GCM lato dispositivo",
+    "p2Body": "Se attivi il backup cloud facoltativo ogni 6 ore, i file vengono cifrati sul telefono prima dell'invio. La chiave deriva dal tuo codice di recupero (PBKDF2-HMAC-SHA256): nemmeno chi ospita i server puo' leggerli.",
+    "p3Title": "Nessun tracciamento o pubblicita'",
+    "p3Body": "Nessun SDK pubblicitario, nessuna profilazione e codice sorgente pubblico verificabile."
+  },
+  "pricing": {
+    "kicker": "Piani e monete",
+    "title": "Gratis sul telefono, prova cloud di 7 giorni senza carta",
+    "lead": "Inizi senza account e senza carta di credito. Se attivi il cloud, provi tutte le funzioni per 7 giorni.",
+    "badge": "Piano gratuito",
+    "planName": "Testimone per Android",
+    "price": "0 EUR",
+    "period": "per sempre",
+    "desc": "Tutte le funzioni di registrazione, importazione messaggi, gruppi ed export verificabile sono incluse gratuitamente.",
+    "item1": "Registrazione chiamate e sessioni dal vivo illimitate sul telefono",
+    "item2": "Importazione chat WhatsApp ed SMS selezionati",
+    "item3": "Export ZIP con audio, CSV, JSON e hash SHA-256",
+    "item4": "Gruppi lavoro, famiglia e amici con filtro sul calendario",
+    "item5": "Aggiornamenti firmati tramite GitHub e Obtainium",
+    "cta": "Scarica gratis per Android",
+    "cards": {
+      "free": {
+        "tag": "Sempre gratuito",
+        "title": "Free locale",
+        "body": "Registrazione chiamate e sessioni dal vivo, import WhatsApp e SMS, gruppi locali, verifica SHA-256 ed export ZIP/CSV/JSON sul telefono per sempre."
+      },
+      "trial": {
+        "tag": "7 giorni senza carta",
+        "title": "Prova Cloud",
+        "body": "Sync bidirezionale, decifratura nel browser e 50 monete di benvenuto all'attivazione. Dopo i 7 giorni passi a 30 giorni in sola lettura, poi pulizia automatica oldest-first dei file cloud più vecchi."
+      },
+      "premium": {
+        "tag": "Abbonamento",
+        "title": "Premium",
+        "body": "50 GB di spazio cloud cifrato, fino a 3 dispositivi sincronizzati e revisione giornaliera dell'archivio. Tariffe pubblicate nella scheda piano al momento dell'attivazione."
+      },
+      "coins": {
+        "tag": "50 di benvenuto",
+        "title": "Monete",
+        "body": "Usi le monete per GB extra di archiviazione cloud e per import massivi di messaggi e audio. Pacchetti e listino aggiornato sono consultabili direttamente in app e nel pannello."
+      }
+    }
+  },
+  "reviews": {
+    "kicker": "Recensioni",
+    "title": "Cosa dice chi usa Testimone"
+  },
+  "faq": {
+    "kicker": "FAQ",
+    "title": "Domande frequenti",
+    "q1": "Serve il root o Shizuku?",
+    "a1": "No, non servono ne' root ne' Shizuku per iniziare. L'app funziona subito con il microfono, mentre Shizuku e' opzionale se vuoi catturare anche lo stream audio interno della chiamata.",
+    "q2": "Come si aggiorna l'app?",
+    "a2": "Puoi aggiornare l'app tramite Obtainium collegando il repository GitHub di Testimone. Ricevi cosi' le release firmate direttamente da GitHub, senza passare dal Play Store.",
+    "q3": "E' legale registrare le chiamate?",
+    "a3": "Le regole cambiano in base al Paese e spesso richiedono il consenso dei partecipanti. Testimone non applica aggiramenti o mascheramenti: controlla sempre la normativa del tuo Paese prima di registrare.",
+    "q4": "Cosa succede se dimentico il PIN?",
+    "a4": "Puoi reimpostarlo senza perdere niente: il PIN protegge l'accesso al turno, non cifra i file. Dopo la reimpostazione l'archivio torna consultabile e le registrazioni restano dove sono.",
+    "q5": "E' gratis davvero?",
+    "a5": "Si': nessun acquisto in-app, nessun abbonamento obbligatorio, nessuna pubblicita'. L'APK e' firmato e il codice e' pubblico.",
+    "q6": "Le registrazioni valgono come prova?",
+    "a6": "L'app ti da' il file con il suo SHA-256 e un archivio con indice e hash: sono elementi tecnici che aiutano a dimostrare che il file non e' cambiato dopo la registrazione. Non sostituiscono un parere legale.",
+    "q7": "Dove finiscono le registrazioni?",
+    "a7": "Restano nello spazio privato dell'app sul tuo telefono Android. Vengono esportate solo quando generi uno ZIP e scegli tu dove salvarlo o inviarlo.",
+    "items": {
+      "sync": {
+        "q": "Cosa vedo nel cloud rispetto al telefono?",
+        "a": "Le stesse cose: chiamate, messaggi WhatsApp e SMS, gruppi e trascrizioni. Il server conserva solo ciphertext cifrato; dopo l'accesso con Google e l'inserimento del codice di recupero, i contenuti vengono decifrati direttamente nel tuo browser."
+      },
+      "cert": {
+        "q": "Come funziona la copia certificata?",
+        "a": "Ogni file riceve al salvataggio un hash SHA-256, un timestamp e il collegamento a una catena di hash. I contenuti salvati sono immutabili; se elimini una voce, viene registrato un tombstone verificabile senza alterare la catena degli altri file."
+      },
+      "trial": {
+        "q": "Come funziona la prova cloud e cosa succede dopo 7 giorni?",
+        "a": "La prova cloud dura 7 giorni senza carta di credito e include 50 monete di benvenuto. Alla scadenza, senza abbonamento Premium, il cloud resta accessibile in sola lettura per 30 giorni, poi entra in funzione la pulizia automatica oldest-first sui file cloud più vecchi. Sul telefono i tuoi file locali restano gratis per sempre."
+      },
+      "premium": {
+        "q": "Cosa include Premium e a cosa servono le monete?",
+        "a": "Premium include 50 GB di archiviazione cloud cifrata, fino a 3 dispositivi sincronizzati e la revisione giornaliera. Le monete (50 accreditate al benvenuto) servono per aggiungere GB extra di spazio cloud e per import massivi; i prezzi aggiornati sono mostrati nella scheda piano prima di qualsiasi acquisto."
+      },
+      "groups": {
+        "q": "Come funzionano i gruppi Lavoro, Famiglia e Amici?",
+        "a": "L'app analizza localmente sul telefono nomi chat e ricorrenze per proporre gruppi con nomi sensati. Puoi confermare la proposta, rinominare i gruppi in qualsiasi momento oppure rifiutare un suggerimento in modo permanente."
+      },
+      "delete": {
+        "q": "Posso revocare un dispositivo o cancellare account?",
+        "a": "Sì. Puoi collegare fino a 3 dispositivi per account e revocarne uno in qualsiasi momento. Puoi richiedere la cancellazione completa dell'account sia dall'app sia dal pannello web: i file cloud vengono rimossi entro 30 giorni."
+      },
+      "legal": {
+        "q": "È legale registrare le chiamate?",
+        "a": "Le regole cambiano in base al Paese e spesso richiedono il consenso dei partecipanti. Testimone non applica aggiramenti o mascheramenti: controlla sempre la normativa del tuo Paese prima di registrare."
+      },
+      "pin": {
+        "q": "Cosa succede se dimentico il PIN?",
+        "a": "Puoi reimpostarlo senza perdere niente: il PIN protegge l'accesso al turno, non cifra i file. Per il cloud fa invece fede il codice di recupero: se lo perdi, nessuno può decifrare i backup online."
+      },
+      "evidence": {
+        "q": "Le registrazioni valgono come prova?",
+        "a": "L'app ti dà il file con SHA-256, timestamp, catena di hash e un archivio con indice: elementi tecnici che dimostrano che il file non è cambiato dopo la registrazione. Non sostituiscono un parere legale: la validità dipende dal Paese e dal consenso."
+      }
+    }
+  },
+  "ctaBand": {
+    "tag": "Gratis, senza account",
+    "title": "Scarica Testimone e registra la prima giornata",
+    "body": "Installi l'APK firmato, imposti il PIN e tieni in ordine chiamate, messaggi ed export verificabili.",
+    "primary": "Scarica per Android",
+    "secondary": "Vedi le release"
+  },
+  "footer": {
+    "tagline": "Il registro verificabile delle chiamate di lavoro. Progetto indipendente e open source per Android.",
+    "colProduct": "Prodotto",
+    "colLegal": "Legale",
+    "colResources": "Risorse",
+    "linkFeatures": "Funzioni",
+    "linkHow": "Come funziona",
+    "linkPricing": "Prezzi",
+    "linkFaq": "FAQ",
+    "linkPrivacy": "Privacy",
+    "linkTerms": "Termini di servizio",
+    "linkCookie": "Cookie policy",
+    "linkEula": "Licenza (EULA)",
+    "linkDownload": "Scarica APK",
+    "linkReleases": "Releases",
+    "linkSource": "Codice sorgente",
+    "linkAdmin": "Pannello Admin",
+    "legalNotice": "Testimone e' un progetto indipendente. La registrazione di conversazioni puo' richiedere il consenso di tutte le parti: l'utente e' responsabile dell'uso conforme alla legge.",
+    "copyright": "Testimone. Tutti i diritti riservati."
+  },
+  "backToTop": {
+    "label": "Torna su"
+  },
+  "notFound": {
+    "code": "404",
+    "title": "Pagina non trovata",
+    "body": "L'indirizzo richiesto non esiste o e' stato spostato.",
+    "cta": "Torna alla home"
+  }
+}

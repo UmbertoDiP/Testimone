@@ -56,3 +56,6 @@ dist/
 
 # State locale wrangler (mai nel repo)
 .wrangler/
+
+# Build statico del sito unificato (rigenerato da scripts/build-site.mjs)
+cloud/site-dist/

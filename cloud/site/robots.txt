@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /app/
+
+Sitemap: https://testimone.pages.dev/sitemap.xml
+

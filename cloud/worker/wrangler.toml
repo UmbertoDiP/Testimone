@@ -21,8 +21,11 @@ database_id = "39b4eacb-faa2-4bd9-8da6-c83b487f5577"
 binding = "BACKUPS"
 bucket_name = "testimone-backups"
 
+[triggers]
+crons = ["0 3 * * *"]
+
 [vars]
-APP_VERSION = "0.1.5"
+APP_VERSION = "0.1.6"
 # Quota dichiarata dello storage per il calcolo `usedPct` (byte). 5 GiB = 5368709120.
 STORAGE_QUOTA_BYTES = "5368709120"
 
@@ -38,3 +41,4 @@ STORAGE_QUOTA_BYTES = "5368709120"
 # --- Migrazioni ------------------------------------------------------------------------------
 #   npx wrangler d1 execute testimone --local  --file migrations/0001_init.sql
 #   npx wrangler d1 execute testimone --remote --file migrations/0001_init.sql
+

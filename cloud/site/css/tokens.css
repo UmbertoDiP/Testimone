@@ -1,0 +1,45 @@
+/* Token condivisi Testimone — allineati alla grammatica Genoma (light + dark). */
+:root {
+  --bg: #080b10;
+  --bg-soft: #0e131b;
+  --surface-card: #121a24;
+  --surface-hover: #182331;
+  --border-subtle: #22303f;
+  --text-primary: #eef2f7;
+  --text-secondary: #9aa7b8;
+  --brand-primary: #3ddc97;
+  --brand-primary-hover: #2bbf88;
+  --brand-ink: #04231a;
+  --brand-interactive: #6aa9ff;
+  --badge-bg: rgba(61, 220, 151, 0.1);
+  --badge-border: rgba(61, 220, 151, 0.34);
+  --shadow-card: 0 20px 50px rgba(0, 0, 0, 0.42);
+  --shadow-header: 0 8px 28px rgba(0, 0, 0, 0.38);
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-full: 9999px;
+  --max-width: 1120px;
+  --header-h: 72px;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg: #f8fafc;
+  --bg-soft: #eef2f7;
+  --surface-card: #ffffff;
+  --surface-hover: #e2e8f0;
+  --border-subtle: #d5dee9;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --brand-primary: #047857;
+  --brand-primary-hover: #065f46;
+  --brand-ink: #ffffff;
+  --brand-interactive: #1d4ed8;
+  --badge-bg: rgba(4, 120, 87, 0.09);
+  --badge-border: rgba(4, 120, 87, 0.28);
+  --shadow-card: 0 12px 32px rgba(15, 23, 42, 0.08);
+  --shadow-header: 0 6px 20px rgba(15, 23, 42, 0.08);
+  color-scheme: light;
+}
+

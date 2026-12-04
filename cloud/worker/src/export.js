@@ -147,7 +147,14 @@ function defaultMask(v) {
  * manifest (`status: 'missing'`) invece di far fallire tutto l'archivio.
  * @returns {{ok:true, status:number, raw:Uint8Array, headers:object} | {ok:false, status:number, code:string, reason:string}}
  */
-export async function panelExport(env = {}, { from, to } = {}, mask = defaultMask) {
+export async function myExport(env = {}, accountId, { from, to } = {}, mask = defaultMask) {
+  if (!accountId) {
+    return { ok: false, status: 401, code: 'missing_account', reason: 'account assente' };
+  }
+  return panelExport(env, { from, to, accountId }, mask);
+}
+
+export async function panelExport(env = {}, { from, to, accountId = null } = {}, mask = defaultMask) {
   if (!env.DB || typeof env.DB.prepare !== 'function') {
     return { ok: false, status: 503, code: 'db_missing', reason: 'binding D1 assente' };
   }
@@ -163,12 +170,17 @@ export async function panelExport(env = {}, { from, to } = {}, mask = defaultMas
 
   let rows = [];
   try {
-    const res = await env.DB.prepare(
-      "SELECT b.id, b.account_id, b.created_at, b.bytes, b.sha256, b.cipher, b.r2_key, b.status, a.email "
-      + 'FROM backups b LEFT JOIN accounts a ON a.id = b.account_id '
-      + 'WHERE b.deleted_at IS NULL AND substr(b.created_at, 1, 10) >= ?1 AND substr(b.created_at, 1, 10) <= ?2 '
-      + 'ORDER BY b.created_at ASC',
-    ).bind(a, b).all();
+    const sql = accountId
+      ? "SELECT b.id, b.account_id, b.created_at, b.bytes, b.sha256, b.cipher, b.r2_key, b.status, a.email "
+        + 'FROM backups b LEFT JOIN accounts a ON a.id = b.account_id '
+        + 'WHERE b.deleted_at IS NULL AND b.account_id = ?1 AND substr(b.created_at, 1, 10) >= ?2 AND substr(b.created_at, 1, 10) <= ?3 '
+        + 'ORDER BY b.created_at ASC'
+      : "SELECT b.id, b.account_id, b.created_at, b.bytes, b.sha256, b.cipher, b.r2_key, b.status, a.email "
+        + 'FROM backups b LEFT JOIN accounts a ON a.id = b.account_id '
+        + 'WHERE b.deleted_at IS NULL AND substr(b.created_at, 1, 10) >= ?1 AND substr(b.created_at, 1, 10) <= ?2 '
+        + 'ORDER BY b.created_at ASC';
+    const stmt = env.DB.prepare(sql);
+    const res = await (accountId ? stmt.bind(accountId, a, b) : stmt.bind(a, b)).all();
     rows = Array.isArray(res && res.results) ? res.results : [];
   } catch (e) {
     return { ok: false, status: 502, code: 'export_query_failed', reason: String((e && e.message) || e) };
