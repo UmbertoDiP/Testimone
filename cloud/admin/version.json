@@ -4,5 +4,5 @@
   "version": "0.1.10",
   "builtAt": "2026-12-04T14:30:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Pannello/landing produzione: CTA `.cbtn` del dialog giorno a 44px anche su 768/1440 (tap target AA); landing con meta description entro 170 caratteri (168), sitemap.xml pubblicata (5 pagine indicizzabili, /app escluso), accessible name del cambio lingua allineato al testo visibile (\"Lingua (IT)\"). Gate temi: /app dichiarato noindex intenzionale solo con header X-Robots-Tag verificato (seoNoindex nella mappa, test 12/12). Test: unit 47+12/47+12, build 85 file, E2E locale 43/43."
+  "notes": "Pannello/landing produzione: CTA `.cbtn` del dialog giorno a 44px anche su 768/1440; landing con description 168 caratteri, sitemap.xml pubblicata (5 pagine indicizzabili, /app escluso), accessible name del cambio lingua \"Lingua (IT)\". Gate temi: /app dichiarato noindex intenzionale solo con header X-Robots-Tag verificato (seoNoindex nella mappa). Test: unit pannello 47/47 + gate temi 12/12, build 85 file; E2E 43/43 verde sulla 0.1.8, non rieseguito in questo giro."
 }
