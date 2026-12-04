@@ -565,3 +565,12 @@ th[data-sort].sorted[data-dir="desc"]::after{content:" \25BC"}
   .caltrow{grid-template-columns:1fr 1fr}
   .caltmeta,.caltacts,.caltrow .msg-player,.caltrow .msg-body{grid-column:1 / -1}
 }
+
+/* ---- TESTIMONE A16: Stampa / Salva PDF del periodo (motore di stampa del browser) ---- */
+.calprint{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:var(--s2)}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff!important;color:#000!important}
+  .top,.tabbar,.banner,.kpis,.caltoolbar,.calfilters,.calexport,.calconf,
+  button,.btn,.iconbtn,input,select,details,.menu{display:none!important}
+}

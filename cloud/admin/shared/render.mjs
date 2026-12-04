@@ -2960,6 +2960,7 @@ export function calendarDynamicHtml(data, map = SECTIONS_MAP, state = {}, now = 
         <label>${esc(labels.fromLabel || 'Dal')}<input type="date" data-cal-from aria-label="${esc(labels.fromLabel || 'Dal')}"></label>
         <label>${esc(labels.toLabel || 'Al')}<input type="date" data-cal-to aria-label="${esc(labels.toLabel || 'Al')}"></label>
       </span>
+      <button type="button" class="btn btn-secondary calprint" data-cal-print title="${esc(labels.printHint || 'Stampa / Salva PDF')}" aria-label="${esc(labels.printGo || 'Stampa / Salva PDF')}">${iconSvg('printer')}<span>${esc(labels.printGo || 'Stampa / Salva PDF')}</span></button>
       <button type="button" class="btn btn-primary calsubmit" data-cal-export>${iconSvg('download')}<span>${esc(labels.zipGo || 'Scarica gruppo (ZIP)')}</span></button>
       <progress class="calprogress" data-cal-progress max="100" value="0" hidden></progress>
       <span class="calout muted small" data-cal-out role="status" aria-live="polite"></span>

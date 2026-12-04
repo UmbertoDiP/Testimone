@@ -78,7 +78,12 @@ export const SECTIONS_MAP = {
       zipRunning: 'preparo lo ZIP',
       zipDone: 'ZIP pronto',
       zipFail: 'ZIP non riuscito',
+      printGo: 'Stampa / Salva PDF',
+      printHint: 'apre la vista stampabile A4 del fascicolo (copertina, indice, timeline e hash)',
+      printEmpty: 'nessun elemento nel periodo',
+      printPopupBlocked: 'finestra di stampa bloccata dal browser: consenti i popup per questo sito',
     },
+
     // Tipi mostrati nelle celle/dettaglio. `source:false` = il contatore non esiste ancora in
     // `track_daily` (SMS): il filtro resta visibile ma il valore si dichiara non tracciato.
     filters: [

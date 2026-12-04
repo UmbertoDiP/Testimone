@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.13",
-  "builtAt": "2026-12-04T16:15:00Z",
+  "version": "0.1.14",
+  "builtAt": "2026-12-04T17:45:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Pannello: decifratura del vault reale (container SRB1 con chiave di stream), sblocco che ignora i manifest vecchi, Chiamate che includono le registrazioni f-, canale Rubrica (contacts.json) e registro chiamate (calllog.json) dal backup. Test: pannello 48/48 + container 4/4."
+  "notes": "Pannello: Stampa/Salva PDF del periodo (vista A4 con copertina, indice numerato, timeline, hash SHA-256 abbreviati e chainRoot dal manifest), pulsante nel calendario con CSS @page; fix lettura vault SRB1; canale Rubrica e registro chiamate. Test 55/55."
 }

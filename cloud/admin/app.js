@@ -16,7 +16,9 @@ import { monthKeyOf, toDayKey, shiftMonth, rangeFor, isValidDayKey, moveFocus } 
 import { unlockVmk, decryptChunk, decryptFile } from './shared/vault-decrypt.mjs';
 import { loadDecryptedMedia, MAX_MEDIA_BYTES } from './shared/vault-player.mjs';
 import { zipStore, safeName, buildManifest } from './shared/zip.mjs';
+import { buildDossierPrintHtml } from './shared/dossier-print.mjs';
 import { resolveMediaDescriptor, checkBrowserMediaSupport, MEDIA_KINDS } from './shared/media-kinds.mjs';
+
 import { tabFromSearch, nextTabId } from './shared/tabs.mjs';
 import { pickTheme, THEME_KEY, THEME_QUERY, isTheme } from './shared/theme.mjs';
 import { chromeHtml, menuItems, menuHtml } from './shared/chrome.mjs';
@@ -940,6 +942,39 @@ function resolveCalRange() {
 }
 
 // Passo 1: prepara la conferma (intervallo scritto + conteggio + dimensione), senza toccare nulla.
+
+function calPrintItems() {
+  const items = Array.isArray(calData.items) ? calData.items : [];
+  const sel = calState.selected;
+  if (sel) return { items: items.filter((it) => String(it.day) === String(sel)), period: String(sel) };
+  const days = items.map((it) => it.day).filter(Boolean).sort();
+  if (!days.length) return { items, period: 'nessun elemento' };
+  const month = String(days[days.length - 1]).slice(0, 7);
+  return { items: items.filter((it) => String(it.day || '').startsWith(month)), period: month };
+}
+
+function handleCalPrint() {
+  const { items, period } = calPrintItems();
+  const labels = (SECTIONS_MAP.calendar && SECTIONS_MAP.calendar.labels) || {};
+  const html = buildDossierPrintHtml({
+    subject: 'Testimone - registro del periodo',
+    counterparty: 'Registro personale',
+    period,
+    items,
+    labels,
+  });
+  const win = window.open('', '_blank');
+  if (!win) {
+    window.alert(labels.printPopupBlocked || 'finestra di stampa bloccata dal browser: consenti i popup per questo sito');
+    return;
+  }
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+  win.print();
+}
+
 function prepareZip() {
   if (!msgVmk) { setCalOut('sblocca il vault per scaricare i file originali'); return; }
   const range = resolveCalRange();
@@ -1124,6 +1159,7 @@ function wireCalendar() {
     }
     const close = t.closest('[data-cal-close]');
     if (close) { closeCalDialog(); return; }
+    if (t.closest('[data-cal-print]')) { handleCalPrint(); return; }
     const exp = t.closest('[data-cal-export]');
     if (exp) { prepareZip(); return; }
     const zipGo = t.closest('[data-cal-zip-go]');
