@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Aucune sauvegarde trouvée pour ce compte.</string>
     <string name="cloud_restore_wrong_code">Code de récupération incorrect.</string>
     <string name="cloud_restore_corrupt">La sauvegarde est endommagée : rien n’a été écrit.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone verrouillé</string>
+    <string name="app_lock_subtitle">Authentifie-toi par biométrie ou avec le PIN de service pour accéder au journal.</string>
+    <string name="app_lock_prompt_title">Déverrouiller Testimone</string>
+    <string name="app_lock_prompt_subtitle">Utilise l\'empreinte, le visage ou les identifiants de l\'appareil</string>
+    <string name="app_lock_biometric_action">Déverrouiller par biométrie</string>
+    <string name="app_lock_biometric_unavailable">La biométrie n\'est pas disponible sur cet appareil. Utilise le PIN de service.</string>
+    <string name="app_lock_biometric_fallback_hint">Tu peux déverrouiller avec le PIN de service ci-dessous.</string>
+    <string name="app_lock_pin_section">PIN de service</string>
+    <string name="app_lock_pin_action">Déverrouiller avec le PIN</string>
+    <string name="app_lock_admin_security_title">Protection de l\'écran (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Bloquer les captures et l\'aperçu dans les apps récentes (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Actif par défaut. Désactivable uniquement en mode admin/dev pour le diagnostic ; masque le contenu dans les apps récentes lorsqu\'il est actif.</string>
 </resources>

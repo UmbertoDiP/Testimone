@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">לא נמצא גיבוי לחשבון הזה.</string>
     <string name="cloud_restore_wrong_code">קוד שחזור שגוי.</string>
     <string name="cloud_restore_corrupt">הגיבוי פגום: שום דבר לא נכתב.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone נעול</string>
+    <string name="app_lock_subtitle">התאמת זהות עם ביומטריה או קוד PIN של המשמרת כדי לפתוח את היומן.</string>
+    <string name="app_lock_prompt_title">פתח את Testimone</string>
+    <string name="app_lock_prompt_subtitle">השתמש בטביעת אצבע, פנים או פרטי המכשיר</string>
+    <string name="app_lock_biometric_action">פתח עם ביומטריה</string>
+    <string name="app_lock_biometric_unavailable">ביומטריה לא זמינה במכשיר זה. השתמש בקוד PIN של המשמרת.</string>
+    <string name="app_lock_biometric_fallback_hint">אפשר לפתוח עם קוד PIN של המשמרת למטה.</string>
+    <string name="app_lock_pin_section">קוד PIN של המשמרת</string>
+    <string name="app_lock_pin_action">פתח עם PIN</string>
+    <string name="app_lock_admin_security_title">הגנת מסך (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">חסימת צילומי מסך ותצוגה מקדימה באפליקציות אחרונות (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">פעיל כברירת מחדל. ניתן לכבות רק במצב admin/dev לאבחון; מסתיר תוכן באפליקציות אחרונות כשפעיל.</string>
 </resources>

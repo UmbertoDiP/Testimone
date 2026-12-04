@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Pro tento účet nebyla nalezena žádná záloha.</string>
     <string name="cloud_restore_wrong_code">Nesprávný kód pro obnovení.</string>
     <string name="cloud_restore_corrupt">Záloha je poškozená: nic nebylo zapsáno.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone je uzamčen</string>
+    <string name="app_lock_subtitle">Ověřte se biometrií nebo PIN kódem směny pro přístup k deníku.</string>
+    <string name="app_lock_prompt_title">Odemknout Testimone</string>
+    <string name="app_lock_prompt_subtitle">Použijte otisk prstu, obličej nebo přihlašovací údaje zařízení</string>
+    <string name="app_lock_biometric_action">Odemknout biometrií</string>
+    <string name="app_lock_biometric_unavailable">Biometrie není na tomto zařízení dostupná. Použijte PIN směny.</string>
+    <string name="app_lock_biometric_fallback_hint">Odemknout můžete pomocí PIN kódu směny níže.</string>
+    <string name="app_lock_pin_section">PIN směny</string>
+    <string name="app_lock_pin_action">Odemknout PINem</string>
+    <string name="app_lock_admin_security_title">Ochrana obrazovky (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Blokovat snímky obrazovky a náhled v nedávných aplikacích (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Ve výchozím nastavení zapnuto. Lze vypnout pouze v režimu admin/dev pro diagnostiku; skrývá obsah v nedávných aplikacích, když je zapnuto.</string>
 </resources>

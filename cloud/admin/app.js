@@ -1297,9 +1297,16 @@ async function loadMessagesFromVault(headers) {
   let metaManifestEntry = null;
   const manifestRows = rows.filter((r) => isBackupKind(r, 'manifest', 'm-'));
   for (const mf of manifestRows) {
-    const mfBytes = await fetchMyBlobBytes(mf.id, headers);
-    const mfPlain = await decryptChunk(msgVmk, mfBytes, chunkIdOfRow(mf), msgEpoch);
-    const doc = JSON.parse(new TextDecoder().decode(mfPlain));
+    // I manifest vecchi sono cifrati con chiavi precedenti: si prova il piu' recente e si
+    // passa al successivo solo se il tag non torna (mai far fallire l'intero sblocco).
+    let doc = null;
+    try {
+      const mfBytes = await fetchMyBlobBytes(mf.id, headers);
+      const mfPlain = await decryptChunk(msgVmk, mfBytes, chunkIdOfRow(mf), msgEpoch);
+      doc = JSON.parse(new TextDecoder().decode(mfPlain));
+    } catch (e) {
+      continue;
+    }
     const files = Array.isArray(doc && doc.files) ? doc.files : [];
     for (const f of files) {
       if (!f) continue;
@@ -1312,6 +1319,11 @@ async function loadMessagesFromVault(headers) {
     }
   }
   msgData.manifestFiles = manifestMap;
+
+  // Le registrazioni dell'app arrivano come file (`f-`) dichiarati `audio` nel manifest:
+  // senza questa mappa la scheda Chiamate restava a 0 anche con l'audio nel cloud.
+  const audioEntries = Array.from(manifestMap.values())
+    .filter((f, i, arr) => f && f.kind === 'audio' && arr.findIndex((x) => x && x.path === f.path) === i);
 
   const calls = rows
     .filter((r) => isBackupKind(r, 'audio', 'a-'))
@@ -1341,19 +1353,39 @@ async function loadMessagesFromVault(headers) {
       };
     });
 
+  const alreadyInCalls = new Set(calls.map((c) => c.mediaName));
+  for (const entry of audioEntries) {
+    if (alreadyInCalls.has(entry.path)) continue;
+    calls.push({
+      id: entry.id || entry.path,
+      channel: 'calls',
+      thread: entry.contactName || entry.phoneNumber || 'Chiamata',
+      sender: entry.contactName || '',
+      at: entry.startedAtEpochMs || null,
+      durationMs: null,
+      sizeBytes: Number(entry.sizeBytes) || 0,
+      mediaKind: MEDIA_KINDS.AUDIO,
+      mediaMime: entry.mediaMime || null,
+      mediaName: entry.path,
+      hasBlob: true,
+      backupRow: null,
+      manifestEntry: entry,
+    });
+  }
+
   const metaRow = rows.find((r) => r && r.kind === 'metadata' && typeof r.path === 'string' && r.path.endsWith('messages.json'));
   let rawMessages = null;
-  if (metaRow) {
-    const metaBytes = await fetchMyBlobBytes(metaRow.id, headers);
-    const metaPlain = await decryptChunk(msgVmk, metaBytes, chunkIdOfRow(metaRow), msgEpoch);
-    rawMessages = JSON.parse(new TextDecoder().decode(metaPlain));
-  } else if (metaManifestEntry) {
+  if (metaManifestEntry) {
     const metaPlain = await decryptFile({
       vmk: msgVmk,
       epoch: msgEpoch,
       entry: metaManifestEntry,
       fetchChunkBytes: (cid) => fetchMyBlobBytes(cid, headers),
     });
+    rawMessages = JSON.parse(new TextDecoder().decode(metaPlain));
+  } else if (metaRow) {
+    const metaBytes = await fetchMyBlobBytes(metaRow.id, headers);
+    const metaPlain = await decryptChunk(msgVmk, metaBytes, chunkIdOfRow(metaRow), msgEpoch);
     rawMessages = JSON.parse(new TextDecoder().decode(metaPlain));
   }
 

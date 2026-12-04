@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Šiai paskyrai atsarginė kopija nerasta.</string>
     <string name="cloud_restore_wrong_code">Neteisingas atkūrimo kodas.</string>
     <string name="cloud_restore_corrupt">Kopija pažeista: nieko neįrašyta.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone užrakinta</string>
+    <string name="app_lock_subtitle">Patvirtink tapatybę biometrija arba pamainos PIN, kad atidarytum žurnalą.</string>
+    <string name="app_lock_prompt_title">Atrakinti Testimone</string>
+    <string name="app_lock_prompt_subtitle">Naudok piršto atspaudą, veidą arba įrenginio prisijungimą</string>
+    <string name="app_lock_biometric_action">Atrakinti biometrija</string>
+    <string name="app_lock_biometric_unavailable">Biometrija šiame įrenginyje nepasiekiama. Naudok pamainos PIN.</string>
+    <string name="app_lock_biometric_fallback_hint">Žemiau gali atrakinti pamainos PIN.</string>
+    <string name="app_lock_pin_section">Pamainos PIN</string>
+    <string name="app_lock_pin_action">Atrakinti PIN</string>
+    <string name="app_lock_admin_security_title">Ekrano apsauga (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Blokuoti ekrano kopijas ir naujausių programų peržiūrą (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Įjungta pagal nutylėjimą. Išjungiama tik admin/dev režime diagnostikai; įjungus slepia turinį naujausiose programose.</string>
 </resources>

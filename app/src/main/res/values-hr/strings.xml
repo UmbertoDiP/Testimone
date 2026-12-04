@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Za ovaj račun nema pronađene kopije.</string>
     <string name="cloud_restore_wrong_code">Pogrešan kod za oporavak.</string>
     <string name="cloud_restore_corrupt">Kopija je oštećena: ništa nije zapisano.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone je zaključan</string>
+    <string name="app_lock_subtitle">Potvrdi identitet biometrijom ili PIN-om smjene za pristup dnevniku.</string>
+    <string name="app_lock_prompt_title">Otključaj Testimone</string>
+    <string name="app_lock_prompt_subtitle">Koristi otisak prsta, lice ili podatke uređaja</string>
+    <string name="app_lock_biometric_action">Otključaj biometrijom</string>
+    <string name="app_lock_biometric_unavailable">Biometrija nije dostupna na ovom uređaju. Koristi PIN smjene.</string>
+    <string name="app_lock_biometric_fallback_hint">Možeš otključati PIN-om smjene ispod.</string>
+    <string name="app_lock_pin_section">PIN smjene</string>
+    <string name="app_lock_pin_action">Otključaj PIN-om</string>
+    <string name="app_lock_admin_security_title">Zaštita zaslona (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Blokiraj snimke zaslona i pregled u nedavnim aplikacijama (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Uključeno prema zadanim postavkama. Isključuje se samo u admin/dev načinu za dijagnostiku; skriva sadržaj u nedavnim aplikacijama kad je uključeno.</string>
 </resources>

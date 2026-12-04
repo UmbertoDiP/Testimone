@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Không tìm thấy bản sao lưu cho tài khoản này.</string>
     <string name="cloud_restore_wrong_code">Mã khôi phục không đúng.</string>
     <string name="cloud_restore_corrupt">Bản sao lưu bị hỏng: không có gì được ghi.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone đã khóa</string>
+    <string name="app_lock_subtitle">Xác thực bằng sinh trắc học hoặc PIN ca làm việc để mở nhật ký.</string>
+    <string name="app_lock_prompt_title">Mở khóa Testimone</string>
+    <string name="app_lock_prompt_subtitle">Dùng vân tay, khuôn mặt hoặc thông tin thiết bị</string>
+    <string name="app_lock_biometric_action">Mở khóa bằng sinh trắc học</string>
+    <string name="app_lock_biometric_unavailable">Thiết bị này không hỗ trợ sinh trắc học. Dùng PIN ca làm việc.</string>
+    <string name="app_lock_biometric_fallback_hint">Bạn có thể mở khóa bằng PIN ca làm việc bên dưới.</string>
+    <string name="app_lock_pin_section">PIN ca làm việc</string>
+    <string name="app_lock_pin_action">Mở khóa bằng PIN</string>
+    <string name="app_lock_admin_security_title">Bảo vệ màn hình (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Chặn ảnh chụp màn hình và xem trước trong ứng dụng gần đây (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Bật mặc định. Chỉ tắt được ở chế độ admin/dev để chẩn đoán; ẩn nội dung trong ứng dụng gần đây khi bật.</string>
 </resources>

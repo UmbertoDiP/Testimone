@@ -321,8 +321,7 @@ export async function sealChunk(vmk, plainBytes, epoch = 1) {
 }
 
 /** Apre un chunk SRB1 e verifica che SHA-256(plain) corrisponda a `chunkId`. */
-export async function openChunk(vmk, blobBytes, chunkId, epoch = 1) {
-  const blob = blobBytes instanceof Uint8Array ? blobBytes : new Uint8Array(blobBytes || []);
+export async function openChunk(vmk, blobBytes, chunkId, epoch = 1) {  const blob = blobBytes instanceof Uint8Array ? blobBytes : new Uint8Array(blobBytes || []);
   if (blob.length < VAULT_FORMAT.NONCE_BYTES + VAULT_FORMAT.TAG_BYTES) {
     throw new VaultFormatError('bad_chunk', 'chunk troppo corto');
   }
@@ -347,4 +346,85 @@ export async function openChunk(vmk, blobBytes, chunkId, epoch = 1) {
   }
   return plain;
 }
+
+/** Costruisce l'header SRB1 di 40 byte (stessa struttura di SrbkFormat.header). */
+export function buildSrbHeader({ epoch = 1, chunkSize, plaintextSize = 0, chunkCount = 1, noncePrefix }) {
+  const prefix = noncePrefix instanceof Uint8Array ? noncePrefix : new Uint8Array(7);
+  if (prefix.length !== 7) throw new VaultFormatError('bad_header', 'noncePrefix di 7 byte');
+  const out = new Uint8Array(VAULT_FORMAT.SRB_HEADER_BYTES);
+  out.set(ENC.encode(VAULT_FORMAT.SRB_MAGIC), 0);
+  out[4] = VAULT_FORMAT.SRB_VERSION;
+  out[5] = 1;
+  const view = new DataView(out.buffer);
+  view.setInt32(8, epoch, false);
+  view.setInt32(12, chunkSize, false);
+  view.setBigInt64(16, BigInt(plaintextSize), false);
+  out.set(prefix, 24);
+  view.setInt32(32, chunkCount, false);
+  view.setUint32(36, crc32(out, 36) >>> 0, false);
+  return out;
+}
+
+/**
+ * Apre un container SRB1 come lo scrive `SrbStreamWriter`: chiave di stream
+ * HMAC(vmk, "srbk/v1/stream" || be32(epoch)), nonce = prefix(7)||be32(index)||last,
+ * AAD = header. I chunk nel file sono solo ciphertext||tag (il nonce non e' salvato).
+ */
+export async function openSrbContainer(vmk, containerBytes) {
+  const arr = containerBytes instanceof Uint8Array ? containerBytes : new Uint8Array(containerBytes || []);
+  if (arr.length < VAULT_FORMAT.SRB_HEADER_BYTES + VAULT_FORMAT.TAG_BYTES) {
+    throw new VaultFormatError('bad_container', 'container troppo corto');
+  }
+  const header = arr.subarray(0, VAULT_FORMAT.SRB_HEADER_BYTES);
+  const meta = parseSrbHeader(header);
+  const body = arr.subarray(VAULT_FORMAT.SRB_HEADER_BYTES);
+
+  const hmacKey = await crypto.subtle.importKey('raw', vmk, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const streamKey = new Uint8Array(await crypto.subtle.sign(
+    'HMAC',
+    hmacKey,
+    concatBytes(ENC.encode('srbk/v1/stream'), be32(meta.epoch)),
+  ));
+  const aesKey = await crypto.subtle.importKey('raw', streamKey, { name: 'AES-GCM' }, false, ['decrypt']);
+
+  const sizeKnown = (meta.flags & 1) === 1;
+  if (!sizeKnown) {
+    throw new VaultFormatError('bad_header', 'container senza dimensione nota: chunk non separabili');
+  }
+  const fullChunks = Math.floor(meta.plaintextSize / meta.chunkSize);
+  const remainder = meta.plaintextSize % meta.chunkSize;
+  const expected = fullChunks + (remainder > 0 ? 1 : 0);
+  if (meta.chunkCount && meta.chunkCount !== expected) {
+    throw new VaultFormatError('bad_header', `chunk dichiarati ${meta.chunkCount}, attesi ${expected}`);
+  }
+
+  const parts = [];
+  let offset = 0;
+  for (let i = 0; i < expected; i += 1) {
+    const plainLen = i < fullChunks ? meta.chunkSize : remainder;
+    const cipherLen = plainLen + VAULT_FORMAT.TAG_BYTES;
+    if (offset + cipherLen > body.length) {
+      throw new VaultFormatError('bad_container', `chunk ${i} troncato`);
+    }
+    const last = i === expected - 1;
+    const nonce = new Uint8Array(VAULT_FORMAT.NONCE_BYTES);
+    nonce.set(meta.noncePrefix, 0);
+    new DataView(nonce.buffer).setInt32(7, i, false);
+    nonce[11] = last ? 1 : 0;
+    let plainBuf;
+    try {
+      plainBuf = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: nonce, additionalData: header, tagLength: 128 },
+        aesKey,
+        body.subarray(offset, offset + cipherLen),
+      );
+    } catch {
+      throw new VaultFormatError('chunk_auth_failed', 'decifratura chunk del container fallita (tag AEAD o header errato)');
+    }
+    parts.push(new Uint8Array(plainBuf));
+    offset += cipherLen;
+  }
+  return { plain: concatBytes(...parts), header: meta };
+}
+
 

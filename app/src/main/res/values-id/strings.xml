@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Tidak ada cadangan untuk akun ini.</string>
     <string name="cloud_restore_wrong_code">Kode pemulihan salah.</string>
     <string name="cloud_restore_corrupt">Cadangan rusak: tidak ada yang ditulis.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone terkunci</string>
+    <string name="app_lock_subtitle">Autentikasi dengan biometrik atau PIN shift untuk membuka log.</string>
+    <string name="app_lock_prompt_title">Buka Testimone</string>
+    <string name="app_lock_prompt_subtitle">Gunakan sidik jari, wajah, atau kredensial perangkat</string>
+    <string name="app_lock_biometric_action">Buka dengan biometrik</string>
+    <string name="app_lock_biometric_unavailable">Biometrik tidak tersedia di perangkat ini. Gunakan PIN shift.</string>
+    <string name="app_lock_biometric_fallback_hint">Kamu bisa membuka dengan PIN shift di bawah.</string>
+    <string name="app_lock_pin_section">PIN shift</string>
+    <string name="app_lock_pin_action">Buka dengan PIN</string>
+    <string name="app_lock_admin_security_title">Perlindungan layar (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Blokir tangkapan layar dan pratinjau aplikasi terbaru (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Aktif secara default. Hanya bisa dinonaktifkan di mode admin/dev untuk diagnostik; menyembunyikan konten di aplikasi terbaru saat aktif.</string>
 </resources>

@@ -7,6 +7,7 @@ import {
   concatBytes,
   deriveVmk,
   openChunk,
+  openSrbContainer,
   sha256Hex,
 } from './vault-format.mjs';
 
@@ -38,12 +39,24 @@ export async function unlockVmk(keyBytes, recoveryCode) {
 
 /** Decifra un singolo chunk già scaricato (usato dal pannello per media e metadati). */
 export async function decryptChunk(vmk, blob, chunkId, epoch = 1) {
-  return openChunk(vmk, blob, chunkId, epoch);
+  const bytes = blob instanceof Uint8Array ? blob : new Uint8Array(blob || []);
+  if (isSrbContainer(bytes)) {
+    return (await openSrbContainer(vmk, bytes)).plain;
+  }
+  return openChunk(vmk, bytes, chunkId, epoch);
+}
+
+/** Vero se i byte iniziano con il magic del container SRB1. */
+function isSrbContainer(bytes) {
+  return bytes.length >= 4 && bytes[0] === 0x53 && bytes[1] === 0x52 && bytes[2] === 0x42 && bytes[3] === 0x31;
 }
 
 /** Decifra e valida il JSON del manifest `shiftrecorder.backup.v1`. */
 export async function decryptManifest(vmk, manifestBlob, chunkId, epoch = 1) {
-  const plain = await openChunk(vmk, manifestBlob, chunkId, epoch);
+  const blob = manifestBlob instanceof Uint8Array ? manifestBlob : new Uint8Array(manifestBlob || []);
+  const plain = isSrbContainer(blob)
+    ? (await openSrbContainer(vmk, blob)).plain
+    : await openChunk(vmk, blob, chunkId, epoch);
   let doc = null;
   try {
     doc = JSON.parse(DEC.decode(plain));
@@ -56,18 +69,36 @@ export async function decryptManifest(vmk, manifestBlob, chunkId, epoch = 1) {
   return doc;
 }
 
-/** Decifra un file del manifest assemblando i suoi chunk e verificando lo SHA-256 finale. */
-export async function decryptFile({ vmk, epoch, entry, fetchChunkBytes }) {
+/**
+ * Decifra un file del manifest. L'app carica un container SRB1 per file con id
+ * `f-<sha256 plaintext, 56 hex>`: si scarica il container, si aprono i chunk in ordine
+ * (AAD = header) e si verifica lo SHA-256 finale.
+ */
+export async function decryptFile({ vmk, epoch, entry, fetchChunkBytes, fetchBlob }) {
   if (!entry || !Array.isArray(entry.chunks) || !entry.chunks.length) {
     throw new VaultFormatError('bad_entry', 'voce manifest priva di chunk');
   }
-  const parts = [];
-  for (const chunkId of entry.chunks) {
-    const blob = await fetchChunkBytes(chunkId);
-    const plain = await openChunk(vmk, blob, chunkId, epoch);
-    parts.push(plain);
+  const getBlob = fetchBlob || fetchChunkBytes;
+  const sha = String(entry.sha256 || '').toLowerCase();
+  let full = null;
+  if (sha.length >= 56 && typeof getBlob === 'function') {
+    try {
+      const container = await getBlob('f-' + sha.slice(0, 56));
+      if (container && container.length > 40) {
+        full = (await openSrbContainer(vmk, container)).plain;
+      }
+    } catch (e) {
+      full = null;
+    }
   }
-  const full = concatBytes(...parts);
+  if (!full) {
+    const parts = [];
+    for (const chunkId of entry.chunks) {
+      const blob = await getBlob(chunkId);
+      parts.push(await openChunk(vmk, blob, chunkId, epoch));
+    }
+    full = concatBytes(...parts);
+  }
   if (entry.sha256) {
     const actual = await sha256Hex(full);
     if (actual !== String(entry.sha256).toLowerCase()) {

@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Der blev ikke fundet nogen sikkerhedskopi til denne konto.</string>
     <string name="cloud_restore_wrong_code">Forkert gendannelseskode.</string>
     <string name="cloud_restore_corrupt">Sikkerhedskopien er beskadiget: der blev ikke skrevet noget.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone er låst</string>
+    <string name="app_lock_subtitle">Godkend med biometri eller din vagt-PIN for at åbne loggen.</string>
+    <string name="app_lock_prompt_title">Lås Testimone op</string>
+    <string name="app_lock_prompt_subtitle">Brug fingeraftryk, ansigt eller enhedens login</string>
+    <string name="app_lock_biometric_action">Lås op med biometri</string>
+    <string name="app_lock_biometric_unavailable">Biometri er ikke tilgængelig på denne enhed. Brug din vagt-PIN.</string>
+    <string name="app_lock_biometric_fallback_hint">Du kan låse op med din vagt-PIN nedenfor.</string>
+    <string name="app_lock_pin_section">Vagt-PIN</string>
+    <string name="app_lock_pin_action">Lås op med PIN</string>
+    <string name="app_lock_admin_security_title">Skærmbeskyttelse (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Bloker skærmbilleder og forhåndsvisning i seneste apps (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Aktiveret som standard. Kan kun slås fra i admin/dev-tilstand til diagnostik; skjuler indhold i seneste apps, når det er aktivt.</string>
 </resources>

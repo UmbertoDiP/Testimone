@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Šim kontam dublējums nav atrasts.</string>
     <string name="cloud_restore_wrong_code">Nepareizs atjaunošanas kods.</string>
     <string name="cloud_restore_corrupt">Dublējums ir bojāts: nekas netika ierakstīts.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone ir bloķēts</string>
+    <string name="app_lock_subtitle">Autentificējies ar biometriju vai maiņas PIN, lai atvērtu žurnālu.</string>
+    <string name="app_lock_prompt_title">Atbloķēt Testimone</string>
+    <string name="app_lock_prompt_subtitle">Izmanto pirksta nospiedumu, seju vai ierīces datus</string>
+    <string name="app_lock_biometric_action">Atbloķēt ar biometriju</string>
+    <string name="app_lock_biometric_unavailable">Biometrija šajā ierīcē nav pieejama. Izmanto maiņas PIN.</string>
+    <string name="app_lock_biometric_fallback_hint">Zemāk vari atbloķēt ar maiņas PIN.</string>
+    <string name="app_lock_pin_section">Maiņas PIN</string>
+    <string name="app_lock_pin_action">Atbloķēt ar PIN</string>
+    <string name="app_lock_admin_security_title">Ekrāna aizsardzība (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Bloķēt ekrānuzņēmumus un jaunāko lietotņu priekšskatījumu (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Ieslēgts pēc noklusējuma. Izslēdzams tikai admin/dev režīmā diagnostikai; ieslēgts slēpj saturu jaunākajās lietotnēs.</string>
 </resources>

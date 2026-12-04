@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">इस खाते के लिए कोई बैकअप नहीं मिला।</string>
     <string name="cloud_restore_wrong_code">रिकवरी कोड गलत है।</string>
     <string name="cloud_restore_corrupt">बैकअप क्षतिग्रस्त है: कुछ भी नहीं लिखा गया।</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone लॉक है</string>
+    <string name="app_lock_subtitle">लॉग खोलने के लिए बायोमेट्रिक्स या शिफ्ट PIN से सत्यापित करें।</string>
+    <string name="app_lock_prompt_title">Testimone अनलॉक करें</string>
+    <string name="app_lock_prompt_subtitle">फ़िंगरप्रिंट, चेहरा या डिवाइस क्रेडेंशियल इस्तेमाल करें</string>
+    <string name="app_lock_biometric_action">बायोमेट्रिक्स से अनलॉक करें</string>
+    <string name="app_lock_biometric_unavailable">इस डिवाइस पर बायोमेट्रिक्स उपलब्ध नहीं है। शिफ्ट PIN इस्तेमाल करें।</string>
+    <string name="app_lock_biometric_fallback_hint">आप नीचे शिफ्ट PIN से अनलॉक कर सकते हैं।</string>
+    <string name="app_lock_pin_section">शिफ्ट PIN</string>
+    <string name="app_lock_pin_action">PIN से अनलॉक करें</string>
+    <string name="app_lock_admin_security_title">स्क्रीन सुरक्षा (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">स्क्रीनशॉट और हाल के ऐप्स में पूर्वावलोकन ब्लॉक करें (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">डिफ़ॉल्ट रूप से चालू। केवल admin/dev मोड में निदान के लिए बंद किया जा सकता है; चालू होने पर हाल के ऐप्स में सामग्री छिपाता है।</string>
 </resources>

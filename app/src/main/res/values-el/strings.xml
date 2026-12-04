@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Δεν βρέθηκε αντίγραφο για αυτόν τον λογαριασμό.</string>
     <string name="cloud_restore_wrong_code">Λάθος κωδικός ανάκτησης.</string>
     <string name="cloud_restore_corrupt">Το αντίγραφο είναι κατεστραμμένο: δεν γράφτηκε τίποτα.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Το Testimone είναι κλειδωμένο</string>
+    <string name="app_lock_subtitle">Πιστοποιήσου με βιομετρία ή με το PIN βάρδιας για πρόσβαση στο ημερολόγιο.</string>
+    <string name="app_lock_prompt_title">Ξεκλείδωμα Testimone</string>
+    <string name="app_lock_prompt_subtitle">Χρήση δακτυλικού αποτυπώματος, προσώπου ή διαπιστευτηρίων συσκευής</string>
+    <string name="app_lock_biometric_action">Ξεκλείδωμα με βιομετρία</string>
+    <string name="app_lock_biometric_unavailable">Η βιομετρία δεν είναι διαθέσιμη σε αυτή τη συσκευή. Χρησιμοποίησε το PIN βάρδιας.</string>
+    <string name="app_lock_biometric_fallback_hint">Μπορείς να ξεκλειδώσεις με το PIN βάρδιας παρακάτω.</string>
+    <string name="app_lock_pin_section">PIN βάρδιας</string>
+    <string name="app_lock_pin_action">Ξεκλείδωμα με PIN</string>
+    <string name="app_lock_admin_security_title">Προστασία οθόνης (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Αποκλεισμός στιγμιότυπων και προεπισκόπησης πρόσφατων (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Ενεργό από προεπιλογή. Απενεργοποιείται μόνο σε λειτουργία admin/dev για διαγνωστικά· κρύβει το περιεχόμενο στις πρόσφατες εφαρμογές όταν είναι ενεργό.</string>
 </resources>

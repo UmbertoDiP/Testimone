@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Не е намерен архив за този профил.</string>
     <string name="cloud_restore_wrong_code">Грешен код за възстановяване.</string>
     <string name="cloud_restore_corrupt">Архивът е повреден: нищо не е записано.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone е заключен</string>
+    <string name="app_lock_subtitle">Удостоверете се с биометрия или с PIN за смяната, за да отворите дневника.</string>
+    <string name="app_lock_prompt_title">Отключване на Testimone</string>
+    <string name="app_lock_prompt_subtitle">Използвайте пръстов отпечатък, лице или данни за достъп на устройството</string>
+    <string name="app_lock_biometric_action">Отключване с биометрия</string>
+    <string name="app_lock_biometric_unavailable">Биометрията не е налична на това устройство. Използвайте PIN за смяната.</string>
+    <string name="app_lock_biometric_fallback_hint">Можете да отключите с PIN за смяната по-долу.</string>
+    <string name="app_lock_pin_section">PIN за смяната</string>
+    <string name="app_lock_pin_action">Отключване с PIN</string>
+    <string name="app_lock_admin_security_title">Защита на екрана (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Блокиране на екранни снимки и преглед в последни приложения (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Активно по подразбиране. Изключва се само в режим admin/dev за диагностика; скрива съдържанието в последните приложения, когато е активно.</string>
 </resources>

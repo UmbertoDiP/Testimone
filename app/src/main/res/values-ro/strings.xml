@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Nu s-a găsit nicio copie pentru acest cont.</string>
     <string name="cloud_restore_wrong_code">Cod de recuperare greșit.</string>
     <string name="cloud_restore_corrupt">Copia este deteriorată: nu s-a scris nimic.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone blocat</string>
+    <string name="app_lock_subtitle">Autentifică-te cu biometrie sau cu PIN-ul turei pentru a accesa jurnalul.</string>
+    <string name="app_lock_prompt_title">Deblochează Testimone</string>
+    <string name="app_lock_prompt_subtitle">Folosește amprenta, fața sau acreditările dispozitivului</string>
+    <string name="app_lock_biometric_action">Deblochează cu biometrie</string>
+    <string name="app_lock_biometric_unavailable">Biometria nu este disponibilă pe acest dispozitiv. Folosește PIN-ul turei.</string>
+    <string name="app_lock_biometric_fallback_hint">Poți debloca cu PIN-ul turei mai jos.</string>
+    <string name="app_lock_pin_section">PIN-ul turei</string>
+    <string name="app_lock_pin_action">Deblochează cu PIN</string>
+    <string name="app_lock_admin_security_title">Protecția ecranului (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Blochează capturile de ecran și previzualizarea în aplicațiile recente (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Activat implicit. Poate fi dezactivat doar în modul admin/dev pentru diagnosticare; ascunde conținutul în aplicațiile recente când este activ.</string>
 </resources>

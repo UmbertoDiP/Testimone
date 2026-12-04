@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Nie znaleziono kopii dla tego konta.</string>
     <string name="cloud_restore_wrong_code">Nieprawidłowy kod odzyskiwania.</string>
     <string name="cloud_restore_corrupt">Kopia jest uszkodzona: nic nie zapisano.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone zablokowany</string>
+    <string name="app_lock_subtitle">Uwierzytelnij się biometrią lub PIN-em zmiany, aby otworzyć dziennik.</string>
+    <string name="app_lock_prompt_title">Odblokuj Testimone</string>
+    <string name="app_lock_prompt_subtitle">Użyj odcisku palca, twarzy lub danych urządzenia</string>
+    <string name="app_lock_biometric_action">Odblokuj biometrią</string>
+    <string name="app_lock_biometric_unavailable">Biometria nie jest dostępna na tym urządzeniu. Użyj PIN-u zmiany.</string>
+    <string name="app_lock_biometric_fallback_hint">Możesz odblokować PIN-em zmiany poniżej.</string>
+    <string name="app_lock_pin_section">PIN zmiany</string>
+    <string name="app_lock_pin_action">Odblokuj PIN-em</string>
+    <string name="app_lock_admin_security_title">Ochrona ekranu (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Blokuj zrzuty ekranu i podgląd w ostatnich aplikacjach (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Domyślnie włączone. Można wyłączyć tylko w trybie admin/dev do diagnostyki; ukrywa treść w ostatnich aplikacjach, gdy jest włączone.</string>
 </resources>

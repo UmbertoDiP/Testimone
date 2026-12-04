@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">No hay ninguna copia para esta cuenta.</string>
     <string name="cloud_restore_wrong_code">Código de recuperación incorrecto.</string>
     <string name="cloud_restore_corrupt">La copia está dañada: no se escribió nada.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone bloqueado</string>
+    <string name="app_lock_subtitle">Autentícate con biometría o con el PIN del turno para acceder al registro.</string>
+    <string name="app_lock_prompt_title">Desbloquear Testimone</string>
+    <string name="app_lock_prompt_subtitle">Usa huella, rostro o credenciales del dispositivo</string>
+    <string name="app_lock_biometric_action">Desbloquear con biometría</string>
+    <string name="app_lock_biometric_unavailable">La biometría no está disponible en este dispositivo. Usa el PIN del turno.</string>
+    <string name="app_lock_biometric_fallback_hint">Puedes desbloquear con el PIN del turno aquí abajo.</string>
+    <string name="app_lock_pin_section">PIN del turno</string>
+    <string name="app_lock_pin_action">Desbloquear con PIN</string>
+    <string name="app_lock_admin_security_title">Protección de pantalla (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Bloquear capturas y vista previa en recientes (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Activo por defecto. Solo se desactiva en modo admin/dev para diagnóstico; oculta el contenido en las apps recientes cuando está activo.</string>
 </resources>

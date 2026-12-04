@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">ไม่พบข้อมูลสำรองสำหรับบัญชีนี้</string>
     <string name="cloud_restore_wrong_code">รหัสกู้คืนไม่ถูกต้อง</string>
     <string name="cloud_restore_corrupt">ข้อมูลสำรองเสียหาย: ไม่ได้เขียนไฟล์ใดเลย</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone ถูกล็อก</string>
+    <string name="app_lock_subtitle">ยืนยันตัวตนด้วยไบโอเมตริกหรือ PIN กะเพื่อเข้าดูบันทึก</string>
+    <string name="app_lock_prompt_title">ปลดล็อก Testimone</string>
+    <string name="app_lock_prompt_subtitle">ใช้ลายนิ้วมือ ใบหน้า หรือข้อมูลอุปกรณ์</string>
+    <string name="app_lock_biometric_action">ปลดล็อกด้วยไบโอเมตริก</string>
+    <string name="app_lock_biometric_unavailable">อุปกรณ์นี้ใช้ไบโอเมตริกไม่ได้ ใช้ PIN กะแทน</string>
+    <string name="app_lock_biometric_fallback_hint">ปลดล็อกด้วย PIN กะด้านล่างได้</string>
+    <string name="app_lock_pin_section">PIN กะ</string>
+    <string name="app_lock_pin_action">ปลดล็อกด้วย PIN</string>
+    <string name="app_lock_admin_security_title">การป้องกันหน้าจอ (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">บล็อกภาพหน้าจอและตัวอย่างในแอปล่าสุด (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">เปิดใช้โดยค่าเริ่มต้น ปิดได้เฉพาะโหมด admin/dev เพื่อวินิจฉัย; ซ่อนเนื้อหาในแอปล่าสุดเมื่อเปิด</string>
 </resources>

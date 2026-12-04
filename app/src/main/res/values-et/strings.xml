@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Sellele kontole ei leitud varukoopiat.</string>
     <string name="cloud_restore_wrong_code">Vale taastamiskood.</string>
     <string name="cloud_restore_corrupt">Varukoopia on kahjustatud: midagi ei kirjutatud.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone on lukustatud</string>
+    <string name="app_lock_subtitle">Tõesta end biomeetriaga või vahetuse PIN-koodiga, et logi avada.</string>
+    <string name="app_lock_prompt_title">Ava Testimone</string>
+    <string name="app_lock_prompt_subtitle">Kasuta sõrmejälge, nägu või seadme mandaate</string>
+    <string name="app_lock_biometric_action">Ava biomeetriaga</string>
+    <string name="app_lock_biometric_unavailable">Biomeetria pole selles seadmes saadaval. Kasuta vahetuse PIN-koodi.</string>
+    <string name="app_lock_biometric_fallback_hint">Saad allpool avada vahetuse PIN-koodiga.</string>
+    <string name="app_lock_pin_section">Vahetuse PIN</string>
+    <string name="app_lock_pin_action">Ava PIN-koodiga</string>
+    <string name="app_lock_admin_security_title">Ekraani kaitse (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Blokeeri ekraanipildid ja hiljutiste rakenduste eelvaade (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Vaikimisi sees. Saab välja lülitada ainult admin/dev-režiimis diagnostikaks; peidab sisu hiljutistes rakendustes, kui on sees.</string>
 </resources>

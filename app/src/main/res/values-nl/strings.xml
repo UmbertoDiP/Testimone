@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Geen back-up gevonden voor dit account.</string>
     <string name="cloud_restore_wrong_code">Onjuiste herstelcode.</string>
     <string name="cloud_restore_corrupt">De back-up is beschadigd: er is niets geschreven.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone vergrendeld</string>
+    <string name="app_lock_subtitle">Authenticeer met biometrie of je dienst-PIN om het logboek te openen.</string>
+    <string name="app_lock_prompt_title">Testimone ontgrendelen</string>
+    <string name="app_lock_prompt_subtitle">Gebruik vingerafdruk, gezicht of apparaatgegevens</string>
+    <string name="app_lock_biometric_action">Ontgrendelen met biometrie</string>
+    <string name="app_lock_biometric_unavailable">Biometrie is niet beschikbaar op dit apparaat. Gebruik je dienst-PIN.</string>
+    <string name="app_lock_biometric_fallback_hint">Je kunt hieronder ontgrendelen met je dienst-PIN.</string>
+    <string name="app_lock_pin_section">Dienst-PIN</string>
+    <string name="app_lock_pin_action">Ontgrendelen met PIN</string>
+    <string name="app_lock_admin_security_title">Schermbeveiliging (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Schermafbeeldingen en voorbeeld in recente apps blokkeren (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Standaard aan. Alleen uit te schakelen in admin/dev-modus voor diagnose; verbergt inhoud in recente apps als het aan staat.</string>
 </resources>

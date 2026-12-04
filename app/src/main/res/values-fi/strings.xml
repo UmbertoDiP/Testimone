@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Tälle tilille ei löytynyt varmuuskopiota.</string>
     <string name="cloud_restore_wrong_code">Väärä palautuskoodi.</string>
     <string name="cloud_restore_corrupt">Varmuuskopio on vioittunut: mitään ei kirjoitettu.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone on lukittu</string>
+    <string name="app_lock_subtitle">Tunnistaudu biometrialla tai vuoron PIN-koodilla avataksesi lokin.</string>
+    <string name="app_lock_prompt_title">Avaa Testimone</string>
+    <string name="app_lock_prompt_subtitle">Käytä sormenjälkeä, kasvoja tai laitteen tunnistetietoja</string>
+    <string name="app_lock_biometric_action">Avaa biometrialla</string>
+    <string name="app_lock_biometric_unavailable">Biometria ei ole käytettävissä tässä laitteessa. Käytä vuoron PIN-koodia.</string>
+    <string name="app_lock_biometric_fallback_hint">Voit avata vuoron PIN-koodilla alla.</string>
+    <string name="app_lock_pin_section">Vuoron PIN</string>
+    <string name="app_lock_pin_action">Avaa PIN-koodilla</string>
+    <string name="app_lock_admin_security_title">Näytön suojaus (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Estä kuvakaappaukset ja viimeisimpien sovellusten esikatselu (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Oletuksena päällä. Voidaan poistaa vain admin/dev-tilassa diagnostiikkaa varten; piilottaa sisällön viimeisimmissä sovelluksissa, kun päällä.</string>
 </resources>

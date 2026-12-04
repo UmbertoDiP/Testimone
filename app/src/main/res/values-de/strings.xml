@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Für dieses Konto wurde kein Backup gefunden.</string>
     <string name="cloud_restore_wrong_code">Falscher Wiederherstellungscode.</string>
     <string name="cloud_restore_corrupt">Das Backup ist beschädigt: es wurde nichts geschrieben.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone gesperrt</string>
+    <string name="app_lock_subtitle">Authentifiziere dich mit Biometrie oder der Schicht-PIN, um das Protokoll zu öffnen.</string>
+    <string name="app_lock_prompt_title">Testimone entsperren</string>
+    <string name="app_lock_prompt_subtitle">Fingerabdruck, Gesicht oder Geräte-Anmeldedaten verwenden</string>
+    <string name="app_lock_biometric_action">Mit Biometrie entsperren</string>
+    <string name="app_lock_biometric_unavailable">Biometrie ist auf diesem Gerät nicht verfügbar. Verwende die Schicht-PIN.</string>
+    <string name="app_lock_biometric_fallback_hint">Du kannst unten mit der Schicht-PIN entsperren.</string>
+    <string name="app_lock_pin_section">Schicht-PIN</string>
+    <string name="app_lock_pin_action">Mit PIN entsperren</string>
+    <string name="app_lock_admin_security_title">Bildschirmschutz (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Screenshots und Vorschau in letzten Apps blockieren (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Standardmäßig aktiv. Nur im Admin-/Dev-Modus zur Diagnose deaktivierbar; blendet Inhalte in den letzten Apps aus, wenn aktiv.</string>
 </resources>

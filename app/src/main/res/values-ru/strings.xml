@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Для этого аккаунта копия не найдена.</string>
     <string name="cloud_restore_wrong_code">Неверный код восстановления.</string>
     <string name="cloud_restore_corrupt">Копия повреждена: ничего не записано.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone заблокирован</string>
+    <string name="app_lock_subtitle">Подтвердите личность биометрией или PIN смены, чтобы открыть журнал.</string>
+    <string name="app_lock_prompt_title">Разблокировать Testimone</string>
+    <string name="app_lock_prompt_subtitle">Используйте отпечаток, лицо или данные устройства</string>
+    <string name="app_lock_biometric_action">Разблокировать биометрией</string>
+    <string name="app_lock_biometric_unavailable">Биометрия недоступна на этом устройстве. Используйте PIN смены.</string>
+    <string name="app_lock_biometric_fallback_hint">Ниже можно разблокировать с помощью PIN смены.</string>
+    <string name="app_lock_pin_section">PIN смены</string>
+    <string name="app_lock_pin_action">Разблокировать по PIN</string>
+    <string name="app_lock_admin_security_title">Защита экрана (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Блокировать скриншоты и предпросмотр в недавних приложениях (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Включено по умолчанию. Отключается только в режиме admin/dev для диагностики; скрывает содержимое в недавних приложениях, когда включено.</string>
 </resources>

@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">Ehhez a fiókhoz nem található mentés.</string>
     <string name="cloud_restore_wrong_code">Hibás helyreállítási kód.</string>
     <string name="cloud_restore_corrupt">A mentés sérült: semmi nem íródott ki.</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">A Testimone zárolva</string>
+    <string name="app_lock_subtitle">Hitelesíts biometriával vagy a műszak PIN-kóddal a napló megnyitásához.</string>
+    <string name="app_lock_prompt_title">Testimone feloldása</string>
+    <string name="app_lock_prompt_subtitle">Használj ujjlenyomatot, arcot vagy eszközhitelesítést</string>
+    <string name="app_lock_biometric_action">Feloldás biometriával</string>
+    <string name="app_lock_biometric_unavailable">A biometria nem elérhető ezen az eszközön. Használd a műszak PIN-kódot.</string>
+    <string name="app_lock_biometric_fallback_hint">Alább a műszak PIN-kóddal oldhatod fel.</string>
+    <string name="app_lock_pin_section">Műszak PIN</string>
+    <string name="app_lock_pin_action">Feloldás PIN-kóddal</string>
+    <string name="app_lock_admin_security_title">Képernyővédelem (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Képernyőképek és legutóbbi előnézetek blokkolása (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Alapértelmezés szerint be. Csak admin/dev módban kapcsolható ki diagnosztikához; bekapcsolva elrejti a tartalmat a legutóbbi alkalmazásokban.</string>
 </resources>

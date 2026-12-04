@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">このアカウントのバックアップは見つかりません。</string>
     <string name="cloud_restore_wrong_code">復元コードが違います。</string>
     <string name="cloud_restore_corrupt">バックアップが壊れています: 何も書き込みませんでした。</string>
+
+    <!-- app_lock_i18n -->
+    <string name="app_lock_title">Testimone はロックされています</string>
+    <string name="app_lock_subtitle">生体認証またはシフトPINで認証して記録を開きます。</string>
+    <string name="app_lock_prompt_title">Testimone のロックを解除</string>
+    <string name="app_lock_prompt_subtitle">指紋、顔、または端末の認証情報を使用</string>
+    <string name="app_lock_biometric_action">生体認証で解除</string>
+    <string name="app_lock_biometric_unavailable">この端末では生体認証を利用できません。シフトPINを使用してください。</string>
+    <string name="app_lock_biometric_fallback_hint">下のシフトPINで解除できます。</string>
+    <string name="app_lock_pin_section">シフトPIN</string>
+    <string name="app_lock_pin_action">PINで解除</string>
+    <string name="app_lock_admin_security_title">画面保護 (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">スクリーンショットと最近のアプリのプレビューをブロック (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">既定で有効。診断のため admin/dev モードでのみ無効化できます。有効時は最近のアプリで内容を隠します。</string>
 </resources>
