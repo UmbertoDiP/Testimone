@@ -119,6 +119,17 @@ export const SECTIONS_MAP = {
         },
       },
       {
+        id: 'contacts',
+        title: 'Rubrica',
+        icon: 'users',
+        filters: [
+          { id: 'all', label: 'Tutti' },
+        ],
+        emptyByFilter: {
+          all: 'nessun contatto nel backup',
+        },
+      },
+      {
         id: 'whatsapp',
         title: 'WhatsApp',
         icon: 'message-circle',

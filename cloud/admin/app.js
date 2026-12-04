@@ -75,7 +75,7 @@ let msgState = {
   unlocked: false,
   unlockError: null,
   channel: 'calls',
-  filters: { calls: 'all', whatsapp: 'all' },
+  filters: { calls: 'all', whatsapp: 'all', contacts: 'all' },
   activePlayer: null,
 };
 let msgData = {
@@ -84,6 +84,7 @@ let msgData = {
   noMetadata: false,
   calls: [],
   whatsapp: [],
+  contacts: [],
   manifestFiles: new Map(),
   backupRows: [],
 };
@@ -1210,6 +1211,7 @@ function lockVaultMemory() {
     noMetadata: false,
     calls: [],
     whatsapp: [],
+    contacts: [],
     manifestFiles: new Map(),
     backupRows: [],
   };
@@ -1255,6 +1257,14 @@ function isBackupKind(row, targetKind, prefix) {
 
 // Le righe backup portano il prefisso `m-`/`k-`/`a-`/`f-` davanti al chunk id (contenuto).
 // `openChunk` vuole il chunk id SENZA prefisso: passare l'epoch al suo posto fa fallire l'AEAD.
+function callTypeLabel(type) {
+  const map = {
+    INCOMING: 'in entrata', OUTGOING: 'in uscita', MISSED: 'persa',
+    REJECTED: 'rifiutata', BLOCKED: 'bloccata', VOICEMAIL: 'segreteria', OTHER: 'chiamata',
+  };
+  return map[String(type || '').toUpperCase()] || 'chiamata';
+}
+
 function chunkIdOfRow(row) {
   const id = row && typeof row.id === 'string' ? row.id : '';
   return /^[kmfa]-/.test(id) ? id.slice(2) : id;
@@ -1429,6 +1439,52 @@ async function loadMessagesFromVault(headers) {
     };
   });
 
+  const metaEntryBySuffix = (suffix) => Array.from(manifestMap.values())
+    .find((f) => f && typeof f.path === 'string' && f.path.endsWith(suffix));
+  const loadMetaDoc = async (suffix) => {
+    const e = metaEntryBySuffix(suffix);
+    if (!e) return null;
+    try {
+      const plain = await decryptFile({
+        vmk: msgVmk, epoch: msgEpoch, entry: e,
+        fetchChunkBytes: (cid) => fetchMyBlobBytes(cid, headers),
+      });
+      return JSON.parse(new TextDecoder().decode(plain));
+    } catch (err) {
+      return null;
+    }
+  };
+  const contactsDoc = await loadMetaDoc('contacts.json');
+  const contacts = (contactsDoc && Array.isArray(contactsDoc.contacts) ? contactsDoc.contacts : []).map((c, idx) => ({
+    id: 'contact-' + idx,
+    channel: 'contacts',
+    thread: String((c && c.name) || (c && c.number) || 'Contatto'),
+    sender: String((c && c.number) || ''),
+    body: (c && c.company) ? String(c.company) : '',
+    at: null,
+    mediaKind: MEDIA_KINDS.TEXT,
+    sizeBytes: 0,
+    hasBlob: false,
+  }));
+  const callLogDoc = await loadMetaDoc('calllog.json');
+  const logCalls = (callLogDoc && Array.isArray(callLogDoc.calls) ? callLogDoc.calls : []).map((c, idx) => ({
+    id: 'logcall-' + idx,
+    channel: 'calls',
+    thread: String((c && c.name) || (c && c.number) || 'Chiamata'),
+    sender: String((c && c.number) || ''),
+    body: callTypeLabel(c && c.type),
+    at: (c && c.atEpochMs) ? Number(c.atEpochMs) : null,
+    durationMs: (c && c.durationSec) ? Number(c.durationSec) * 1000 : null,
+    mediaKind: MEDIA_KINDS.TEXT,
+    sizeBytes: 0,
+    hasBlob: false,
+  }));
+  const seenCalls = new Set(calls.map((c) => String(c.thread) + '|' + String(c.at)));
+  for (const lc of logCalls) {
+    const k = String(lc.thread) + '|' + String(lc.at);
+    if (!seenCalls.has(k)) { seenCalls.add(k); calls.push(lc); }
+  }
+
   msgData = {
     ...msgData,
     loading: false,
@@ -1436,6 +1492,7 @@ async function loadMessagesFromVault(headers) {
     noMetadata: !metaRow && !metaManifestEntry,
     calls,
     whatsapp,
+    contacts,
   };
 }
 

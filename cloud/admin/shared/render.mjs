@@ -3226,7 +3226,8 @@ export function messagesDynamicHtml(data, map = SECTIONS_MAP, state = {}) {
 
   const callsList = Array.isArray(d.calls) ? d.calls : [];
   const waList = Array.isArray(d.whatsapp) ? d.whatsapp : [];
-  const byChannel = { calls: callsList, whatsapp: waList };
+  const contactsList = Array.isArray(d.contacts) ? d.contacts : [];
+  const byChannel = { calls: callsList, whatsapp: waList, contacts: contactsList };
 
   const channelTabs = `<div class="msg-channels" role="tablist" aria-label="Canali">`
     + channels.map((c) => {
