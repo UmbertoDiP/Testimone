@@ -1101,6 +1101,8 @@ export default {
       const r = await myExport(env, gate.subject, {
         from: url.searchParams.get('from'),
         to: url.searchParams.get('to'),
+        source: url.searchParams.get('source'),
+        type: url.searchParams.get('type'),
       }, maskEmail);
       if (!r.ok) return fail(r.status, r.code, r.reason);
       return new Response(request.method === 'HEAD' ? null : r.raw, { status: r.status, headers: r.headers });
@@ -1141,6 +1143,8 @@ export default {
       const r = await panelExport(env, {
         from: url.searchParams.get('from'),
         to: url.searchParams.get('to'),
+        source: url.searchParams.get('source'),
+        type: url.searchParams.get('type'),
       }, maskEmail);
       if (!r.ok) return fail(r.status, r.code, r.reason);
       return new Response(request.method === 'HEAD' ? null : r.raw, { status: r.status, headers: r.headers });

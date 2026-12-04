@@ -51,7 +51,7 @@ let panelStarted = false;
 // STATO DEL CALENDARIO (persistente tra i refresh): mese visualizzato (`YYYY-MM`), giorno selezionato
 // (`YYYY-MM-DD`) e tipi attivi nei filtri. `null` = default (mese corrente, nessuna selezione, tutti).
 // I dati arrivano dallo snapshot composto (`tracking` + `backups`), mai da una seconda fonte.
-let calState = { month: null, selected: null, types: null };
+let calState = { month: null, selected: null, types: null, exportSource: 'all', exportType: 'all' };
 let calData = { days: [], backups: [] };
 
 // STATO MESSAGGI E CHIAMATE (T7-TER): chiave VMK solo in RAM (mai localStorage/IndexedDB),
@@ -566,11 +566,99 @@ function downloadBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+function parseZipStoreEntries(buf) {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const dec = new TextDecoder();
+  const entries = [];
+  let offset = 0;
+  while (offset + 30 <= bytes.length) {
+    const sig = view.getUint32(offset, true);
+    if (sig !== 0x04034b50) break;
+    const method = view.getUint16(offset + 8, true);
+    const compSize = view.getUint32(offset + 18, true);
+    const nameLen = view.getUint16(offset + 26, true);
+    const extraLen = view.getUint16(offset + 28, true);
+    const nameStart = offset + 30;
+    const dataStart = nameStart + nameLen + extraLen;
+    const dataEnd = dataStart + compSize;
+    if (dataEnd > bytes.length) break;
+    const name = dec.decode(bytes.subarray(nameStart, nameStart + nameLen));
+    const data = bytes.subarray(dataStart, dataEnd);
+    entries.push({ name, method, data });
+    offset = dataEnd;
+  }
+  return entries;
+}
+
+async function sha256Hex(bytes) {
+  if (!globalThis.crypto || !globalThis.crypto.subtle) return null;
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function verifyExportZip(arrayBuffer) {
+  const entries = parseZipStoreEntries(arrayBuffer);
+  const manifestEntry = entries.find((e) => e.name === 'manifest.json');
+  if (!manifestEntry) {
+    return { ok: false, reason: 'manifest.json assente nello ZIP' };
+  }
+  let manifest;
+  try {
+    manifest = JSON.parse(new TextDecoder().decode(manifestEntry.data));
+  } catch {
+    return { ok: false, reason: 'manifest.json non decodificabile' };
+  }
+  const declared = Array.isArray(manifest.entries) ? manifest.entries : [];
+  const dataEntries = entries.filter((e) => e.name !== 'manifest.json');
+  const byName = new Map(dataEntries.map((e) => [e.name, e.data]));
+  const present = declared.filter((d) => d && d.file);
+  const missingCount = declared.filter((d) => d && d.status === 'missing').length;
+  const skippedCount = declared.filter((d) => d && d.status === 'skipped_over_limit').length;
+
+  let verified = 0;
+  let mismatches = 0;
+  for (const item of present) {
+    const fileBytes = byName.get(item.file);
+    if (!fileBytes) {
+      mismatches++;
+      continue;
+    }
+    if (item.sha256 && /^[0-9a-f]{64}$/i.test(item.sha256)) {
+      const actual = await sha256Hex(fileBytes);
+      if (actual && actual.toLowerCase() !== String(item.sha256).toLowerCase()) {
+        mismatches++;
+        continue;
+      }
+    }
+    verified++;
+  }
+  const extraFiles = dataEntries.filter((e) => !present.some((p) => p.file === e.name)).length;
+  return {
+    ok: mismatches === 0 && extraFiles === 0 && verified === present.length,
+    declaredTotal: declared.length,
+    presentCount: present.length,
+    verifiedCount: verified,
+    missingCount,
+    skippedCount,
+    mismatches,
+    extraFiles,
+    filter: manifest.filter || { source: 'all', type: 'all' },
+  };
+}
+
 async function runCalExport() {
   const out = document.querySelector('[data-cal-out]');
   const freqEl = document.querySelector('[data-cal-freq]');
+  const srcEl = document.querySelector('[data-cal-export-source]');
+  const typeEl = document.querySelector('[data-cal-export-type]');
   const btn = document.querySelector('[data-cal-export]');
   const freq = freqEl ? freqEl.value : 'month';
+  const source = srcEl ? srcEl.value : (calState.exportSource || 'all');
+  const type = typeEl ? typeEl.value : (calState.exportType || 'all');
+  calState.exportSource = source;
+  calState.exportType = type;
+
   let range = null;
   if (freq === 'interval') {
     const fromEl = document.querySelector('[data-cal-from]');
@@ -595,8 +683,13 @@ async function runCalExport() {
   if (out) out.textContent = 'preparo l archivio...';
   if (btn) btn.disabled = true;
   try {
-    const res = await fetch(API_ORIGIN + '/api/export?from=' + encodeURIComponent(range.from)
-      + '&to=' + encodeURIComponent(range.to), {
+    const qs = new URLSearchParams({
+      from: range.from,
+      to: range.to,
+      source,
+      type,
+    });
+    const res = await fetch(API_ORIGIN + '/api/export?' + qs.toString(), {
       headers: session ? { authorization: 'Bearer ' + session } : {},
       cache: 'no-store',
     });
@@ -606,11 +699,23 @@ async function runCalExport() {
       if (out) out.textContent = 'esportazione non riuscita: ' + why;
       return;
     }
-    const blob = await res.blob();
-    const name = 'testimone-backup-' + range.from + '_' + range.to + '.zip';
+    const buf = await res.arrayBuffer();
+    const check = await verifyExportZip(buf);
+    const blob = new Blob([buf], { type: 'application/zip' });
+    const suffix = (source === 'all' && type === 'all') ? '' : ('-' + source + '-' + type);
+    const name = 'testimone-backup-' + range.from + '_' + range.to + suffix + '.zip';
     downloadBlob(blob, name);
-    if (out) out.textContent = 'archivio pronto: ' + range.from + ' -> ' + range.to
-      + ' (' + Math.max(1, Math.round(blob.size / 1024)) + ' KB)';
+    const kb = Math.max(1, Math.round(blob.size / 1024));
+    if (out) {
+      if (check.ok) {
+        out.textContent = 'archivio pronto: ' + range.from + ' -> ' + range.to
+          + ' (' + kb + ' KB, ' + check.verifiedCount + '/' + check.declaredTotal + ' file SHA-256 ok'
+          + (check.missingCount ? ', ' + check.missingCount + ' mancanti' : '') + ')';
+      } else {
+        out.textContent = 'archivio scaricato con avviso verifica: '
+          + (check.reason || ('mismatch=' + check.mismatches + ', extra=' + check.extraFiles));
+      }
+    }
   } catch (e) {
     if (out) out.textContent = 'rete: ' + String((e && e.message) || e);
   } finally {
@@ -692,6 +797,10 @@ function wireCalendar() {
     if (t.matches('[data-cal-freq]')) {
       const iv = document.querySelector('[data-cal-interval]');
       if (iv) iv.hidden = t.value !== 'interval';
+    } else if (t.matches('[data-cal-export-source]')) {
+      calState.exportSource = t.value || 'all';
+    } else if (t.matches('[data-cal-export-type]')) {
+      calState.exportType = t.value || 'all';
     }
   });
   document.addEventListener('keydown', (e) => {

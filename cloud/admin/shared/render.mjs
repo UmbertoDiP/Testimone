@@ -2863,6 +2863,28 @@ export function calendarDynamicHtml(data, map = SECTIONS_MAP, state = {}, now = 
   const freq = (view.frequencies || []).map((f) => `<option value="${esc(f.id)}"`
     + `${f.id === (view.defaultFreq || 'month') ? ' selected' : ''}>${esc(f.label || f.id)}</option>`).join('');
 
+  const exportSources = Array.isArray(view.exportSources) && view.exportSources.length
+    ? view.exportSources
+    : [
+      { id: 'all', label: 'Tutte le fonti' },
+      { id: 'calls', label: 'Chiamate' },
+      { id: 'whatsapp', label: 'WhatsApp' },
+    ];
+  const exportTypes = Array.isArray(view.exportTypes) && view.exportTypes.length
+    ? view.exportTypes
+    : [
+      { id: 'all', label: 'Tutti i tipi' },
+      { id: 'text', label: 'Testo' },
+      { id: 'audio', label: 'Audio' },
+      { id: 'video', label: 'Video' },
+      { id: 'image', label: 'Immagini' },
+      { id: 'document', label: 'Documenti' },
+    ];
+  const selectedExportSource = (state && typeof state.exportSource === 'string') ? state.exportSource : 'all';
+  const selectedExportType = (state && typeof state.exportType === 'string') ? state.exportType : 'all';
+  const sourceOpts = exportSources.map((s) => `<option value="${esc(s.id)}"${s.id === selectedExportSource ? ' selected' : ''}>${esc(s.label || s.id)}</option>`).join('');
+  const typeOpts = exportTypes.map((t) => `<option value="${esc(t.id)}"${t.id === selectedExportType ? ' selected' : ''}>${esc(t.label || t.id)}</option>`).join('');
+
   const toolbar = `<div class="caltoolbar" role="toolbar" aria-label="${esc(labels.title || 'Calendario')}">
     <div class="calnav">
       <button type="button" class="iconbtn" data-cal-nav="prev" aria-label="${esc(labels.prev || 'Mese precedente')}"
@@ -2880,6 +2902,10 @@ export function calendarDynamicHtml(data, map = SECTIONS_MAP, state = {}, now = 
     <div class="calexport">
       <label class="calfreqlabel">${esc(labels.exportLabel || 'Esporta periodo')}
         <select data-cal-freq aria-label="${esc(labels.exportLabel || 'Esporta periodo')}">${freq}</select></label>
+      <label class="calsourcelabel">${esc(labels.exportSourceLabel || 'Fonte')}
+        <select data-cal-export-source aria-label="${esc(labels.exportSourceLabel || 'Fonte')}">${sourceOpts}</select></label>
+      <label class="caltypelabel">${esc(labels.exportTypeLabel || 'Tipo')}
+        <select data-cal-export-type aria-label="${esc(labels.exportTypeLabel || 'Tipo')}">${typeOpts}</select></label>
       <span class="calinterval" data-cal-interval hidden>
         <label>${esc(labels.fromLabel || 'Dal')}<input type="date" data-cal-from aria-label="${esc(labels.fromLabel || 'Dal')}"></label>
         <label>${esc(labels.toLabel || 'Al')}<input type="date" data-cal-to aria-label="${esc(labels.toLabel || 'Al')}"></label>

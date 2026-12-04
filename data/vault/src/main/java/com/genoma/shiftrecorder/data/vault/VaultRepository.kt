@@ -122,12 +122,28 @@ class VaultRepository(
     /** Registrazioni di una finestra temporale (giorno o mese), dal piu' recente. */
     suspend fun between(fromMs: Long, toMs: Long): List<RecordingEntity> = dao.between(fromMs, toMs)
 
-    suspend fun export(includeAudio: Boolean = true): File = withContext(Dispatchers.IO) {
-        val records = dao.all()
+    suspend fun export(
+        includeAudio: Boolean = true,
+        source: String? = null,
+        type: String? = null,
+    ): File = withContext(Dispatchers.IO) {
+        val filter = ExportFilter(
+            source = ExportSourceFilter.parse(source),
+            type = ExportContentTypeFilter.parse(type),
+        )
+        val records = if (filter.allowsCalls()) dao.all() else emptyList()
+        val messages = if (filter.allowsWhatsApp()) {
+            messageDao.betweenByKind("WHATSAPP", Long.MIN_VALUE, Long.MAX_VALUE).filter { filter.matchesMessage(it) }
+        } else {
+            emptyList()
+        }
         ExportPackager.export(
             records = records,
             outputDir = File(appContext.cacheDir, "exports"),
             includeAudio = includeAudio,
+            messages = messages,
+            batches = if (messages.isEmpty()) emptyList() else messageDao.batches(),
+            filter = filter,
         )
     }
 
@@ -143,7 +159,13 @@ class VaultRepository(
         includeJson: Boolean = true,
         includeManifest: Boolean = true,
         messages: List<MessageEntity> = emptyList(),
+        source: String? = null,
+        type: String? = null,
     ): File = withContext(Dispatchers.IO) {
+        val filter = ExportFilter(
+            source = ExportSourceFilter.parse(source),
+            type = ExportContentTypeFilter.parse(type),
+        )
         ExportPackager.export(
             records = records,
             outputDir = File(appContext.cacheDir, "exports"),
@@ -154,28 +176,42 @@ class VaultRepository(
             includeManifest = includeManifest,
             messages = messages,
             batches = if (messages.isEmpty()) emptyList() else messageDao.batches(),
+            filter = filter,
         )
     }
 
     /**
      * Export di un intervallo [fromMs, toMs] dal calendario: raccoglie registrazioni e messaggi del
-     * periodo e include sempre il manifest SHA-256. Null se il periodo e' vuoto: nessun file inutile.
+     * periodo filtrati per fonte (calls/whatsapp/all) e tipo (text/audio/video/image/document/all)
+     * e include sempre il manifest SHA-256. Null se il periodo filtrato e' vuoto.
      */
     suspend fun exportRange(
         fromMs: Long,
         toMs: Long,
         baseName: String,
         includeAudio: Boolean = true,
+        source: String? = null,
+        type: String? = null,
     ): File? = withContext(Dispatchers.IO) {
         if (toMs < fromMs) return@withContext null
-        val records = dao.between(fromMs, toMs)
-        val rangeMessages = messageDao.between(fromMs, toMs)
+        val filter = ExportFilter(
+            source = ExportSourceFilter.parse(source),
+            type = ExportContentTypeFilter.parse(type),
+        )
+        val records = if (filter.allowsCalls()) dao.between(fromMs, toMs) else emptyList()
+        val rangeMessages = if (filter.allowsWhatsApp()) {
+            messageDao.betweenByKind("WHATSAPP", fromMs, toMs).filter { filter.matchesMessage(it) }
+        } else {
+            emptyList()
+        }
         if (records.isEmpty() && rangeMessages.isEmpty()) return@withContext null
         exportSelection(
             records = records,
             baseName = baseName,
             includeAudio = includeAudio,
             messages = rangeMessages,
+            source = filter.source.wireValue,
+            type = filter.type.wireValue,
         )
     }
 

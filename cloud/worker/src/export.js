@@ -2,7 +2,9 @@
 // SHA-256. Questo modulo non decifra nulla: i byte restano ciphertext (zero-knowledge, regole 36/39/94).
 //
 // Perche' esiste: la toolbar del calendario ha "Esporta periodo" (giorno/settimana/mese/anno/
-// intervallo). Il pannello chiama `GET /api/export?from&to` (admin) e riceve l'archivio.
+// intervallo) con filtri opzionali per fonte (`source`: all|calls|whatsapp) e tipo (`type`:
+// all|text|audio|video|image|document). Il pannello chiama `GET /api/export?from&to&source&type`
+// (oppure `/api/my/export?from&to&source&type`) senza duplicare endpoint.
 //
 // ZIP "store": nessuna dipendenza, nessun livello di compressione (i ciphertext sono gia' casuali e non
 // comprimibili). CRC32 obbligatorio per contratto ZIP; SHA-256 nel manifest preso dal metadato D1
@@ -10,6 +12,141 @@
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DEFAULT_MAX_BYTES = 64 * 1024 * 1024;
+
+export const VALID_SOURCES = new Set(['all', 'calls', 'whatsapp']);
+export const VALID_TYPES = new Set(['all', 'text', 'audio', 'video', 'image', 'document']);
+
+const SOURCE_ALIASES = {
+  '': 'all',
+  all: 'all',
+  tutti: 'all',
+  tutte: 'all',
+  calls: 'calls',
+  call: 'calls',
+  chiamate: 'calls',
+  chiamata: 'calls',
+  voce: 'calls',
+  whatsapp: 'whatsapp',
+  wa: 'whatsapp',
+  chat: 'whatsapp',
+};
+
+const TYPE_ALIASES = {
+  '': 'all',
+  all: 'all',
+  tutti: 'all',
+  tutte: 'all',
+  text: 'text',
+  testo: 'text',
+  txt: 'text',
+  audio: 'audio',
+  voce: 'audio',
+  video: 'video',
+  image: 'image',
+  images: 'image',
+  immagine: 'image',
+  immagini: 'image',
+  foto: 'image',
+  photo: 'image',
+  document: 'document',
+  documents: 'document',
+  documento: 'document',
+  documenti: 'document',
+  doc: 'document',
+  file: 'document',
+};
+
+export function normalizeExportFilter({ source = null, type = null } = {}) {
+  const sRaw = source == null ? '' : String(source).trim().toLowerCase();
+  const tRaw = type == null ? '' : String(type).trim().toLowerCase();
+  const normSource = Object.prototype.hasOwnProperty.call(SOURCE_ALIASES, sRaw) ? SOURCE_ALIASES[sRaw] : null;
+  const normType = Object.prototype.hasOwnProperty.call(TYPE_ALIASES, tRaw) ? TYPE_ALIASES[tRaw] : null;
+  if (!normSource) {
+    return { ok: false, code: 'invalid_source', reason: 'source non valido: usa all, calls o whatsapp' };
+  }
+  if (!normType) {
+    return { ok: false, code: 'invalid_type', reason: 'type non valido: usa all, text, audio, video, image o document' };
+  }
+  return { ok: true, source: normSource, type: normType };
+}
+
+function classifyRowMediaKind(row) {
+  const mk = row && row.media_kind != null ? String(row.media_kind).trim().toLowerCase() : '';
+  if (mk && VALID_TYPES.has(mk) && mk !== 'all') return mk;
+  const mime = row && row.media_mime != null ? String(row.media_mime).trim().toLowerCase() : '';
+  if (mime.startsWith('audio/')) return 'audio';
+  if (mime.startsWith('video/')) return 'video';
+  if (mime.startsWith('image/')) return 'image';
+  if (mime.startsWith('text/')) return 'text';
+  if (mime.startsWith('application/')) return 'document';
+  const hint = String((row && (row.r2_key || row.path || row.file || row.id)) || '')
+    .replace(/\.enc$/i, '')
+    .toLowerCase();
+  const extMatch = /\.([a-z0-9]{1,8})(?:$|\?)/.exec(hint);
+  const ext = extMatch ? extMatch[1] : '';
+  if (['opus', 'ogg', 'm4a', 'mp3', 'aac', 'wav', 'amr', '3ga', 'flac'].includes(ext)) return 'audio';
+  if (['mp4', '3gp', 'mov', 'mkv', 'webm', 'avi'].includes(ext)) return 'video';
+  if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif', 'bmp'].includes(ext)) return 'image';
+  if (['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', 'rtf', 'odt', 'ods', 'zip', 'rar', '7z'].includes(ext)) return 'document';
+  if (hint.includes('messages.json') || hint.includes('messages.csv')) return 'text';
+  const id = String((row && row.id) || '');
+  const kind = String((row && row.kind) || '').toLowerCase();
+  if (kind === 'audio' || id.startsWith('a-')) return 'audio';
+  if (kind === 'metadata' || id.startsWith('msg-')) return 'text';
+  return null;
+}
+
+function classifyRowSource(row) {
+  const src = row && row.source != null ? String(row.source).trim().toLowerCase() : '';
+  if (src === 'calls' || src === 'whatsapp') return src;
+  const id = String((row && row.id) || '');
+  const kind = String((row && row.kind) || '').toLowerCase();
+  const path = String((row && (row.r2_key || row.path)) || '').toLowerCase();
+  if (kind === 'audio' || id.startsWith('a-') || path.startsWith('audio/')) return 'calls';
+  if (kind === 'metadata' || kind === 'media' || kind === 'file' || id.startsWith('f-') || id.startsWith('msg-') || path.includes('messages')) {
+    return 'whatsapp';
+  }
+  return null;
+}
+
+export function matchesExportFilter(row, filter) {
+  if (!filter || (filter.source === 'all' && filter.type === 'all')) return true;
+  const rowSource = classifyRowSource(row);
+  const rowType = classifyRowMediaKind(row);
+
+  if (filter.source === 'calls') {
+    if (rowSource === 'whatsapp') return false;
+    if (filter.type !== 'all' && filter.type !== 'audio') return false;
+    if (rowType && rowType !== 'audio') return false;
+    return true;
+  }
+
+  if (filter.source === 'whatsapp') {
+    if (rowSource === 'calls') return false;
+    if (filter.type !== 'all') {
+      if (filter.type === 'text') {
+        if (rowType && rowType !== 'text') return false;
+      } else {
+        if (rowType !== filter.type) return false;
+      }
+    }
+    return true;
+  }
+
+  // source === 'all' && filter.type !== 'all'
+  if (filter.type === 'text') {
+    if (rowSource === 'calls') return false;
+    if (rowType && rowType !== 'text') return false;
+    return true;
+  }
+  if (filter.type === 'audio') {
+    if (rowSource === 'calls') return !rowType || rowType === 'audio';
+    return rowType === 'audio';
+  }
+  // video / image / document: solo contenuti di tipo corrispondente (esclude chiamate audio)
+  if (rowSource === 'calls') return false;
+  return rowType === filter.type;
+}
 
 function isValidDay(day) {
   if (typeof day !== 'string' || !DAY_RE.test(day)) return false;
@@ -147,14 +284,18 @@ function defaultMask(v) {
  * manifest (`status: 'missing'`) invece di far fallire tutto l'archivio.
  * @returns {{ok:true, status:number, raw:Uint8Array, headers:object} | {ok:false, status:number, code:string, reason:string}}
  */
-export async function myExport(env = {}, accountId, { from, to } = {}, mask = defaultMask) {
+export async function myExport(env = {}, accountId, { from, to, source = null, type = null } = {}, mask = defaultMask) {
   if (!accountId) {
     return { ok: false, status: 401, code: 'missing_account', reason: 'account assente' };
   }
-  return panelExport(env, { from, to, accountId }, mask);
+  return panelExport(env, { from, to, accountId, source, type }, mask);
 }
 
-export async function panelExport(env = {}, { from, to, accountId = null } = {}, mask = defaultMask) {
+export async function panelExport(
+  env = {},
+  { from, to, accountId = null, source = null, type = null } = {},
+  mask = defaultMask,
+) {
   if (!env.DB || typeof env.DB.prepare !== 'function') {
     return { ok: false, status: 503, code: 'db_missing', reason: 'binding D1 assente' };
   }
@@ -165,6 +306,10 @@ export async function panelExport(env = {}, { from, to, accountId = null } = {},
   const b = String(to == null ? '' : to);
   if (!isValidDay(a) || !isValidDay(b) || a > b) {
     return { ok: false, status: 400, code: 'invalid_range', reason: 'servono from/to YYYY-MM-DD con from <= to' };
+  }
+  const norm = normalizeExportFilter({ source, type });
+  if (!norm.ok) {
+    return { ok: false, status: 400, code: norm.code, reason: norm.reason };
   }
   const maxBytes = Number(env.EXPORT_MAX_BYTES) > 0 ? Number(env.EXPORT_MAX_BYTES) : DEFAULT_MAX_BYTES;
 
@@ -186,18 +331,23 @@ export async function panelExport(env = {}, { from, to, accountId = null } = {},
     return { ok: false, status: 502, code: 'export_query_failed', reason: String((e && e.message) || e) };
   }
 
+  const filteredRows = rows.filter((r) => matchesExportFilter(r, norm));
+
   const files = [];
   const manifest = [];
   let total = 0;
-  for (const r of rows) {
+  for (const r of filteredRows) {
     const id = String(r.id || '');
     const key = r.r2_key ? String(r.r2_key) : ('backups/' + String(r.account_id || '') + '/' + id + '.bin');
     const bytes = Number(r.bytes) || 0;
+    const rowSource = classifyRowSource(r) || (norm.source !== 'all' ? norm.source : null);
+    const rowType = classifyRowMediaKind(r) || (norm.type !== 'all' ? norm.type : null);
     // Tetto: un archivio enorme non deve saturare memoria/durata del Worker. Si tronca e lo si DICE.
     if (total + bytes > maxBytes) {
       manifest.push({
         id, account: mask(r.email), created_at: r.created_at || null, bytes,
         sha256: r.sha256 || null, cipher: r.cipher || 'AES-256-GCM',
+        source: rowSource, type: rowType,
         file: null, status: 'skipped_over_limit',
       });
       continue;
@@ -209,6 +359,7 @@ export async function panelExport(env = {}, { from, to, accountId = null } = {},
       manifest.push({
         id, account: mask(r.email), created_at: r.created_at || null, bytes,
         sha256: r.sha256 || null, cipher: r.cipher || 'AES-256-GCM',
+        source: rowSource, type: rowType,
         file: null, status: 'missing',
       });
       continue;
@@ -223,6 +374,8 @@ export async function panelExport(env = {}, { from, to, accountId = null } = {},
       bytes: data.length,
       sha256: r.sha256 || null,
       cipher: r.cipher || 'AES-256-GCM',
+      source: rowSource,
+      type: rowType,
       file,
       status: r.status || 'unknown',
     });
@@ -232,6 +385,10 @@ export async function panelExport(env = {}, { from, to, accountId = null } = {},
     product: 'testimone',
     from: a,
     to: b,
+    filter: {
+      source: norm.source,
+      type: norm.type,
+    },
     generatedAt: new Date().toISOString(),
     encryption: 'AES-256-GCM lato client: il server conserva solo il ciphertext (zero-knowledge)',
     note: 'la decifratura resta nell app con il codice di recupero; il pannello non legge i backup',
@@ -241,6 +398,9 @@ export async function panelExport(env = {}, { from, to, accountId = null } = {},
   };
   files.push({ name: 'manifest.json', data: new TextEncoder().encode(JSON.stringify(doc, null, 2)) });
 
+  const filterSuffix = (norm.source === 'all' && norm.type === 'all')
+    ? ''
+    : `-${norm.source}-${norm.type}`;
   const raw = zipStore(files, new Date());
   return {
     ok: true,
@@ -248,7 +408,7 @@ export async function panelExport(env = {}, { from, to, accountId = null } = {},
     raw,
     headers: {
       'content-type': 'application/zip',
-      'content-disposition': `attachment; filename="testimone-backup-${a}_${b}.zip"`,
+      'content-disposition': `attachment; filename="testimone-backup-${a}_${b}${filterSuffix}.zip"`,
       'cache-control': 'no-store',
       'access-control-allow-origin': '*',
       'access-control-allow-headers': 'authorization,content-type',

@@ -12,8 +12,85 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
+ * Filtri espliciti per l'export forense per fonte e tipo contenuto.
+ * Nessuna conversione: solo selezione coerente di metadati e file originali.
+ */
+enum class ExportSourceFilter(val wireValue: String) {
+    ALL("all"),
+    CALLS("calls"),
+    WHATSAPP("whatsapp"),
+    ;
+
+    companion object {
+        fun parse(raw: String?): ExportSourceFilter {
+            val v = raw?.trim()?.lowercase(Locale.ROOT) ?: return ALL
+            return when (v) {
+                "", "all", "tutti", "tutte" -> ALL
+                "calls", "call", "chiamate", "chiamata", "voce" -> CALLS
+                "whatsapp", "wa", "chat" -> WHATSAPP
+                else -> throw IllegalArgumentException("Filtro source non valido: $raw")
+            }
+        }
+    }
+}
+
+enum class ExportContentTypeFilter(val wireValue: String) {
+    ALL("all"),
+    TEXT("text"),
+    AUDIO("audio"),
+    VIDEO("video"),
+    IMAGE("image"),
+    DOCUMENT("document"),
+    ;
+
+    companion object {
+        fun parse(raw: String?): ExportContentTypeFilter {
+            val v = raw?.trim()?.lowercase(Locale.ROOT) ?: return ALL
+            return when (v) {
+                "", "all", "tutti", "tutte" -> ALL
+                "text", "testo", "txt" -> TEXT
+                "audio", "voce" -> AUDIO
+                "video" -> VIDEO
+                "image", "images", "immagine", "immagini", "foto", "photo" -> IMAGE
+                "document", "documents", "documento", "documenti", "doc", "file" -> DOCUMENT
+                else -> throw IllegalArgumentException("Filtro type non valido: $raw")
+            }
+        }
+    }
+}
+
+data class ExportFilter(
+    val source: ExportSourceFilter = ExportSourceFilter.ALL,
+    val type: ExportContentTypeFilter = ExportContentTypeFilter.ALL,
+) {
+    val isDefault: Boolean
+        get() = source == ExportSourceFilter.ALL && type == ExportContentTypeFilter.ALL
+
+    fun allowsCalls(): Boolean =
+        (source == ExportSourceFilter.ALL || source == ExportSourceFilter.CALLS) &&
+            (type == ExportContentTypeFilter.ALL || type == ExportContentTypeFilter.AUDIO)
+
+    fun allowsWhatsApp(): Boolean =
+        source == ExportSourceFilter.ALL || source == ExportSourceFilter.WHATSAPP
+
+    fun matchesMessage(message: MessageEntity): Boolean {
+        if (!allowsWhatsApp()) return false
+        if (!message.kind.equals("WHATSAPP", ignoreCase = true)) return false
+        if (type == ExportContentTypeFilter.ALL) return true
+        return message.effectiveMediaKind == type.wireValue
+    }
+
+    fun includesMediaFiles(): Boolean =
+        type != ExportContentTypeFilter.TEXT
+
+    companion object {
+        val DEFAULT_FILTER: ExportFilter = ExportFilter()
+    }
+}
+
+/**
  * Export del vault verso un archivio ZIP autosufficiente:
- * CSV (foglio di calcolo), JSON (integrazione), manifest con gli hash e audio.
+ * CSV (foglio di calcolo), JSON (integrazione), manifest con gli hash e audio/media originali.
  */
 object ExportPackager {
 
@@ -27,44 +104,61 @@ object ExportPackager {
         includeManifest: Boolean = true,
         messages: List<MessageEntity> = emptyList(),
         batches: List<ImportBatchEntity> = emptyList(),
+        filter: ExportFilter = ExportFilter.DEFAULT_FILTER,
     ): File {
         outputDir.mkdirs()
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         val prefix = baseName?.let { ArchiveNaming.sanitize(it) } ?: "shift-vault-$stamp"
-        // Due export nello stesso secondo non devono sovrascriversi: il primo archivio
-        // puo' essere ancora aperto da chi lo condivide.
         var zipFile = File(outputDir, "$prefix.zip")
         var suffix = 1
         while (zipFile.exists()) {
             zipFile = File(outputDir, "$prefix-${suffix++}.zip")
         }
 
-        ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { zip ->
-            if (includeCsv) putText(zip, "recordings.csv", csv(records))
-            if (includeJson) putText(zip, "recordings.json", json(records))
-            if (messages.isNotEmpty()) {
-                if (includeCsv) putText(zip, "messages.csv", messagesCsv(messages))
-                if (includeJson) putText(zip, "messages.json", messagesJson(messages))
-            }
-            if (includeManifest) putText(zip, "manifest.json", manifest(records, includeAudio, messages, batches))
+        val filteredRecords = if (filter.allowsCalls()) records else emptyList()
+        val filteredMessages = messages.filter { filter.matchesMessage(it) }
+        val usedBatchIds = filteredMessages.map { it.importId }.toSet()
+        val filteredBatches = if (filteredMessages.isEmpty()) {
+            emptyList()
+        } else {
+            batches.filter { it.id in usedBatchIds }
+        }
+        val packMedia = includeAudio && filter.includesMediaFiles()
 
-            if (includeAudio) {
-                records.forEach { record ->
+        ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { zip ->
+            if (filteredRecords.isNotEmpty() || filter.isDefault) {
+                if (includeCsv) putText(zip, "recordings.csv", csv(filteredRecords))
+                if (includeJson) putText(zip, "recordings.json", json(filteredRecords))
+            }
+            if (filteredMessages.isNotEmpty()) {
+                if (includeCsv) putText(zip, "messages.csv", messagesCsv(filteredMessages))
+                if (includeJson) putText(zip, "messages.json", messagesJson(filteredMessages))
+            }
+            if (includeManifest) {
+                putText(
+                    zip,
+                    "manifest.json",
+                    manifest(
+                        records = filteredRecords,
+                        includeAudio = packMedia,
+                        messages = filteredMessages,
+                        batches = filteredBatches,
+                        filter = filter,
+                    ),
+                )
+            }
+
+            if (packMedia) {
+                filteredRecords.forEach { record ->
                     val audio = File(record.filePath)
                     if (!audio.exists() || !audio.isFile) return@forEach
-                    val entryName = "audio/" + buildString {
-                        append(record.sessionId)
-                        append("-s").append(record.segmentIndex + 1)
-                        append("-").append(audio.name)
-                    }
+                    val entryName = recordEntryName(record, audio)
                     zip.putNextEntry(ZipEntry(entryName))
                     audio.inputStream().buffered().use { it.copyTo(zip) }
                     zip.closeEntry()
                 }
-                // I media dei messaggi importati (foto, audio WhatsApp) viaggiano con l'archivio:
-                // un manifesto che non li dichiara non sarebbe verificabile.
                 val packed = HashSet<String>()
-                messages.forEach { msg ->
+                filteredMessages.forEach { msg ->
                     val path = msg.mediaPath ?: return@forEach
                     val mediaFile = File(path)
                     if (!mediaFile.exists() || !mediaFile.isFile) return@forEach
@@ -78,6 +172,13 @@ object ExportPackager {
         }
         return zipFile
     }
+
+    private fun recordEntryName(record: RecordingEntity, audio: File): String =
+        "audio/" + buildString {
+            append(record.sessionId)
+            append("-s").append(record.segmentIndex + 1)
+            append("-").append(audio.name)
+        }
 
     /** Nome stabile e univoco per un media dentro lo ZIP. */
     private fun mediaEntryName(msg: MessageEntity, file: File): String =
@@ -175,6 +276,7 @@ object ExportPackager {
         messages.forEach { message ->
             root.put(
                 JSONObject().apply {
+                    put("id", message.id)
                     put("kind", message.kind)
                     put("thread", message.threadTitle)
                     put("sender", message.sender ?: JSONObject.NULL)
@@ -183,7 +285,7 @@ object ExportPackager {
                     put("body", message.body)
                     put("media", message.media)
                     put("media_name", message.mediaName ?: JSONObject.NULL)
-                    put("media_kind", message.mediaKind ?: JSONObject.NULL)
+                    put("media_kind", message.effectiveMediaKind)
                     put("media_mime", message.mediaMime ?: JSONObject.NULL)
                     put("media_sha256", message.mediaSha256 ?: JSONObject.NULL)
                     put("labels", JSONArray(message.labelList))
@@ -199,6 +301,7 @@ object ExportPackager {
         includeAudio: Boolean,
         messages: List<MessageEntity> = emptyList(),
         batches: List<ImportBatchEntity> = emptyList(),
+        filter: ExportFilter = ExportFilter.DEFAULT_FILTER,
     ): String {
         // Il manifest dichiara solo cio' che parte davvero nell'archivio: un file assente
         // non deve comparire con un hash che non e' verificabile. (SR-05)
@@ -206,30 +309,49 @@ object ExportPackager {
         root.put("schema", "shiftrecorder.manifest.v1")
         root.put("generated_at", isoDateTime(System.currentTimeMillis()))
         root.put("audio_included", includeAudio)
+        root.put(
+            "filter",
+            JSONObject().apply {
+                put("source", filter.source.wireValue)
+                put("type", filter.type.wireValue)
+            },
+        )
         val items = JSONArray()
         val declared = if (includeAudio) records.filter { File(it.filePath).isFile } else records
         declared.forEach { record ->
+            val audio = File(record.filePath)
             val item = JSONObject()
             item.put("sessionId", record.sessionId)
-            item.put("fileName", File(record.filePath).name)
+            item.put("fileName", audio.name)
+            if (includeAudio && audio.isFile) {
+                item.put("entry", recordEntryName(record, audio))
+            }
             item.put("sha256", record.sha256)
             item.put("sizeBytes", record.fileSizeBytes)
             items.put(item)
         }
         root.put("files", items)
+        root.put("recordings_count", records.size)
         root.put("messages_count", messages.size)
         val media = JSONArray()
-        messages.forEach { msg ->
-            val path = msg.mediaPath ?: return@forEach
-            val file = File(path)
-            if (!file.isFile) return@forEach
-            media.put(
-                JSONObject().apply {
-                    put("entry", mediaEntryName(msg, file))
-                    put("sha256", msg.mediaSha256 ?: ForensicHasher.sha256(file))
-                    put("sizeBytes", file.length())
-                },
-            )
+        if (includeAudio) {
+            val seenEntries = HashSet<String>()
+            messages.forEach { msg ->
+                val path = msg.mediaPath ?: return@forEach
+                val file = File(path)
+                if (!file.isFile) return@forEach
+                val entry = mediaEntryName(msg, file)
+                if (!seenEntries.add(entry)) return@forEach
+                media.put(
+                    JSONObject().apply {
+                        put("entry", entry)
+                        put("messageId", msg.id)
+                        put("mediaKind", msg.effectiveMediaKind)
+                        put("sha256", msg.mediaSha256 ?: ForensicHasher.sha256(file))
+                        put("sizeBytes", file.length())
+                    },
+                )
+            }
         }
         root.put("media", media)
         val imports = JSONArray()
@@ -258,3 +380,4 @@ object ExportPackager {
     private fun isoDateTime(epochMs: Long): String =
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date(epochMs))
 }
+

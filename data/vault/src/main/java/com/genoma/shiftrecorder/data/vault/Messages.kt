@@ -53,6 +53,26 @@ data class MessageEntity(
 ) {
     val labelList: List<String>
         get() = labels.split('|').map { it.trim() }.filter { it.isNotEmpty() }
+
+    /** Tipo contenuto normalizzato per export filtrato: text, audio, video, image, document. */
+    val effectiveMediaKind: String
+        get() {
+            val raw = mediaKind?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+            if (raw != null) return raw
+            if (!media && mediaName.isNullOrBlank() && mediaPath.isNullOrBlank()) return "text"
+            val name = mediaName ?: mediaPath?.substringAfterLast('/')?.substringAfterLast('\\')
+            if (!name.isNullOrBlank()) {
+                val ext = name.substringAfterLast('.', "").lowercase()
+                return when (ext) {
+                    "opus", "ogg", "m4a", "mp3", "aac", "wav", "amr", "3ga", "flac" -> "audio"
+                    "mp4", "3gp", "mov", "mkv", "webm", "avi" -> "video"
+                    "jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "bmp" -> "image"
+                    "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "rtf", "odt", "ods", "zip", "rar", "7z" -> "document"
+                    else -> "document"
+                }
+            }
+            return "text"
+        }
 }
 
 /** Un'importazione con la sua impronta: dice sempre da quale file arriva il testo. */
@@ -90,6 +110,9 @@ interface MessageDao {
 
     @Query("SELECT * FROM messages WHERE sentAtEpochMs >= :fromMs AND sentAtEpochMs < :toMs ORDER BY sentAtEpochMs ASC")
     suspend fun between(fromMs: Long, toMs: Long): List<MessageEntity>
+
+    @Query("SELECT * FROM messages WHERE kind = :kind AND sentAtEpochMs >= :fromMs AND sentAtEpochMs < :toMs ORDER BY sentAtEpochMs ASC")
+    suspend fun betweenByKind(kind: String, fromMs: Long, toMs: Long): List<MessageEntity>
 
     @Query("SELECT * FROM messages WHERE threadKey = :threadKey ORDER BY sentAtEpochMs ASC")
     suspend fun byThread(threadKey: String): List<MessageEntity>
