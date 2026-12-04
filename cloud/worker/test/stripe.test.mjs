@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import worker from '../src/index.js';
 import { handleCheckoutPost, handleStripeWebhook } from '../src/stripe.js';
 
 async function signStripePayload(payload, secret, ts) {
@@ -89,7 +90,7 @@ function createFakeStripeDb() {
   };
 }
 
-test('checkout test mode crea sessione cs_test_ con display_name=Testimone e senza bloccare sul saldo', async () => {
+test('checkout test mode crea sessione cs_test_ con display_name=Testimone, price id da env e senza bloccare sul saldo', async () => {
   let capturedBody = '';
   const fakeFetch = async (_url, init) => {
     capturedBody = init.body;
@@ -105,12 +106,44 @@ test('checkout test mode crea sessione cs_test_ con display_name=Testimone e sen
     body: JSON.stringify({ planId: 'premium_yearly' }),
   });
 
-  const res = await handleCheckoutPost(req, { STRIPE_SECRET_KEY: 'sk_test_dummy' }, { subject: 'acc-1' }, fakeFetch);
+  const res = await handleCheckoutPost(
+    req,
+    {
+      STRIPE_SECRET_KEY: 'sk_test_dummy',
+      STRIPE_PRICE_PREMIUM_YEARLY: 'price_test_env_yearly_99',
+    },
+    { subject: 'acc-1' },
+    fakeFetch,
+  );
   assert.equal(res.ok, true);
   assert.equal(res.body.id, 'cs_test_123');
   assert.equal(res.body.mode, 'test');
+  assert.equal(res.body.priceId, 'price_test_env_yearly_99');
   assert.ok(capturedBody.includes('branding_settings%5Bdisplay_name%5D=Testimone'));
   assert.ok(capturedBody.includes('client_reference_id=acc-1'));
+  assert.ok(capturedBody.includes('line_items%5B0%5D%5Bprice%5D=price_test_env_yearly_99'));
+});
+
+test('checkout senza STRIPE_SECRET_KEY risponde 501 fail-closed', async () => {
+  const req = new Request('https://api.test/api/coins/checkout', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ planId: 'premium_monthly' }),
+  });
+  const res = await handleCheckoutPost(req, {}, { subject: 'acc-1' });
+  assert.equal(res.ok, false);
+  assert.equal(res.status, 501);
+  assert.equal(res.code, 'stripe_not_configured');
+});
+
+test('router /api/coins/checkout richiede login Google (401 senza token)', async () => {
+  const req = new Request('https://api.test/api/coins/checkout', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ planId: 'premium_monthly' }),
+  });
+  const res = await worker.fetch(req, { SESSION_SECRET: 'sec_test', STRIPE_SECRET_KEY: 'sk_test_dummy' });
+  assert.equal(res.status, 401);
 });
 
 test('chiave sk_live_ senza STRIPE_LIVE_PIN viene bloccata fail-closed', async () => {
@@ -138,7 +171,7 @@ test('webhook firma errata -> 400 senza scritture su D1', async () => {
   assert.equal(db.writes, 0);
 });
 
-test('webhook idempotente: checkout.session.completed attiva piano una sola volta e invoice.payment_failed porta a past_due', async () => {
+test('webhook idempotente: checkout.session.completed attiva piano e accredita monete una sola volta; invoice.payment_failed porta a past_due', async () => {
   const db = createFakeStripeDb();
   const secret = 'whsec_test_secret';
   const nowSec = 1764800000;
@@ -178,6 +211,35 @@ test('webhook idempotente: checkout.session.completed attiva piano una sola volt
   assert.equal(r2.ok, true);
   assert.equal(r2.body.duplicate, true);
   assert.equal(db.writes, writesAfterFirst);
+
+  // Acquisto pacchetto monete via webhook idempotente
+  const coinsPayload = JSON.stringify({
+    id: 'evt_coins_1',
+    type: 'checkout.session.completed',
+    data: {
+      object: {
+        client_reference_id: 'acc-9',
+        metadata: { plan_id: 'coins_500' },
+      },
+    },
+  });
+  const sigCoins = await signStripePayload(coinsPayload, secret, nowSec);
+  const rc1 = await handleStripeWebhook(
+    new Request('https://api.test/api/stripe/webhook', { method: 'POST', headers: { 'stripe-signature': sigCoins }, body: coinsPayload }),
+    { DB: db, STRIPE_WEBHOOK_SECRET: secret },
+    { nowMs },
+  );
+  assert.equal(rc1.ok, true);
+  assert.equal(db.entitlements.get('acc-9').credits, 500);
+
+  // Replay pacchetto monete: saldo resta 500
+  const rc2 = await handleStripeWebhook(
+    new Request('https://api.test/api/stripe/webhook', { method: 'POST', headers: { 'stripe-signature': sigCoins }, body: coinsPayload }),
+    { DB: db, STRIPE_WEBHOOK_SECRET: secret },
+    { nowMs },
+  );
+  assert.equal(rc2.body.duplicate, true);
+  assert.equal(db.entitlements.get('acc-9').credits, 500);
 
   // Pagamento fallito -> past_due
   const failedPayload = JSON.stringify({

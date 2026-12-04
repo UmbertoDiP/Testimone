@@ -412,6 +412,14 @@ fun CloudCard(viewModel: ShiftViewModel) {
                     state = entitlements,
                     onSelectPlan = { item -> viewModel.startPremiumCheckout(uiContext, item.id) },
                     onRefresh = { viewModel.refreshEntitlements(resumePendingImport = true) },
+                    onSignInGoogle = {
+                        premiumOpen = false
+                        if (state.enabled) {
+                            viewModel.cloudSignInAgain(uiContext)
+                        } else {
+                            consentOpen = true
+                        }
+                    },
                 )
             },
             confirmButton = {
@@ -454,3 +462,4 @@ private fun formatWhen(epochMs: Long): String {
     val format = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault())
     return format.format(Date(epochMs))
 }
+

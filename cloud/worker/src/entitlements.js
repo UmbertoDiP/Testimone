@@ -107,12 +107,46 @@ export const CATALOG = Object.freeze({
   }),
 });
 
+/**
+ * Legge la mappa opzionale JSON da `env.STRIPE_PRICE_MAP` (es. `{"premium_monthly":"price_..."}`)
+ * oppure le singole variabili `env.STRIPE_PRICE_*`.
+ */
+export function parseEnvPriceMap(env = {}) {
+  const raw = String(env.STRIPE_PRICE_MAP || '').trim();
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function buildAllowedPriceIds(env = {}) {
+  const mapFromJson = parseEnvPriceMap(env);
+  const allowed = new Set();
+  for (const item of Object.values(CATALOG)) {
+    const fromEnv = String(env[item.envPriceKey] || mapFromJson[item.id] || '').trim();
+    if (fromEnv) allowed.add(fromEnv);
+    allowed.add(item.testPriceId);
+  }
+  return allowed;
+}
+
+export function isPriceIdAllowed(priceId, env = {}) {
+  const id = String(priceId || '').trim();
+  if (!id) return false;
+  return buildAllowedPriceIds(env).has(id);
+}
+
 export function resolveCatalogItem(planId, env = {}) {
   const key = String(planId || '').trim().toLowerCase();
   const item = CATALOG[key] || null;
   if (!item) return null;
-  const envPrice = String(env[item.envPriceKey] || '').trim();
+  const mapFromJson = parseEnvPriceMap(env);
+  const envPrice = String(env[item.envPriceKey] || mapFromJson[item.id] || '').trim();
   const priceId = envPrice || item.testPriceId;
+  if (!isPriceIdAllowed(priceId, env)) return null;
   return { ...item, priceId };
 }
 

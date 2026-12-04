@@ -402,6 +402,13 @@ export function health(env = {}) {
   const db = !!(env.DB && typeof env.DB.prepare === 'function');
   const r2 = !!(env.BACKUPS && typeof env.BACKUPS.get === 'function');
   const authState = env.GOOGLE_CLIENT_ID && String(env.ADMIN_SUBS || env.ADMIN_EMAILS || '').trim() ? 'cablata' : 'mancante';
+  const stripeKey = String(env.STRIPE_SECRET_KEY || '').trim();
+  const stripeWebhook = String(env.STRIPE_WEBHOOK_SECRET || '').trim();
+  const stripeState = !stripeKey
+    ? 'mancante'
+    : (stripeKey.startsWith('sk_live_') && !String(env.STRIPE_LIVE_PIN || '').trim()
+      ? 'bloccato_live'
+      : (stripeKey.startsWith('sk_test_') ? 'test' : 'live'));
   // "operativo" richiede i due store: senza D1 o R2 il servizio non puo' fare il suo lavoro.
   const state = db && r2 ? 'operativo' : 'degradato';
   return {
@@ -413,6 +420,8 @@ export function health(env = {}) {
     d1: db ? 'collegato' : 'assente',
     r2: r2 ? 'collegato' : 'assente',
     authState,
+    stripeState,
+    stripeWebhookConfigured: Boolean(stripeWebhook),
     note: authState === 'mancante' ? 'il gate admin non e configurato: /api/accounts, /api/backups e /api/state rispondono 501' : undefined,
     now: new Date().toISOString(),
   };
@@ -1111,46 +1120,6 @@ export default {
       return r.ok ? json(r) : fail(502, 'backups_unavailable', r.reason);
     }
 
-    if (path === '/api/my/groups') {
-      const gate = await requireAccount(request, env);
-      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
-      const r = await listMyGroups(env, gate.subject);
-      return json(r.body, r.status);
-    }
-
-    if (path === '/api/track/groups') {
-      const gate = await requireAccount(request, env);
-      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
-      const r = await queryGroupDaily(
-        env,
-        { ownerKey: gate.subject, isAdmin: gate.role === 'admin' },
-        url.searchParams.get('from'),
-        url.searchParams.get('to'),
-      );
-      return json(r.body, r.status);
-    }
-
-    if (path === '/api/my/devices') {
-      const gate = await requireAccount(request, env);
-      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
-      const r = await listMyDevices(env, gate.subject, url.searchParams.get('device'));
-      return json(r.body, r.status);
-    }
-
-    if (path === '/api/admin/users') {
-      const gate = await requireAdmin(request, env);
-      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
-      const r = await listAdminUsers(env, maskEmail);
-      return json(r.body, r.status);
-    }
-
-    if (path === '/api/retention/history') {
-      const gate = await requireAccount(request, env);
-      if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
-      const r = await queryRetentionHistory(env, gate.role === 'admin' ? null : gate.subject);
-      return json(r.body, r.status);
-    }
-
     if (path === '/api/my/entitlements') {
       const gate = await requireAccount(request, env);
       if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
@@ -1224,3 +1193,4 @@ export default {
     else await task;
   },
 };
+

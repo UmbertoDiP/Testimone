@@ -5,6 +5,8 @@ import {
   TRIAL_DAYS,
   READ_ONLY_DAYS,
   CATALOG,
+  buildAllowedPriceIds,
+  isPriceIdAllowed,
   evaluateTrialLifecycle,
   buildEntitlementsPayload,
   resolveCatalogItem,
@@ -48,16 +50,28 @@ test('ciclo trial 7 giorni -> scadenza -> sola lettura 30 giorni -> cleaner (oro
   assert.equal(day38.cleanerEligible, true);
 });
 
-test('mappa piani/prezzi server-side include mensile, annuale e i 3 pacchetti monete', () => {
+test('mappa piani/prezzi server-side da env + allowlist price id', () => {
   assert.equal(CATALOG.coins_100.priceEur, 1.99);
   assert.equal(CATALOG.coins_500.priceEur, 7.99);
   assert.equal(CATALOG.coins_1500.priceEur, 19.99);
   assert.ok(CATALOG.premium_yearly.badge.toLowerCase().includes('annuale'));
   assert.ok(CATALOG.premium_yearly.priceEur < CATALOG.premium_monthly.priceEur * 12);
 
-  const resolved = resolveCatalogItem('coins_500', { STRIPE_PRICE_COINS_500: 'price_test_custom_500' });
+  const env = {
+    STRIPE_PRICE_COINS_500: 'price_test_custom_500',
+    STRIPE_PRICE_MAP: JSON.stringify({ premium_monthly: 'price_test_map_monthly' }),
+  };
+  const resolved = resolveCatalogItem('coins_500', env);
   assert.equal(resolved.priceId, 'price_test_custom_500');
-  assert.equal(resolveCatalogItem('invalid_plan'), null);
+  const resolvedFromMap = resolveCatalogItem('premium_monthly', env);
+  assert.equal(resolvedFromMap.priceId, 'price_test_map_monthly');
+
+  const allowlist = buildAllowedPriceIds(env);
+  assert.ok(allowlist.has('price_test_custom_500'));
+  assert.ok(allowlist.has('price_test_map_monthly'));
+  assert.equal(isPriceIdAllowed('price_test_custom_500', env), true);
+  assert.equal(isPriceIdAllowed('price_unknown_attacker', env), false);
+  assert.equal(resolveCatalogItem('invalid_plan', env), null);
 });
 
 test('admin ha unlimited=true e quota premium indipendentemente dal record', () => {

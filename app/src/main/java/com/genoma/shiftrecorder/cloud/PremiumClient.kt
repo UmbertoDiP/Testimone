@@ -32,6 +32,7 @@ data class EntitlementState(
 sealed class ConsumeResult {
     data class Ok(val balance: Int, val unlimited: Boolean, val charged: Int) : ConsumeResult()
     data class OutOfCredits(val required: Int, val balance: Int, val missing: Int) : ConsumeResult()
+    data class Forbidden(val code: String, val reason: String) : ConsumeResult()
     data class Error(val code: String, val reason: String) : ConsumeResult()
 }
 
@@ -49,6 +50,9 @@ class PremiumClient(
 ) {
     suspend fun fetchEntitlements(sessionToken: String): Result<EntitlementState> = withContext(Dispatchers.IO) {
         runCatching {
+            if (sessionToken.isBlank()) {
+                throw IllegalStateException("login_required")
+            }
             val conn = (URL("$baseUrl/api/my/entitlements").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 setRequestProperty("Authorization", "Bearer $sessionToken")
@@ -102,6 +106,9 @@ class PremiumClient(
         reason: String,
         idempotencyKey: String,
     ): ConsumeResult = withContext(Dispatchers.IO) {
+        if (sessionToken.isBlank()) {
+            return@withContext ConsumeResult.Forbidden("login_required", "Accedi con Google prima di continuare.")
+        }
         try {
             val payload = JSONObject()
                 .put("amount", amount)
@@ -128,6 +135,12 @@ class PremiumClient(
                     missing = json.optInt("missing", amount),
                 )
             }
+            if (code == 401 || code == 403) {
+                return@withContext ConsumeResult.Forbidden(
+                    code = json.optString("code", "http_$code"),
+                    reason = json.optString("reason", "Operazione non consentita (HTTP $code)"),
+                )
+            }
             if (code !in 200..299 || !json.optBoolean("ok", false)) {
                 return@withContext ConsumeResult.Error(
                     code = json.optString("code", "http_$code"),
@@ -145,6 +158,9 @@ class PremiumClient(
     }
 
     suspend fun createCheckout(sessionToken: String, planId: String): CheckoutResult = withContext(Dispatchers.IO) {
+        if (sessionToken.isBlank()) {
+            return@withContext CheckoutResult.Error("login_required", "Accedi con Google prima del checkout.")
+        }
         try {
             val payload = JSONObject().put("planId", planId).toString()
             val conn = (URL("$baseUrl/api/coins/checkout").openConnection() as HttpURLConnection).apply {
@@ -161,16 +177,23 @@ class PremiumClient(
             val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             val json = JSONObject(raw)
             val url = json.optString("url")
+            val mode = json.optString("mode", "test")
             if (code !in 200..299 || !json.optBoolean("ok", false) || url.isBlank()) {
                 return@withContext CheckoutResult.Error(
                     code = json.optString("code", "http_$code"),
                     reason = json.optString("reason", "HTTP $code"),
                 )
             }
+            if (mode != "test") {
+                return@withContext CheckoutResult.Error(
+                    code = "live_checkout_blocked",
+                    reason = "Solo checkout Stripe test-mode consentito in questa build.",
+                )
+            }
             CheckoutResult.Ready(
                 sessionId = json.optString("id"),
                 url = url,
-                mode = json.optString("mode", "test"),
+                mode = mode,
             )
         } catch (e: Exception) {
             CheckoutResult.Error("network", e.message ?: "errore di rete")

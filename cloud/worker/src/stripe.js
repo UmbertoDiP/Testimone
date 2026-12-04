@@ -5,7 +5,7 @@
 // - branding_settings[display_name] = 'Testimone' su ogni sessione.
 // - Webhook fail-closed con verifica HMAC-SHA256 e dedupe su `stripe_events`.
 
-import { DAY_MS, ensureEntitlementRow, resolveCatalogItem } from './entitlements.js';
+import { DAY_MS, ensureEntitlementRow, isPriceIdAllowed, resolveCatalogItem } from './entitlements.js';
 import { creditCoins } from './coins.js';
 
 const MAX_TOLERANCE_SEC = 300;
@@ -50,6 +50,14 @@ export function assertStripeKeyMode(env = {}) {
       reason: 'passaggio Stripe live bloccato: manca STRIPE_LIVE_PIN approvato dall owner',
     };
   }
+  if (!key.startsWith('sk_test_') && !key.startsWith('sk_live_')) {
+    return {
+      ok: false,
+      status: 501,
+      code: 'stripe_invalid_key',
+      reason: 'STRIPE_SECRET_KEY non riconosciuta (attesa sk_test_ o sk_live_ con PIN)',
+    };
+  }
   return { ok: true, key, isTest: key.startsWith('sk_test_') };
 }
 
@@ -84,6 +92,12 @@ export async function handleCheckoutPost(request, env, gate, fetchImpl = fetch) 
   const item = resolveCatalogItem(planId, env);
   if (!item) {
     return { ok: false, status: 400, code: 'unknown_plan', reason: 'piano o pacchetto non riconosciuto' };
+  }
+  if (!isPriceIdAllowed(item.priceId, env)) {
+    return { ok: false, status: 403, code: 'price_not_allowed', reason: 'price id non presente in allowlist' };
+  }
+  if (keyCheck.isTest && item.priceId.startsWith('price_live_')) {
+    return { ok: false, status: 403, code: 'price_mode_mismatch', reason: 'price live non ammesso in test mode' };
   }
 
   const origin = safeReturnOrigin(body && body.returnOrigin, env);
@@ -137,6 +151,7 @@ export async function handleCheckoutPost(request, env, gate, fetchImpl = fetch) 
       url: data.url,
       mode: keyCheck.isTest ? 'test' : 'live',
       planId: item.id,
+      priceId: item.priceId,
     },
   };
 }

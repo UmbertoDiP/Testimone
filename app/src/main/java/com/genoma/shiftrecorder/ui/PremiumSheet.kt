@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.genoma.shiftrecorder.cloud.CatalogItem
 import com.genoma.shiftrecorder.cloud.EntitlementState
@@ -35,7 +36,7 @@ fun CloudTrialInviteDialog(
         text = {
             Text(
                 "Hai registrato il tuo primo evento. Attiva la prova cloud di 7 giorni senza carta: " +
-                    "50 GB, fino a 3 dispositivi, player e trascrizioni. " +
+                    "50 GB, fino a 3 dispositivi, player e trascrizioni, piu' 50 monete di benvenuto. " +
                     "Puoi restare in locale gratis in qualsiasi momento."
             )
         },
@@ -53,7 +54,7 @@ fun CloudTrialInviteDialog(
 }
 
 /**
- * Modale esplicita per 402 OUT_OF_CREDITS ("servono N monete").
+ * Modale esplicita per 402 OUT_OF_CREDITS ("servono N monete") o 403 muro accesso.
  * Dopo l'acquisto nel browser e il ritorno in app, il chiamante rilegge il saldo e riprende l'import.
  */
 @Composable
@@ -88,13 +89,15 @@ fun InsufficientCoinsDialog(
 }
 
 /**
- * Scheda Premium e Monete: stato piano, scadenza, saldo e CTA di acquisto (apre Stripe nel browser).
+ * Scheda Premium e Monete: stato piano, scadenza, saldo e CTA di acquisto (apre Stripe test mode nel browser).
+ * Richiede login Google prima del checkout.
  */
 @Composable
 fun PremiumSheetContent(
     state: EntitlementState?,
     onSelectPlan: (CatalogItem) -> Unit,
     onRefresh: () -> Unit,
+    onSignInGoogle: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -103,18 +106,40 @@ fun PremiumSheetContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Premium e Monete", style = MaterialTheme.typography.titleLarge)
+        Text("Premium e Monete (Stripe Test Mode)", style = MaterialTheme.typography.titleLarge)
         if (state == null) {
-            Text("Accedi con Google per vedere piano, prova 7 giorni e saldo monete.")
-            OutlinedButton(onClick = onRefresh) { Text("Aggiorna stato") }
+            Text("Accedi con Google prima del checkout per attivare la prova 7 giorni (50 monete incluse) e vedere i piani.")
+            if (onSignInGoogle != null) {
+                Button(
+                    onClick = onSignInGoogle,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("premium_google_login"),
+                ) {
+                    Text("Accedi con Google")
+                }
+            }
+            OutlinedButton(
+                onClick = onRefresh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Aggiorna stato")
+            }
             return
         }
 
         val balanceLabel = if (state.unlimited) "Illimitate (Admin)" else "${state.credits} monete"
         Text("Piano: ${state.plan} (${state.status}) • Saldo: $balanceLabel")
+        if (state.status == "trial" && state.expiresAt != null) {
+            Text(
+                "Prova gratuita 7 giorni attiva fino al ${state.expiresAt.take(10)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
         if (state.readOnly && state.readOnlyUntil != null) {
             Text(
-                "Account in sola lettura fino al ${state.readOnlyUntil.take(10)}",
+                "Account in sola lettura (30 gg) fino al ${state.readOnlyUntil.take(10)}",
                 color = MaterialTheme.colorScheme.error,
             )
         }
@@ -135,9 +160,11 @@ fun PremiumSheetContent(
                     Spacer(Modifier.height(8.dp))
                     Button(
                         onClick = { onSelectPlan(item) },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("premium_buy_${item.id}"),
                     ) {
-                        Text("Acquista")
+                        Text("Checkout Test")
                     }
                 }
             }

@@ -578,6 +578,11 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
                         is ConsumeResult.Ok -> {
                             _entitlementState.value = _entitlementState.value?.copy(credits = consumed.balance)
                         }
+                        is ConsumeResult.Forbidden -> {
+                            copy.delete()
+                            _message.value = "Sessione non autorizzata: ${consumed.reason}"
+                            return@runCatching
+                        }
                         is ConsumeResult.Error -> {
                             copy.delete()
                             _message.value = "Verifica monete non riuscita: ${consumed.reason}"
