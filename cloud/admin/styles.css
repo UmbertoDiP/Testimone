@@ -297,7 +297,7 @@ pre.stack{background:var(--panel);border:1px solid var(--line);border-radius:var
 .camtitle{font-weight:700;margin:6px 0 2px;overflow-wrap:anywhere}
 .camreason{font-size:13px;overflow-wrap:anywhere}
 .camacts{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)}
-.cbtn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 var(--s3);
+.cbtn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 var(--s3);
   border-radius:var(--r-md);border:1px solid var(--line);background:var(--panel);color:var(--fg);
   font:inherit;font-size:13px;text-decoration:none;cursor:pointer}
 .cbtn.primary{background:var(--accent);border-color:var(--accent);color:var(--ink);font-weight:700}

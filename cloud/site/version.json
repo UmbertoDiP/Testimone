@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.8",
-  "builtAt": "2026-12-04T14:12:17Z",
+  "version": "0.1.10",
+  "builtAt": "2026-12-04T14:30:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Pannello produzione calendario-first: roving tabindex ARIA e tastiera completa (frecce, Home/End, PageUp/PageDown), dialog giorno con focus-trap e ritorno focus, timeline con player inline audio/video/immagine e download singolo 44px, export ZIP nel browser per giorno/settimana/mese/anno/intervallo con manifest SHA-256, nomi sicuri e progress; fix chunkId decryptChunk e contrasto AA --ok. Test: unit 43/43, build 84 file, E2E 43/43."
+  "notes": "Pannello/landing produzione: CTA `.cbtn` del dialog giorno a 44px anche su 768/1440 (tap target AA); landing con meta description entro 170 caratteri (168), sitemap.xml pubblicata (5 pagine indicizzabili, /app escluso), accessible name del cambio lingua allineato al testo visibile (\"Lingua (IT)\"). Gate temi: /app dichiarato noindex intenzionale solo con header X-Robots-Tag verificato (seoNoindex nella mappa, test 12/12). Test: unit 47+12/47+12, build 85 file, E2E locale 43/43."
 }
