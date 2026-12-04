@@ -7,6 +7,8 @@
 
     <!-- SMS: solo per importare i messaggi dei contatti scelti, su richiesta esplicita. -->
     <uses-permission android:name="android.permission.READ_SMS" />
+    <!-- Cattura continua: ogni SMS in arrivo entra nel vault, nessun invio. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <!-- Rubrica: solo per l'analisi locale dei gruppi, su richiesta esplicita. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- Media del telefono (WhatsApp e affini): solo lettura, per il backup cifrato. -->
@@ -22,6 +24,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Il wizard chiede l'esenzione diretta: senza, Android puo' fermare la registrazione. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Dopo un riavvio il backup e la cattura continua si riarmano da soli. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".ShiftApplication"
@@ -71,6 +75,35 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Cattura continua: SMS e notifiche WhatsApp entrano nel vault appena arrivano. -->
+        <service
+            android:name=".live.WaNotificationListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".live.SmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".live.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 
