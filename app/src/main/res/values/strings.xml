@@ -417,4 +417,18 @@
     <string name="cloud_restore_corrupt">Il backup risulta danneggiato: nessun file e stato scritto.</string>
     <string name="cloud_error_generic">Backup non riuscito. Riprovo da solo al prossimo giro.</string>
     <string name="cloud_reveal">Mostra il codice</string>
+
+    <!-- Blocco schermo e biometria (A17-BIS) -->
+    <string name="app_lock_title">Testimone bloccato</string>
+    <string name="app_lock_subtitle">Autenticati con biometria o con il PIN del turno per accedere al registro.</string>
+    <string name="app_lock_prompt_title">Sblocca Testimone</string>
+    <string name="app_lock_prompt_subtitle">Usa impronta, volto o credenziali del dispositivo</string>
+    <string name="app_lock_biometric_action">Sblocca con biometria</string>
+    <string name="app_lock_biometric_unavailable">Biometria non disponibile su questo dispositivo. Usa il PIN del turno.</string>
+    <string name="app_lock_biometric_fallback_hint">Puoi sbloccare usando il PIN del turno qui sotto.</string>
+    <string name="app_lock_pin_section">PIN del turno</string>
+    <string name="app_lock_pin_action">Sblocca con PIN</string>
+    <string name="app_lock_admin_security_title">Protezione schermo (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Blocca screenshot e anteprima recenti (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Attivo di default. Disattivabile solo in modalita\' admin/dev per diagnostica; nasconde il contenuto nelle app recenti quando attivo.</string>
 </resources>

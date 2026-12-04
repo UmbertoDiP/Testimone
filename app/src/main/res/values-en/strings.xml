@@ -384,4 +384,18 @@
     <string name="cloud_restore_none">No backup found for this account.</string>
     <string name="cloud_restore_wrong_code">Wrong recovery code.</string>
     <string name="cloud_restore_corrupt">The backup is damaged: nothing was written.</string>
+
+    <!-- App lock and biometrics (A17-BIS) -->
+    <string name="app_lock_title">Testimone locked</string>
+    <string name="app_lock_subtitle">Authenticate with biometrics or your shift PIN to access the log.</string>
+    <string name="app_lock_prompt_title">Unlock Testimone</string>
+    <string name="app_lock_prompt_subtitle">Use fingerprint, face or device credentials</string>
+    <string name="app_lock_biometric_action">Unlock with biometrics</string>
+    <string name="app_lock_biometric_unavailable">Biometrics unavailable on this device. Use your shift PIN.</string>
+    <string name="app_lock_biometric_fallback_hint">You can unlock using your shift PIN below.</string>
+    <string name="app_lock_pin_section">Shift PIN</string>
+    <string name="app_lock_pin_action">Unlock with PIN</string>
+    <string name="app_lock_admin_security_title">Screen protection (Admin / Dev)</string>
+    <string name="app_lock_admin_flag_secure_label">Block screenshots and recents preview (FLAG_SECURE)</string>
+    <string name="app_lock_admin_flag_secure_body">Enabled by default. Can be disabled only in admin/dev mode for diagnostics; hides content in recent apps when active.</string>
 </resources>

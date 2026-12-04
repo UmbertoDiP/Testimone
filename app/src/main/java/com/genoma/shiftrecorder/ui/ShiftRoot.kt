@@ -2,12 +2,16 @@ package com.genoma.shiftrecorder.ui
 
 import android.Manifest
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +20,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -45,8 +50,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,20 +59,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -84,13 +89,75 @@ fun ShiftRoot(
     themeMode: com.genoma.shiftrecorder.ui.theme.ThemeMode = com.genoma.shiftrecorder.ui.theme.ThemeMode.AUTO,
     onChangeTheme: (com.genoma.shiftrecorder.ui.theme.ThemeMode) -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lockState by viewModel.appLockState.collectAsStateWithLifecycle()
+
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> viewModel.onAppBackground()
+                Lifecycle.Event.ON_START -> viewModel.onAppForeground()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     // Un solo riquadro sicuro per tutte le schermate: vedi AppFrame.
     AppFrame {
-        ShiftRootContent(
-            viewModel = viewModel,
-            themeMode = themeMode,
-            onChangeTheme = onChangeTheme,
-        )
+        if (lockState.isLocked) {
+            var biometricStatus by rememberSaveable { mutableStateOf<String?>(null) }
+            val promptTitle = stringResource(R.string.app_lock_prompt_title)
+            val promptSubtitle = stringResource(R.string.app_lock_prompt_subtitle)
+            val fallbackHint = stringResource(R.string.app_lock_biometric_fallback_hint)
+
+            val launchBiometric: () -> Unit = {
+                val activity = context.findFragmentActivity()
+                if (activity != null && lockState.biometricAvailable) {
+                    launchBiometricPrompt(
+                        activity = activity,
+                        title = promptTitle,
+                        subtitle = promptSubtitle,
+                        onSuccess = {
+                            biometricStatus = null
+                            viewModel.onBiometricAuthenticated()
+                        },
+                        onFallback = { reason ->
+                            biometricStatus = reason ?: fallbackHint
+                        },
+                    )
+                } else {
+                    biometricStatus = fallbackHint
+                }
+            }
+
+            LaunchedEffect(lockState.isLocked, lockState.biometricAvailable) {
+                if (lockState.isLocked && lockState.biometricAvailable) {
+                    launchBiometric()
+                }
+            }
+
+            // Prima dell'autenticazione si compone SOLO la schermata di blocco:
+            // nessun dato del vault viene montato nel DOM Compose.
+            AppLockScreen(
+                biometricAvailable = lockState.biometricAvailable,
+                biometricStatusMessage = biometricStatus,
+                onRequestBiometric = launchBiometric,
+                onUnlockWithPin = { pin ->
+                    val ok = viewModel.unlockAppWithPin(pin)
+                    if (ok) biometricStatus = null
+                    ok
+                },
+            )
+        } else {
+            ShiftRootContent(
+                viewModel = viewModel,
+                themeMode = themeMode,
+                onChangeTheme = onChangeTheme,
+            )
+        }
     }
 }
 
@@ -105,6 +172,7 @@ private fun ShiftRootContent(
     var guideOpen by rememberSaveable { mutableStateOf(!settings.guideSeen()) }
 
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val lockState by viewModel.appLockState.collectAsStateWithLifecycle()
     val recordings by viewModel.recordings.collectAsStateWithLifecycle()
     val targets by viewModel.targets.collectAsStateWithLifecycle()
     val exportFile by viewModel.export.collectAsStateWithLifecycle()
@@ -309,6 +377,16 @@ private fun ShiftRootContent(
                 // Dopo i comandi vitali: l'avviso non deve mai spingere PIN e turno fuori schermo.
                 item { CompletenessBanner(completeness) { screen = "complete" } }
                 item { ChangePinCard(onChange = viewModel::changePin) }
+                if (viewModel.isAdmin) {
+                    item {
+                        AdminScreenSecurityCard(
+                            flagSecureEnabled = lockState.flagSecureEnabled,
+                            onToggleFlagSecure = { enabled ->
+                                viewModel.setAdminFlagSecureDisabled(!enabled)
+                            },
+                        )
+                    }
+                }
                 item { EngineCard(state, viewModel) }
                 item {
                     TargetsCard(
@@ -778,6 +856,85 @@ private fun LiveRecorderCard(onOpen: () -> Unit) {
             )
         }
     }
+}
+
+@Composable
+private fun AdminScreenSecurityCard(
+    flagSecureEnabled: Boolean,
+    onToggleFlagSecure: (Boolean) -> Unit,
+) {
+    SectionCard(title = stringResource(R.string.app_lock_admin_security_title)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.app_lock_admin_flag_secure_label),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = stringResource(R.string.app_lock_admin_flag_secure_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = flagSecureEnabled,
+                onCheckedChange = onToggleFlagSecure,
+                modifier = Modifier.testTag("admin_flag_secure_switch"),
+            )
+        }
+    }
+}
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
+}
+
+private fun launchBiometricPrompt(
+    activity: FragmentActivity,
+    title: String,
+    subtitle: String,
+    onSuccess: () -> Unit,
+    onFallback: (String?) -> Unit,
+) {
+    val executor = ContextCompat.getMainExecutor(activity)
+    val prompt = BiometricPrompt(
+        activity,
+        executor,
+        object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                onSuccess()
+            }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                // Nessun lockout distruttivo: l'utente puo' sempre usare il PIN esistente del turno.
+                val msg = when (errorCode) {
+                    BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+                    BiometricPrompt.ERROR_USER_CANCELED,
+                    BiometricPrompt.ERROR_CANCELED -> null
+                    else -> errString.toString().takeIf { it.isNotBlank() }
+                }
+                onFallback(msg)
+            }
+        },
+    )
+    val promptInfo = BiometricPrompt.PromptInfo.Builder()
+        .setTitle(title)
+        .setSubtitle(subtitle)
+        .setAllowedAuthenticators(
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+        )
+        .build()
+    runCatching { prompt.authenticate(promptInfo) }
+        .onFailure { onFallback(null) }
 }
 
 private fun missingRuntimePermissions(context: Context): List<String> {

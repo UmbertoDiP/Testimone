@@ -5,13 +5,16 @@ import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.ContactsContract
 import android.provider.OpenableColumns
+import androidx.biometric.BiometricManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.genoma.shiftrecorder.BuildConfig
 import com.genoma.shiftrecorder.R
+import com.genoma.shiftrecorder.security.AppLock
 import com.genoma.shiftrecorder.cloud.CheckoutResult
 import com.genoma.shiftrecorder.cloud.CloudBackupCoordinator
 import com.genoma.shiftrecorder.cloud.CloudPrefs
@@ -251,6 +254,82 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
 
     val isAdmin: Boolean get() = CloudPrefs(appContext).role == "admin"
 
+    private val _appLockState = MutableStateFlow(buildInitialAppLockState())
+    val appLockState: StateFlow<AppLock.State> = _appLockState.asStateFlow()
+
+    private fun buildInitialAppLockState(): AppLock.State {
+        val current = runtime.coordinator.state.value
+        val bioAvailable = detectBiometricOrCredentialAvailable()
+        val initialDecision = AppLock.required(
+            elapsedMs = null,
+            timeoutMs = AppLock.DEFAULT_TIMEOUT_MS,
+            biometricAvailable = bioAvailable,
+        )
+        return AppLock.State(
+            isLocked = current.pinConfigured && initialDecision.lockRequired,
+            biometricAvailable = bioAvailable,
+            pinConfigured = current.pinConfigured,
+            lastBackgroundAtMs = null,
+            timeoutMs = AppLock.DEFAULT_TIMEOUT_MS,
+            flagSecureEnabled = AppLock.isFlagSecureEnabled(appContext, isAdmin),
+        )
+    }
+
+    fun detectBiometricOrCredentialAvailable(): Boolean = runCatching {
+        val manager = BiometricManager.from(appContext)
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        manager.canAuthenticate(authenticators) == BiometricManager.BIOMETRIC_SUCCESS
+    }.getOrDefault(false)
+
+    fun onAppBackground(nowElapsedMs: Long = SystemClock.elapsedRealtime()) {
+        val pinConfigured = runtime.coordinator.state.value.pinConfigured
+        _appLockState.value = AppLock.onBackground(
+            state = _appLockState.value.copy(pinConfigured = pinConfigured),
+            nowMs = nowElapsedMs,
+        )
+    }
+
+    fun onAppForeground(nowElapsedMs: Long = SystemClock.elapsedRealtime()) {
+        val pinConfigured = runtime.coordinator.state.value.pinConfigured
+        val bioAvailable = detectBiometricOrCredentialAvailable()
+        _appLockState.value = AppLock.onForeground(
+            state = _appLockState.value.copy(
+                pinConfigured = pinConfigured,
+                biometricAvailable = bioAvailable,
+                flagSecureEnabled = AppLock.isFlagSecureEnabled(appContext, isAdmin),
+            ),
+            nowMs = nowElapsedMs,
+        )
+    }
+
+    fun onBiometricAuthenticated() {
+        _appLockState.value = AppLock.onAuthenticated(_appLockState.value)
+    }
+
+    fun unlockAppWithPin(pin: String): Boolean {
+        val ok = runtime.pinGate.unlock(pin)
+        runtime.coordinator.refresh()
+        if (ok) {
+            _appLockState.value = AppLock.onAuthenticated(
+                _appLockState.value.copy(pinConfigured = true),
+            )
+        }
+        return ok
+    }
+
+    fun lockAppNow() {
+        val pinConfigured = runtime.coordinator.state.value.pinConfigured
+        _appLockState.value = AppLock.onManualLock(
+            _appLockState.value.copy(pinConfigured = pinConfigured),
+        )
+    }
+
+    fun setAdminFlagSecureDisabled(disabled: Boolean) {
+        val effective = AppLock.setAdminFlagSecureDisabled(appContext, isAdmin, disabled)
+        _appLockState.value = _appLockState.value.copy(flagSecureEnabled = effective)
+    }
+
     private val _contacts = MutableStateFlow<List<ContactEntry>>(emptyList())
     val contacts: StateFlow<List<ContactEntry>> = _contacts.asStateFlow()
 
@@ -372,12 +451,25 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
     fun configurePin(pin: String, confirm: String): Boolean {
         val ok = pin == confirm && runtime.pinGate.configure(pin)
         runtime.coordinator.refresh()
+        if (ok) {
+            _appLockState.value = AppLock.onAuthenticated(
+                _appLockState.value.copy(
+                    pinConfigured = true,
+                    biometricAvailable = detectBiometricOrCredentialAvailable(),
+                ),
+            )
+        }
         return ok
     }
 
     fun unlock(pin: String): Boolean {
         val ok = runtime.pinGate.unlock(pin)
         runtime.coordinator.refresh()
+        if (ok) {
+            _appLockState.value = AppLock.onAuthenticated(
+                _appLockState.value.copy(pinConfigured = true),
+            )
+        }
         return ok
     }
 
@@ -665,6 +757,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
         }
         runtime.pinGate.lock()
         runtime.coordinator.refresh()
+        lockAppNow()
     }
 
     fun startShift() = ShiftForegroundService.start(appContext)
