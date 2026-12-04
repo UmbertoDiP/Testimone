@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.16",
-  "builtAt": "2026-12-04T18:05:00Z",
+  "version": "0.1.17",
+  "builtAt": "2026-12-04T18:12:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Pannello: le chiamate si agganciano al gruppo della chat con lo stesso titolo; senza corrispondenza restano \"senza gruppo\" (mai etichettate a caso). Test 61/61."
+  "notes": "Pannello: i gruppi vengono applicati anche alle voci del registro chiamate (match per titolo chat), non solo alle registrazioni. Test 61/61."
 }

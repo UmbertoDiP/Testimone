@@ -1547,6 +1547,12 @@ async function loadMessagesFromVault(headers) {
     const k = String(lc.thread) + '|' + String(lc.at);
     if (!seenCalls.has(k)) { seenCalls.add(k); calls.push(lc); }
   }
+  // Anche le voci del registro chiamate (aggiunte dopo) prendono il gruppo della chat omonima.
+  for (const it of calls) {
+    if (it.group) continue;
+    const g = groupByTitle.get(titleKey(it.thread));
+    if (g) it.group = g;
+  }
 
   msgData = {
     ...msgData,
