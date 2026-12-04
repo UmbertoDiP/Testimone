@@ -97,7 +97,13 @@ class CloudBackupEngine(
                 throw CloudBackupException("impronta del file diversa da quella del vault")
             }
             val cipherSha = hex(cipherDigest.digest())
-            val id = CloudBackupPlan.remoteId(prefix, plainSha)
+            // Il manifest ha un solo chunk: l'id E' il chunkId, altrimenti il lettore non puo'
+            // derivare la chiave AEAD prima di decifrare (bug del pannello, 2026-12-04).
+            val id = if (prefix == "m" && chunks.size == 1) {
+                CloudBackupPlan.manifestId(chunks[0])
+            } else {
+                CloudBackupPlan.remoteId(prefix, plainSha)
+            }
             api.createBackup(
                 session = session,
                 id = id,

@@ -37,6 +37,16 @@ object CloudBackupPlan {
         return out
     }
 
+    /**
+     * Id del manifest: coincide con il chunkId (base64url) del suo unico chunk, cosi' chi
+     * scarica il manifest puo' decifrarlo senza indovinare l'impronta.
+     */
+    fun manifestId(chunkId: String): String {
+        val clean = chunkId.trim().filter { it in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" }
+        require(clean.length in 8..62) { "chunkId non valido per l'id del manifest" }
+        return "m-" + clean
+    }
+
     /** Id del worker: 8-64 caratteri, solo lettere, cifre, trattino e underscore. */
     fun remoteId(prefix: String, sha256: String): String {
         val cleanPrefix = prefix.trim().filter { it in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_" }
