@@ -250,6 +250,9 @@ export async function handleSyncPull(url, env, accountId) {
 
   const deviceId = (url.searchParams.get('device') || '').trim();
   if (deviceId) {
+    if (!isValidDeviceId(deviceId)) {
+      return fail(400, 'invalid_device_id', 'deviceId non valido');
+    }
     const dev = await touchDevice(env, accountId, deviceId);
     if (!dev.ok) return dev;
   }

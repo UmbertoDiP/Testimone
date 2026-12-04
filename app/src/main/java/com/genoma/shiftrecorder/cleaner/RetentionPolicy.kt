@@ -13,6 +13,7 @@ object RetentionPolicy {
 
     const val FREE_SPACE_THRESHOLD_PCT = 0.20f
     const val TARGET_FREE_SPACE_PCT = 0.25f
+    const val CADENCE_HOURS = 6L
 
     data class CleanableRecord(
         val id: Long,
@@ -32,6 +33,15 @@ object RetentionPolicy {
     ) {
         val freePct: Float
             get() = if (totalBytes <= 0L) 1f else (freeBytes.toDouble() / totalBytes.toDouble()).toFloat().coerceIn(0f, 1f)
+
+        val usedBytes: Long
+            get() = (totalBytes - freeBytes).coerceAtLeast(0L)
+
+        val usedPct: Float
+            get() = if (totalBytes <= 0L) 0f else (1f - freePct).coerceIn(0f, 1f)
+
+        val isBelowFreeThreshold: Boolean
+            get() = totalBytes > 0L && freePct < FREE_SPACE_THRESHOLD_PCT
     }
 
     data class Decision(
@@ -42,6 +52,58 @@ object RetentionPolicy {
         val estimatedFreedBytes: Long,
         val reason: String,
     )
+
+    data class CleanerRunSummary(
+        val ranAtEpochMs: Long,
+        val freeSpacePctBefore: Float,
+        val deletedRecordings: Int,
+        val freedBytes: Long,
+        val reason: String,
+        val status: String,
+        val nextRunAtEpochMs: Long?,
+    )
+
+    data class CleanerStatusSnapshot(
+        val thresholdFreePct: Float,
+        val targetFreePct: Float,
+        val cadenceHours: Long,
+        val totalBytes: Long?,
+        val freeBytes: Long?,
+        val freePct: Float?,
+        val usedPct: Float?,
+        val belowThreshold: Boolean?,
+        val eligibleSafeCount: Int,
+        val protectedSingleCopyCount: Int,
+        val nextScheduledAtEpochMs: Long?,
+        val lastRun: CleanerRunSummary?,
+    )
+
+    fun buildStatusSnapshot(
+        records: List<CleanableRecord>,
+        storage: StorageSnapshot?,
+        lastRun: CleanerRunSummary?,
+        nextScheduledAtEpochMs: Long?,
+        thresholdPct: Float = FREE_SPACE_THRESHOLD_PCT,
+        targetPct: Float = TARGET_FREE_SPACE_PCT,
+        cadenceHours: Long = CADENCE_HOURS,
+    ): CleanerStatusSnapshot {
+        val eligibleSafeCount = records.count { it.hasSafeCopy }
+        val protectedSingleCopyCount = records.count { !it.hasSafeCopy }
+        return CleanerStatusSnapshot(
+            thresholdFreePct = thresholdPct,
+            targetFreePct = targetPct,
+            cadenceHours = cadenceHours,
+            totalBytes = storage?.totalBytes?.takeIf { it > 0L },
+            freeBytes = storage?.freeBytes?.takeIf { storage.totalBytes > 0L },
+            freePct = storage?.takeIf { it.totalBytes > 0L }?.freePct,
+            usedPct = storage?.takeIf { it.totalBytes > 0L }?.usedPct,
+            belowThreshold = storage?.takeIf { it.totalBytes > 0L }?.let { it.freePct < thresholdPct },
+            eligibleSafeCount = eligibleSafeCount,
+            protectedSingleCopyCount = protectedSingleCopyCount,
+            nextScheduledAtEpochMs = nextScheduledAtEpochMs,
+            lastRun = lastRun,
+        )
+    }
 
     fun decide(
         records: List<CleanableRecord>,
@@ -99,4 +161,3 @@ object RetentionPolicy {
         )
     }
 }
-

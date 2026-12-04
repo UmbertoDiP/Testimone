@@ -133,6 +133,24 @@ class SyncApiClient(
         )
     }
 
+    /**
+     * Scarica tutte le operazioni incrementali paginando fino a `hasMore == false`.
+     * Serve al ripristino completo su telefono nuovo per ricostruire tutti i tombstone.
+     */
+    fun pullAll(since: Long = 0L, deviceId: String, pageSize: Int = 500): List<SyncOpWire> {
+        val out = ArrayList<SyncOpWire>()
+        var cursor = since
+        var guard = 0
+        while (guard < 200) {
+            val page = pull(since = cursor, deviceId = deviceId, limit = pageSize)
+            out += page.ops
+            if (!page.hasMore || page.serverSeq <= cursor) break
+            cursor = page.serverSeq
+            guard += 1
+        }
+        return out
+    }
+
     /** Dispositivi dell'account corrente: `current` marca quello di questa installazione. */
     suspend fun devices(currentDeviceId: String?): Result<List<DeviceWire>> = withContext(Dispatchers.IO) {
         runCatching {

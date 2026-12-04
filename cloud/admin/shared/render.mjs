@@ -3193,6 +3193,133 @@ function bodyMessages(d, ctx = {}) {
   return messagesDynamicHtml(d, map, state);
 }
 
+// ---------------------------------------------------------------------------------------------
+// CLEANER E RETENTION (tab `panoramica`, Testimone S8): esecuzioni cloud/telefono, spazio
+// liberato, quota usata con preavviso all'80% e prossima pulizia programmata.
+// Onesta': valori mancanti -> `non so` / `n/d` (mai zeri inventati); storico vuoto -> esplicito.
+// ---------------------------------------------------------------------------------------------
+function fmtCleanerBytes(bytes) {
+  if (bytes == null || !Number.isFinite(Number(bytes))) return 'non so';
+  const n = Number(bytes);
+  if (n === 0) return '0 B';
+  if (n < 1024) return fmtNum(n, 0) + ' B';
+  if (n < 1024 * 1024) return fmtNum(n / 1024, 1) + ' KB';
+  if (n < 1024 * 1024 * 1024) return fmtNum(n / (1024 * 1024), 1) + ' MB';
+  return fmtNum(n / (1024 * 1024 * 1024), 2) + ' GB';
+}
+
+function fmtCleanerPct(ratio) {
+  if (ratio == null || !Number.isFinite(Number(ratio))) return 'non so';
+  return fmtNum(Number(ratio) * 100, 1) + '%';
+}
+
+function fmtCleanerWhen(iso) {
+  if (!iso) return 'non so';
+  const ts = Date.parse(String(iso));
+  if (!Number.isFinite(ts)) return esc(String(iso));
+  return `${dayStamp(iso)} ${clockTime(iso)}`;
+}
+
+function bodyCleaner(d, ctx = {}) {
+  const data = d && typeof d === 'object' ? d : {};
+  const labels = (ctx && ctx.def && ctx.def.labels) || {};
+  const warnPct = Number.isFinite(Number(data.warnThresholdPct)) ? Number(data.warnThresholdPct) : 0.8;
+  const usedPctNum = data.usedPct != null && Number.isFinite(Number(data.usedPct)) ? Number(data.usedPct) : null;
+  const quotaPctDisplay = usedPctNum != null ? Math.round(usedPctNum * 1000) / 10 : null;
+  const warnTickDisplay = Math.round(warnPct * 100);
+  const isOverWarn = usedPctNum != null && usedPctNum >= warnPct;
+  const isCritical = usedPctNum != null && usedPctNum >= 0.95;
+
+  const runs = Array.isArray(data.runs) ? data.runs : [];
+  const runsCount = data.runsCount != null && Number.isFinite(Number(data.runsCount))
+    ? Number(data.runsCount)
+    : runs.length;
+  const totalFreed = data.totalFreedBytes != null && Number.isFinite(Number(data.totalFreedBytes))
+    ? fmtCleanerBytes(data.totalFreedBytes)
+    : 'non so';
+
+  const warnBanner = isOverWarn
+    ? `<div class="${isCritical ? 'alert' : 'note'}" data-cleaner-quota-warn>`
+      + `<b>Preavviso quota (${esc(fmtCleanerPct(usedPctNum))} / soglia ${esc(warnTickDisplay)}%):</b> `
+      + `spazio cloud sopra l'${esc(warnTickDisplay)}%. `
+      + `${data.needsPreNotice ? 'Preavviso 48h in attesa prima di qualsiasi pulizia oldest-first.' : 'Cleaner cloud pronto su audio e media piu vecchi (trascrizioni e metadati restano protetti).'}`
+      + `</div>`
+    : (usedPctNum == null
+      ? '<div class="muted small" data-cleaner-quota-unknown>Quota cloud non dichiarata: soglia preavviso 80% non verificabile.</div>'
+      : '');
+
+  const bar = quotaPctDisplay != null
+    ? `<div class="ramscore" data-cleaner-quota-bar>
+        <div class="rambig"><b>${esc(fmtCleanerPct(usedPctNum))}</b> <span class="muted">quota cloud usata (avviso a ${esc(warnTickDisplay)}%)</span></div>
+        ${barHtml(quotaPctDisplay, warnTickDisplay, 'Quota cloud usata ' + fmtCleanerPct(usedPctNum))}
+      </div>`
+    : '';
+
+  const kpis = `<div class="kv" data-cleaner-kpis>
+    <span>${esc(labels.usedBytes || 'spazio usato')} <b>${esc(fmtCleanerBytes(data.usedBytes))}</b></span>
+    <span>${esc(labels.quotaBytes || 'quota cloud')} <b>${esc(fmtCleanerBytes(data.quotaBytes))}</b></span>
+    <span>${esc(labels.runsCount || 'esecuzioni')} <b>${esc(fmtNum(runsCount, 0))}</b></span>
+    <span>${esc(labels.totalFreedBytes || 'spazio liberato totale')} <b>${esc(totalFreed)}</b></span>
+    <span>${esc(labels.lastRunAt || 'ultima pulizia cloud')} <b>${esc(fmtCleanerWhen(data.lastRunAt))}</b></span>
+    <span>${esc(labels.nextCloudRunAt || 'prossima pulizia cloud')} <b>${esc(fmtCleanerWhen(data.nextCloudRunAt))}</b>${data.cloudSchedule ? ` <span class="muted small">(${esc(data.cloudSchedule)})</span>` : ''}</span>
+  </div>`;
+
+  const localFreeThresholdPct = data.localThresholdFreePct != null && Number.isFinite(Number(data.localThresholdFreePct))
+    ? Math.round(Number(data.localThresholdFreePct) * 100) + '%'
+    : '20%';
+  const localCadence = data.localCadenceHours != null && Number.isFinite(Number(data.localCadenceHours))
+    ? 'ogni ' + Number(data.localCadenceHours) + 'h'
+    : 'non so';
+  const localLast = data.localLastRunAt ? fmtCleanerWhen(data.localLastRunAt) : 'non so';
+  const localFreed = data.localFreedBytes != null ? fmtCleanerBytes(data.localFreedBytes) : 'non so';
+  const localNext = data.localNextRunAt ? fmtCleanerWhen(data.localNextRunAt) : 'non so';
+
+  const targetsTable = `<div class="gthead">Stato cleaner telefono e cloud</div>
+    <div class="tablewrap"><table class="rtable" data-cleaner-targets><thead><tr>
+      <th>Ambito</th><th>Regola / Soglia</th><th>Ultima esecuzione</th><th>Spazio liberato</th><th>Prossima pulizia</th><th>Stato</th>
+    </tr></thead><tbody>
+      <tr data-cleaner-scope="cloud">
+        <td data-label="Ambito"><b>Cloud (R2/D1)</b></td>
+        <td data-label="Regola / Soglia">Avviso ${esc(warnTickDisplay)}% · 7g prova + 30g sola lettura · oldest-first</td>
+        <td data-label="Ultima esecuzione">${esc(fmtCleanerWhen(data.lastRunAt))}</td>
+        <td data-label="Spazio liberato">${esc(totalFreed)}</td>
+        <td data-label="Prossima pulizia">${esc(fmtCleanerWhen(data.nextCloudRunAt))}</td>
+        <td data-label="Stato">${statusPill(isCritical ? 'critical' : (isOverWarn ? 'warn' : (usedPctNum == null ? 'unknown' : 'ok')), ctx.map, isOverWarn ? 'avviso >=80%' : (usedPctNum == null ? 'non so' : 'ok'))}</td>
+      </tr>
+      <tr data-cleaner-scope="device">
+        <td data-label="Ambito"><b>Telefono (locale)</b></td>
+        <td data-label="Regola / Soglia">Spazio libero &lt; ${esc(localFreeThresholdPct)} (${esc(localCadence)}) · solo copie gia' backuppate/esportate</td>
+        <td data-label="Ultima esecuzione">${esc(localLast)}</td>
+        <td data-label="Spazio liberato">${esc(localFreed)}</td>
+        <td data-label="Prossima pulizia">${esc(localNext)}</td>
+        <td data-label="Stato">${statusPill(data.localLastRunAt ? 'ok' : 'unknown', ctx.map, data.localLastRunAt ? 'attivo' : 'non so')}</td>
+      </tr>
+    </tbody></table></div>`;
+
+  const runsBlock = runs.length
+    ? `<div class="gthead">Storico esecuzioni retention (${esc(runs.length)})</div>
+       <div class="tablewrap"><table class="rtable" data-cleaner-runs><thead><tr>
+         <th>Data</th><th>Ambito</th><th class="num">Audio rimossi</th><th class="num">Media rimossi</th><th class="num">Spazio liberato</th><th>Dettaglio</th>
+       </tr></thead><tbody>${
+    runs.slice(0, 20).map((r) => `<tr>
+      <td data-label="Data">${esc(fmtCleanerWhen(r.ranAt))}</td>
+      <td data-label="Ambito"><span class="chip">${esc(r.scope || 'cloud')}</span></td>
+      <td data-label="Audio rimossi" class="num">${esc(fmtNum(r.deletedAudio ?? 0, 0))}</td>
+      <td data-label="Media rimossi" class="num">${esc(fmtNum(r.deletedMedia ?? 0, 0))}</td>
+      <td data-label="Spazio liberato" class="num">${esc(fmtCleanerBytes(r.freedBytes))}</td>
+      <td data-label="Dettaglio">${esc(r.reason || 'non dichiarato')}</td>
+    </tr>`).join('')
+  }</tbody></table></div>`
+    : `<div class="note" data-cleaner-empty>${esc(labels.emptyRuns || 'nessuna esecuzione cleaner registrata finora (store vuoto, nessun file rimosso)')}</div>`;
+
+  const honestyNote = !data.localLastRunAt
+    ? `<div class="muted small">${esc(labels.localUnknownNote || 'telemetria cleaner dispositivo non sincronizzata nel cloud: stato telefono = non so')}</div>`
+    : '';
+  const policyNote = `<div class="muted small">${esc(labels.protectedNote || 'trascrizioni e metadati non vengono mai cancellati dal cleaner cloud; sul telefono nessuna copia unica viene toccata')}</div>`;
+
+  return `${warnBanner}${bar}${kpis}${targetsTable}${runsBlock}${honestyNote}${policyNote}`;
+}
+
 export const RENDERERS = {
   ram: bodyRam, projects: bodyProjects, errors: bodyErrors, gate: bodyGate, jobs: bodyJobs,
   gateHub: bodyGateHub, sessions: bodySessions, vitals: bodyVitals, connectors: bodyConnectors,
@@ -3202,6 +3329,7 @@ export const RENDERERS = {
   camMeasure: bodyCamMeasure, sanitize: bodySanitize,
   calendar: bodyCalendar,
   messages: bodyMessages,
+  cleaner: bodyCleaner,
   premium: bodyPremium,
   generic: bodyGeneric,
 };

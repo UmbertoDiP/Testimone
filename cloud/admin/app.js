@@ -28,6 +28,7 @@ import { purchase, resumePurchase, ACTION } from './vendor/genoma-purchase/engin
 const API_ORIGIN = 'https://testimone-api.dipuortoumberto.workers.dev';
 const STATE_URL = API_ORIGIN + '/api/state';
 const AUTH_URL = API_ORIGIN + '/api/auth/google';
+const RETENTION_URL = API_ORIGIN + '/api/retention/history';
 const ENTITLEMENTS_URL = API_ORIGIN + '/api/my/entitlements';
 const CHECKOUT_URL = API_ORIGIN + '/api/coins/checkout';
 const PROFILE_KEY = 'testimone-profile';const REFRESH_MS = 60 * 1000;
@@ -232,6 +233,48 @@ async function refresh() {
       return;
     }
     if (session) {
+      const hasCleaner = Array.isArray(data.sections) && data.sections.some((s) => s && s.id === 'cleaner');
+      if (!hasCleaner) {
+        try {
+          const retRes = await fetch(RETENTION_URL, { headers, cache: 'no-store' });
+          const ret = await retRes.json().catch(() => null);
+          if (retRes.ok && ret && ret.ok) {
+            const storageSec = Array.isArray(data.sections) ? data.sections.find((s) => s && s.id === 'storage') : null;
+            const stData = (storageSec && storageSec.data) || {};
+            const sum = ret.summary || {};
+            const secs = Array.isArray(data.sections) ? data.sections.slice() : [];
+            secs.push({
+              id: 'cleaner',
+              status: 'ok',
+              source: 'worker:/api/retention/history',
+              generatedAt: new Date().toISOString(),
+              data: {
+                usedBytes: stData.usedBytes ?? null,
+                quotaBytes: stData.quotaBytes ?? null,
+                usedPct: stData.usedPct ?? null,
+                warnThresholdPct: sum.quotaWarnPct ?? 0.8,
+                quotaWarning: stData.usedPct != null ? Number(stData.usedPct) >= (sum.quotaWarnPct ?? 0.8) : null,
+                runsCount: sum.runsCount ?? (Array.isArray(ret.runs) ? ret.runs.length : 0),
+                totalFreedBytes: sum.totalFreedBytes ?? null,
+                totalDeletedAudio: sum.totalDeletedAudio ?? null,
+                totalDeletedMedia: sum.totalDeletedMedia ?? null,
+                lastRunAt: sum.lastRunAt ?? null,
+                lastFreedBytes: sum.lastFreedBytes ?? null,
+                nextCloudRunAt: sum.nextRunAt ?? null,
+                cloudSchedule: sum.cronScheduleUtc || '03:00 UTC',
+                localThresholdFreePct: sum.localThresholdFreePct ?? 0.2,
+                localCadenceHours: sum.localCadenceHours ?? 6,
+                localLastRunAt: null,
+                localFreedBytes: null,
+                localNextRunAt: null,
+                runs: Array.isArray(ret.runs) ? ret.runs : [],
+                generatedAt: new Date().toISOString(),
+              },
+            });
+            data = { ...data, sections: secs };
+          }
+        } catch { /* retention history opzionale in caso di errore rete */ }
+      }
       try {
         const entRes = await fetch(ENTITLEMENTS_URL, { headers, cache: 'no-store' });
         const ent = await entRes.json().catch(() => null);

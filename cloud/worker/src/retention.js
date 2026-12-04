@@ -17,7 +17,24 @@ export const RETENTION_POLICY = {
   premiumQuotaBytes: 50 * 1024 * 1024 * 1024,  // 50 GiB
   accountDeleteGraceDays: 30,
   preNoticeHours: 48,
+  cronScheduleUtc: '03:00 UTC',
+  localThresholdFreePct: 0.20,
+  localCadenceHours: 6,
 };
+
+/**
+ * Calcola la prossima esecuzione UTC giornaliera (03:00 UTC) a partire da `nowMs`.
+ * Funzione pura e deterministica.
+ */
+export function computeNextRetentionRunIso(nowMs = Date.now()) {
+  const base = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const d = new Date(base);
+  const next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 3, 0, 0, 0));
+  if (next.getTime() <= base) {
+    next.setUTCDate(next.getUTCDate() + 1);
+  }
+  return next.toISOString();
+}
 
 /**
  * Classifica un backup in base al prefisso/tipo:
@@ -176,16 +193,141 @@ export async function runRetention(env, nowMs = Date.now()) {
   return { ok: true, runId, deletedAudio, deletedMedia, freedBytes, purgedAccounts, noticesQueued };
 }
 
-export async function queryRetentionHistory(env, accountId = null) {
+function normalizeRunRow(r) {
+  const deletedAudio = Number(r && r.deleted_audio) || 0;
+  const deletedMedia = Number(r && r.deleted_messages) || 0;
+  const freedBytes = Number(r && r.freed_bytes) || 0;
+  return {
+    id: (r && r.id) || null,
+    scope: r && r.account_id ? 'account' : 'cloud',
+    ranAt: (r && r.ran_at) || null,
+    deletedAudio,
+    deletedMedia,
+    deletedTotal: deletedAudio + deletedMedia,
+    freedBytes,
+    reason: (r && r.reason) || 'non dichiarato',
+  };
+}
+
+export async function queryRetentionHistory(env, accountId = null, nowMs = Date.now()) {
   if (!env || !env.DB) return { status: 503, body: { ok: false, code: 'db_missing', reason: 'binding D1 assente' } };
   try {
     const stmt = accountId
       ? env.DB.prepare('SELECT * FROM retention_runs WHERE account_id = ?1 OR account_id IS NULL ORDER BY ran_at DESC LIMIT 30').bind(accountId)
       : env.DB.prepare('SELECT * FROM retention_runs ORDER BY ran_at DESC LIMIT 50');
     const res = await stmt.all();
-    return { status: 200, body: { ok: true, runs: (res && res.results) || [] } };
+    const rawRuns = (res && res.results) || [];
+    const runs = rawRuns.map(normalizeRunRow);
+    const totalFreedBytes = runs.reduce((sum, r) => sum + r.freedBytes, 0);
+    const totalDeletedAudio = runs.reduce((sum, r) => sum + r.deletedAudio, 0);
+    const totalDeletedMedia = runs.reduce((sum, r) => sum + r.deletedMedia, 0);
+    const lastRun = runs[0] || null;
+    const nextRunAt = computeNextRetentionRunIso(nowMs);
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        runs,
+        summary: {
+          runsCount: runs.length,
+          totalFreedBytes,
+          totalDeletedAudio,
+          totalDeletedMedia,
+          lastRunAt: lastRun ? lastRun.ranAt : null,
+          lastFreedBytes: lastRun ? lastRun.freedBytes : null,
+          nextRunAt,
+          cronScheduleUtc: RETENTION_POLICY.cronScheduleUtc,
+          quotaWarnPct: RETENTION_POLICY.quotaWarnPct,
+          trialDays: RETENTION_POLICY.trialDays,
+          readOnlyGraceDays: RETENTION_POLICY.readOnlyGraceDays,
+          localThresholdFreePct: RETENTION_POLICY.localThresholdFreePct,
+          localCadenceHours: RETENTION_POLICY.localCadenceHours,
+        },
+      },
+    };
   } catch (e) {
     return { status: 502, body: { ok: false, code: 'retention_unavailable', reason: String((e && e.message) || e) } };
   }
 }
 
+/**
+ * Costruisce il payload visibile per il pannello (solo metadati, zero PII):
+ * - stato quota e preavviso 80%;
+ * - storico esecuzioni `retention_runs` + spazio liberato;
+ * - prossima pulizia programmata (cloud cron + policy cleaner locale).
+ * Onesta': se D1 non e' leggibile restituisce `ok: false` con `reason`, mai zeri inventati.
+ */
+export async function buildCleanerPanelData(env, opts = {}) {
+  if (!env || !env.DB) return { ok: false, reason: 'binding D1 assente' };
+  const nowMs = Number.isFinite(Number(opts.nowMs)) ? Number(opts.nowMs) : Date.now();
+  const accountId = opts.accountId || null;
+  const usedBytes = opts.usedBytes != null && Number.isFinite(Number(opts.usedBytes)) ? Number(opts.usedBytes) : null;
+  const quotaBytes = opts.quotaBytes != null && Number.isFinite(Number(opts.quotaBytes)) && Number(opts.quotaBytes) > 0
+    ? Number(opts.quotaBytes)
+    : null;
+  const usedPct = (usedBytes != null && quotaBytes != null && quotaBytes > 0)
+    ? Math.round((usedBytes / quotaBytes) * 1000) / 1000
+    : null;
+
+  const hist = await queryRetentionHistory(env, accountId, nowMs);
+  if (hist.status !== 200 || !hist.body || !hist.body.ok) {
+    return { ok: false, reason: (hist.body && hist.body.reason) || 'storico retention non leggibile' };
+  }
+
+  let accountRetention = null;
+  if (accountId) {
+    try {
+      const accRow = await env.DB.prepare(
+        'SELECT a.id, a.created_at, e.plan, e.unlimited FROM accounts a '
+        + 'LEFT JOIN entitlements e ON e.account_id = a.id WHERE a.id = ?1 AND a.deleted_at IS NULL',
+      ).bind(accountId).first();
+      const bRes = await env.DB.prepare(
+        'SELECT id, created_at, bytes, deleted_at FROM backups WHERE account_id = ?1 AND deleted_at IS NULL',
+      ).bind(accountId).all();
+      if (accRow) {
+        accountRetention = evaluateAccountRetention(accRow, (bRes && bRes.results) || [], nowMs);
+      }
+    } catch {
+      accountRetention = null;
+    }
+  }
+
+  const effectiveQuotaBytes = accountRetention ? accountRetention.quotaBytes : quotaBytes;
+  const effectiveUsedBytes = accountRetention ? accountRetention.usedBytes : usedBytes;
+  const effectiveUsedPct = accountRetention
+    ? accountRetention.usedPct
+    : usedPct;
+  const warnThresholdPct = RETENTION_POLICY.quotaWarnPct;
+  const quotaWarning = effectiveUsedPct != null ? effectiveUsedPct >= warnThresholdPct : null;
+
+  const sum = hist.body.summary || {};
+  const runs = hist.body.runs || [];
+
+  return {
+    ok: true,
+    data: {
+      usedBytes: effectiveUsedBytes,
+      quotaBytes: effectiveQuotaBytes,
+      usedPct: effectiveUsedPct,
+      warnThresholdPct,
+      quotaWarning,
+      phase: accountRetention ? accountRetention.phase : (accountId ? 'non so' : 'global'),
+      needsPreNotice: accountRetention ? accountRetention.needsPreNotice : false,
+      runsCount: sum.runsCount,
+      totalFreedBytes: sum.totalFreedBytes,
+      totalDeletedAudio: sum.totalDeletedAudio,
+      totalDeletedMedia: sum.totalDeletedMedia,
+      lastRunAt: sum.lastRunAt,
+      lastFreedBytes: sum.lastFreedBytes,
+      nextCloudRunAt: sum.nextRunAt,
+      cloudSchedule: RETENTION_POLICY.cronScheduleUtc,
+      localThresholdFreePct: RETENTION_POLICY.localThresholdFreePct,
+      localCadenceHours: RETENTION_POLICY.localCadenceHours,
+      localLastRunAt: null,
+      localFreedBytes: null,
+      localNextRunAt: null,
+      runs,
+      generatedAt: new Date(nowMs).toISOString(),
+    },
+  };
+}

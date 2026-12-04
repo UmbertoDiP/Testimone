@@ -15,6 +15,7 @@ import com.genoma.shiftrecorder.data.backup.CloudIndex
 import com.genoma.shiftrecorder.data.backup.CloudIndexEntry
 import com.genoma.shiftrecorder.data.backup.CloudRestoreEngine
 import com.genoma.shiftrecorder.data.backup.RestoreException
+import com.genoma.shiftrecorder.data.backup.SyncApiClient
 import com.genoma.shiftrecorder.data.backup.RecoveryCode
 import com.genoma.shiftrecorder.data.vault.ExportPackager
 import com.genoma.shiftrecorder.data.vault.VaultRepository
@@ -207,23 +208,28 @@ class CloudBackupCoordinator(
             error = null,
         )
         scope.launch {
+            val target = File(appContext.cacheDir, "restore-staging/" + System.currentTimeMillis())
             try {
                 val session = prefs.sessionToken ?: signIn(uiContext)
                     ?: throw RestoreException("login", "accesso non riuscito")
                 prefs.sessionToken = session
                 val api = BackupApiClient(BuildConfig.API_BASE_URL)
+                val syncApi = SyncApiClient(BuildConfig.API_BASE_URL, session)
                 val engine = CloudRestoreEngine(api, session)
                 val rows = withContext(Dispatchers.IO) { api.myBackups(session) }
+                val tombstones = withContext(Dispatchers.IO) {
+                    val ops = syncApi.pullAll(since = 0L, deviceId = prefs.deviceId)
+                    VaultRestore.TombstoneIndex.fromOps(ops)
+                }
                 val opened = withContext(Dispatchers.IO) { engine.open(rows, code) }
                 _state.value = _state.value.copy(restoreTotal = opened.entries.size)
-                val target = File(appContext.filesDir, "restore/" + System.currentTimeMillis())
                 val result = withContext(Dispatchers.IO) {
                     engine.restore(opened, target) { done, total ->
                         _state.value = _state.value.copy(restoreDone = done, restoreTotal = total)
                     }
                 }
                 val summary = withContext(Dispatchers.IO) {
-                    VaultRestore.apply(vault, appContext.filesDir, result.restored)
+                    VaultRestore.apply(vault, appContext.filesDir, result.restored, tombstones = tombstones)
                 }
                 _state.value = _state.value.copy(
                     restoring = false,
@@ -243,6 +249,11 @@ class CloudBackupCoordinator(
                     busy = false,
                     restoreError = mapError(error),
                 )
+            } finally {
+                // Nessun plaintext temporaneo resta su disco al termine del ripristino.
+                withContext(Dispatchers.IO) {
+                    target.deleteRecursively()
+                }
             }
         }
     }

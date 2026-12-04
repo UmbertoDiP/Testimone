@@ -16,7 +16,7 @@ import { panelExport, myExport } from './export.js';
 import { handleSyncPush, handleSyncPull } from './sync.js';
 import { listMyDevices, revokeMyDevice, touchDevice } from './devices.js';
 import { listMyGroups, upsertMyGroups, renameMyGroup, postTrackGroupDaily, queryGroupDaily } from './groups.js';
-import { runRetention, queryRetentionHistory } from './retention.js';
+import { runRetention, queryRetentionHistory, buildCleanerPanelData } from './retention.js';
 import { listAdminUsers, deleteMyAccount } from './users.js';
 import { buildEntitlementsPayload } from './entitlements.js';
 import { consumeCoins, grantWelcomeCoinsOnce } from './coins.js';
@@ -536,6 +536,11 @@ export async function panelState(env = {}) {
 
   const quotaBytes = num(env.STORAGE_QUOTA_BYTES) || 0;
   const usedPct = quotaBytes > 0 ? Math.round((s.backups.bytes / quotaBytes) * 1000) / 1000 : null;
+  const cleaner = await buildCleanerPanelData(env, {
+    accountId: null,
+    usedBytes: s.backups.bytes,
+    quotaBytes: quotaBytes || null,
+  });
 
   const sections = [
     section('service', health(env), 'worker:/api/health'),
@@ -546,6 +551,8 @@ export async function panelState(env = {}) {
       rows: [],
       generatedAt: s.generatedAt,
     }, 'D1 backups (somma bytes) / STORAGE_QUOTA_BYTES', quotaBytes > 0 ? {} : { reason: 'quota non dichiarata: imposta STORAGE_QUOTA_BYTES' }),
+    cleaner.ok ? section('cleaner', cleaner.data, 'D1 retention_runs + backups (solo metadati)')
+      : unavailableSection('cleaner', 'D1 retention_runs', cleaner.reason),
     section('activity', {
       rows: (bak.ok ? bak.rows : []).slice(0, 10).map((b) => ({ quando: b.creato, cosa: 'backup ' + b.stato, esito: b.stato })),
       generatedAt: s.generatedAt,
@@ -648,6 +655,11 @@ export async function myPanelState(env = {}, accountId, opts = {}) {
   const nowIso = new Date().toISOString();
   const quotaBytes = num(env.STORAGE_QUOTA_BYTES) || 0;
   const usedPct = quotaBytes > 0 ? Math.round((totalBytes / quotaBytes) * 1000) / 1000 : null;
+  const myCleaner = await buildCleanerPanelData(env, {
+    accountId,
+    usedBytes: totalBytes,
+    quotaBytes: quotaBytes || null,
+  });
 
   const sections = [
     section('service', health(env), 'worker:/api/health'),
@@ -658,6 +670,8 @@ export async function myPanelState(env = {}, accountId, opts = {}) {
       rows: [],
       generatedAt: nowIso,
     }, 'D1 backups (propri byte) / STORAGE_QUOTA_BYTES', quotaBytes > 0 ? {} : { reason: 'quota non dichiarata: imposta STORAGE_QUOTA_BYTES' }),
+    myCleaner.ok ? section('cleaner', myCleaner.data, 'D1 retention_runs + propri backups (solo metadati)')
+      : unavailableSection('cleaner', 'D1 retention_runs', myCleaner.reason),
     section('activity', {
       rows: bakRows.slice(0, 10).map((b) => ({ quando: b.creato, cosa: 'backup ' + b.stato, esito: b.stato })),
       generatedAt: nowIso,
@@ -1112,7 +1126,7 @@ export default {
       const gate = await requireAccount(request, env);
       if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
       const r = await handleSyncPull(url, env, gate.subject);
-      return json(r.body, r.status);
+      return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
     }
 
     if (path === '/api/my/backups') {

@@ -1,7 +1,11 @@
 // Playwright E2E — 8 combinazioni (360x800, 390x844, 768x1024, 1440x900 x light/dark)
 // Verifica tab Messaggi: separazione Chiamate / WhatsApp, filtri Testo / Audio / Video / Immagini,
-// decifratura in memoria e playback originale (OPUS, MP4, WebP), 0 overflow, tap >= 44px, 0 errori console.
+// decifratura in memoria e playback originale (OPUS, MP4, WebP), 0 overflow, tap >= 44px,
+// contrasto WCAG AA, 0 elementi flottanti fuori header/footer/modali, 0 errori console e screenshot.
 
+import { mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import {
   VAULT_FORMAT,
@@ -11,6 +15,8 @@ import {
 } from '../shared/vault-format.mjs';
 
 const BASE_URL = process.env.PANEL_URL || 'http://127.0.0.1:8788';
+const SCREENSHOT_DIR = join(tmpdir(), 'opencode', 'testimone-messages');
+
 const VIEWPORTS = [
   { name: '360x800', width: 360, height: 800 },
   { name: '390x844', width: 390, height: 844 },
@@ -149,9 +155,13 @@ async function buildVaultFixture() {
   return { blobs, backupRows };
 }
 
+test.beforeAll(async () => {
+  await mkdir(SCREENSHOT_DIR, { recursive: true });
+});
+
 for (const vp of VIEWPORTS) {
   for (const theme of THEMES) {
-    test(`messages E2E ${vp.name} ${theme}: Chiamate/WhatsApp, filtri e playback originale`, async ({ page }) => {
+    test(`messages E2E ${vp.name} ${theme}: Chiamate/WhatsApp, filtri, playback, AA e screenshot`, async ({ page }) => {
       const { blobs, backupRows } = await buildVaultFixture();
       const consoleErrors = [];
       page.on('console', (msg) => {
@@ -204,25 +214,39 @@ for (const vp of VIEWPORTS) {
       await page.goto(`${BASE_URL}/?tab=messaggi&theme=${theme}`, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('[data-msg-root]');
 
-      // 1. Verifica stato locked esplicito (CTA "Sblocca il vault", nessun "sezione non presente")
+      // 1. Verifica stato locked esplicito + screenshot locked
       await expect(page.locator('#sections')).not.toContainText('sezione non presente nello snapshot');
       await expect(page.locator('[data-vault-unlock-btn]')).toBeVisible();
       await expect(page.locator('[data-vault-unlock-btn]')).toContainText('Sblocca il vault');
       await expect(page.locator('[data-msg-channel="calls"]')).toHaveAttribute('aria-selected', 'true');
+      await page.screenshot({
+        path: join(SCREENSHOT_DIR, `messages-${vp.name}-${theme}-locked.png`),
+        fullPage: true,
+      });
+
+      // Sblocco vault in RAM
       await page.fill('input[name="recoveryCode"]', RECOVERY_CODE);
       await page.click('[data-vault-unlock-btn]');
       await expect(page.locator('[data-vault-lock]')).toBeVisible();
 
-      // 2. Playback audio chiamata originale
+      // 2. Playback audio chiamata originale + screenshot calls
       await page.click('[data-msg-play="a-call-1"]');
       const callAudio = page.locator('[data-msg-player="a-call-1"] audio');
       await expect(callAudio).toBeVisible();
       await expect(callAudio).toHaveAttribute('src', /^blob:/);
+      await page.screenshot({
+        path: join(SCREENSHOT_DIR, `messages-${vp.name}-${theme}-calls.png`),
+        fullPage: true,
+      });
       await page.click('[data-msg-close="a-call-1"]');
 
       // 3. Passa a WhatsApp e verifica tutti i filtri
       await page.click('[data-msg-channel="whatsapp"]');
       await expect(page.locator('[data-msg-channel="whatsapp"]')).toHaveAttribute('aria-selected', 'true');
+      await page.screenshot({
+        path: join(SCREENSHOT_DIR, `messages-${vp.name}-${theme}-whatsapp.png`),
+        fullPage: true,
+      });
 
       // Filtro Testo
       await page.click('[data-msg-filter="text"]');
@@ -253,16 +277,20 @@ for (const vp of VIEWPORTS) {
       await page.click('[data-msg-filter="document"]');
       await expect(page.locator('[data-msg-empty]')).toContainText('nessun documento importato');
 
+      // Ritorna su Tutti per la misura di contrasto, tap e layout completo
+      await page.click('[data-msg-filter="all"]');
+
       // 3b. Verifica navigazione tra tab e ritorno su Messaggi (no "sezione non presente")
       await page.click('[data-tab="panoramica"]');
       await page.click('[data-tab="messaggi"]');
       await expect(page.locator('#sections')).not.toContainText('sezione non presente nello snapshot');
       await expect(page.locator('[data-msg-root]')).toBeVisible();
 
-      // 4. Layout: 0 overflow orizzontale, target >= 44px sui controlli visibili, 0 errori console
+      // 4. Layout: 0 overflow orizzontale
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
       expect(overflow, `overflow orizzontale su ${vp.name} ${theme}`).toBe(false);
 
+      // 5. Target touch >= 44px su tutti i controlli visibili nella tab Messaggi
       const smallTargets = await page.evaluate(() => {
         const els = [...document.querySelectorAll('[data-msg-root] button, [data-msg-root] input, [data-msg-root] a')];
         return els
@@ -270,12 +298,116 @@ for (const vp of VIEWPORTS) {
             const r = el.getBoundingClientRect();
             return r.width > 0 && r.height > 0 && el.offsetParent !== null;
           })
-          .filter((el) => el.getBoundingClientRect().height < 44)
-          .map((el) => ({ tag: el.tagName, text: (el.textContent || '').trim().slice(0, 30), h: Math.round(el.getBoundingClientRect().height) }));
+          .filter((el) => el.getBoundingClientRect().height < 44 || el.getBoundingClientRect().width < 44)
+          .map((el) => ({
+            tag: el.tagName,
+            text: (el.textContent || '').trim().slice(0, 30),
+            w: Math.round(el.getBoundingClientRect().width),
+            h: Math.round(el.getBoundingClientRect().height),
+          }));
       });
       expect(smallTargets, `target < 44px su ${vp.name} ${theme}`).toEqual([]);
+
+      // 6. Nessun elemento flottante (fixed/sticky) fuori header (.top), footer (.foot) o modali ([role="dialog"])
+      const rogueFloating = await page.evaluate(() => {
+        const all = [...document.querySelectorAll('*')];
+        return all
+          .filter((el) => {
+            const st = getComputedStyle(el);
+            if (st.position !== 'fixed' && st.position !== 'sticky') return false;
+            if (st.display === 'none' || st.visibility === 'hidden') return false;
+            if (el.closest('header.top, footer.foot, [role="dialog"], .menu-panel')) return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+          })
+          .map((el) => ({ tag: el.tagName, cls: el.className, pos: getComputedStyle(el).position }));
+      });
+      expect(rogueFloating, `elementi flottanti non ammessi su ${vp.name} ${theme}`).toEqual([]);
+
+      // 7. Contrasto WCAG AA (>= 4.5 testo normale, >= 3.0 testo grande >= 18.66px bold o >= 24px)
+      const lowContrast = await page.evaluate(() => {
+        function parseRgba(str) {
+          const m = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/.exec(str || '');
+          if (!m) return { r: 0, g: 0, b: 0, a: 0 };
+          return {
+            r: Number(m[1]),
+            g: Number(m[2]),
+            b: Number(m[3]),
+            a: m[4] === undefined ? 1 : Number(m[4]),
+          };
+        }
+        function composite(fg, bg) {
+          const a = fg.a + bg.a * (1 - fg.a);
+          if (a === 0) return { r: 0, g: 0, b: 0, a: 0 };
+          return {
+            r: (fg.r * fg.a + bg.r * bg.a * (1 - fg.a)) / a,
+            g: (fg.g * fg.a + bg.g * bg.a * (1 - fg.a)) / a,
+            b: (fg.b * fg.a + bg.b * bg.a * (1 - fg.a)) / a,
+            a,
+          };
+        }
+        function effectiveBg(el) {
+          let cur = el;
+          const layers = [];
+          while (cur && cur.nodeType === 1) {
+            const bg = parseRgba(getComputedStyle(cur).backgroundColor);
+            if (bg.a > 0) layers.push(bg);
+            cur = cur.parentElement;
+          }
+          let acc = { r: 255, g: 255, b: 255, a: 1 };
+          for (let i = layers.length - 1; i >= 0; i--) {
+            acc = composite(layers[i], acc);
+          }
+          return acc;
+        }
+        function lum(c) {
+          const ch = [c.r, c.g, c.b].map((v) => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+          });
+          return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+        }
+        function ratio(c1, c2) {
+          const l1 = lum(c1);
+          const l2 = lum(c2);
+          return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        }
+
+        const root = document.querySelector('#sec-messagesHub') || document.querySelector('[data-msg-root]');
+        if (!root) return [];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const failures = [];
+        let node;
+        while ((node = walker.nextNode())) {
+          const text = (node.nodeValue || '').trim();
+          if (!text) continue;
+          const el = node.parentElement;
+          if (!el) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) continue;
+          const st = getComputedStyle(el);
+          if (st.display === 'none' || st.visibility === 'hidden') continue;
+          const fg = parseRgba(st.color);
+          const bg = effectiveBg(el);
+          const cr = ratio(fg, bg);
+          const fs = parseFloat(st.fontSize) || 13;
+          const fw = parseInt(st.fontWeight, 10) || 400;
+          const isLarge = fs >= 24 || (fs >= 18.66 && fw >= 700);
+          const minRequired = isLarge ? 3.0 : 4.5;
+          if (cr < minRequired) {
+            failures.push({
+              text: text.slice(0, 30),
+              ratio: Math.round(cr * 100) / 100,
+              min: minRequired,
+              color: st.color,
+              bg: `rgb(${Math.round(bg.r)},${Math.round(bg.g)},${Math.round(bg.b)})`,
+            });
+          }
+        }
+        return failures;
+      });
+      expect(lowContrast, `contrasto < WCAG AA su ${vp.name} ${theme}`).toEqual([]);
       expect(consoleErrors, `errori console su ${vp.name} ${theme}`).toEqual([]);
     });
   }
 }
-
