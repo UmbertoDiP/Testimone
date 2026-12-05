@@ -88,7 +88,12 @@ class CloudBackupCoordinator(
     private val _state = MutableStateFlow(readState())
     val state: StateFlow<State> = _state.asStateFlow()
 
-    private val mutex = Mutex()
+    // Il lock non e' un Mutex: un giro cancellato a meta' (rete bloccante) lo lasciava
+    // occupato per sempre e il backup non ripartiva piu'. Con il timestamp si libera da solo.
+    private val backupBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile
+    private var backupBusySinceMs: Long = 0L
+    private val backupStaleMs = 10 * 60 * 1000L
     private val appContext = context.applicationContext
 
     private var pendingSession: String? = null
@@ -329,16 +334,29 @@ class CloudBackupCoordinator(
     }
 
     private suspend fun backupNowInternal(): Boolean {
-        if (!mutex.tryLock()) return false
+        if (!backupBusy.compareAndSet(false, true)) {
+            val age = System.currentTimeMillis() - backupBusySinceMs
+            if (age in 0 until backupStaleMs) {
+                android.util.Log.i("ShiftCloud", "backup saltato: giro gia' in corso da ${age / 1000}s")
+                return false
+            }
+            android.util.Log.w("ShiftCloud", "backup: lock stantio da ${age / 1000}s, lo libero")
+        }
+        backupBusySinceMs = System.currentTimeMillis()
         try {
             val token = prefs.sessionToken
             if (token.isNullOrBlank() || isExpired(prefs.expiresAt)) {
+                android.util.Log.i(
+                    "ShiftCloud",
+                    "backup saltato: sessione assente o scaduta (token=${!token.isNullOrBlank()} scaduta=${isExpired(prefs.expiresAt)})",
+                )
                 prefs.clearSession()
                 _state.value = readState().copy(needsLogin = true)
                 return false
             }
             val vmk = loadVmk()
             if (vmk == null) {
+                android.util.Log.i("ShiftCloud", "backup saltato: chiave locale non decifrabile")
                 _state.value = readState().copy(
                     blocked = true,
                     blockReason = "keyfile locale non decifrabile o assente",
@@ -348,6 +366,7 @@ class CloudBackupCoordinator(
             }
             val keyFile = prefs.keyFile
             if (keyFile == null || keyFile.isEmpty()) {
+                android.util.Log.i("ShiftCloud", "backup saltato: keyfile locale assente")
                 _state.value = readState().copy(
                     blocked = true,
                     blockReason = "keyfile locale assente: impossibile garantire il ripristino",
@@ -385,7 +404,8 @@ class CloudBackupCoordinator(
             )
             return false
         } finally {
-            mutex.unlock()
+            backupBusy.set(false)
+            backupBusySinceMs = 0L
         }
     }
 
@@ -482,7 +502,16 @@ class CloudBackupCoordinator(
         )
 
         val entries = CloudIndex.parse(prefs.indexFile.takeIf { it.exists() }?.readText()).toMutableList()
-        val uploaded = entries.map { it.sha256 }.toSet()
+        // La verita' e' il cloud, non l'indice locale: se un blob non c'e' (indice stantio
+        // dopo un giro interrotto) va ricaricato, altrimenti il pannello resta indietro.
+        val remote = runCatching { apiClient.myBackups(token) }.getOrNull()
+        val uploaded = if (remote != null) {
+            remote.mapNotNull { row ->
+                if (row.id.startsWith("f-")) row.id.substring(2) else null
+            }.toSet()
+        } else {
+            entries.map { it.sha256 }.toSet()
+        }
         val newOnes = CloudBackupPlan.select(candidates, uploaded)
         var files = _state.value.uploadedFiles
         var bytes = _state.value.uploadedBytes
@@ -565,7 +594,7 @@ class CloudBackupCoordinator(
                 kind = "audio",
                 sourcePath = record.filePath,
                 sizeBytes = size,
-                sha256 = record.sha256,
+                sha256 = sha256(file),
                 startedAtEpochMs = record.startedAtEpochMs,
                 contactName = record.contactName,
                 phoneNumber = record.phoneNumber,

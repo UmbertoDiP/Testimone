@@ -64,7 +64,7 @@ object CloudBackupScheduler {
             )
             .build()
         WorkManager.getInstance(context)
-            .enqueueUniqueWork(ONCE, ExistingWorkPolicy.REPLACE, request)
+            .enqueueUniqueWork(ONCE, ExistingWorkPolicy.KEEP, request)
     }
 
     fun cancel(context: Context) {

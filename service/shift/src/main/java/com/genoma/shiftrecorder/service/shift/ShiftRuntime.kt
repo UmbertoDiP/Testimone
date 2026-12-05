@@ -99,7 +99,14 @@ object ShiftRuntime {
             )
 
             callMonitor.start()
-            scope.launch { engines.refreshShellAvailability() }
+            scope.launch {
+                engines.refreshShellAvailability()
+                val state = engines.state.value
+                android.util.Log.i(
+                    "ShiftEngine",
+                    "shell disponibile=${state.shellAvailable} motivo=${state.shellReason}",
+                )
+            }
             scope.launch { runCatching { autoImporter.runIfNeeded() } }
 
             isInitialized = true

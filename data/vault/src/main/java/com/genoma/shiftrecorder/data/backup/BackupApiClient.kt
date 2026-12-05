@@ -209,7 +209,7 @@ class BackupApiClient(
     /** I miei blob (chiave, manifest, file): serve al ripristino su un telefono nuovo. */
     fun myBackups(session: String): List<CloudBlobRow> {
         val response = transport.execute(
-            HttpRequest("GET", "$base/api/my/backups", mapOf("authorization" to "Bearer $session")),
+            HttpRequest("GET", "$base/api/my/backups?limit=2000", mapOf("authorization" to "Bearer $session")),
         )
         if (response.code !in 200..299) throw errorFrom(response)
         val json = MiniJsonParser.parseObject(response.text())
