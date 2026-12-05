@@ -362,7 +362,15 @@ class RecordingCoordinator(
             channels = 1,
         )
 
-        val started = engines.start(request)
+        // Se il motore della chiamata non c'e' (Shizuku non disponibile), si registra il
+        // microfono: la chiamata resta nel fascicolo e si puo' riascoltare, invece di sparire.
+        var started = engines.start(request)
+        if (started !is EngineStart.Started && kind == ActiveKind.SIM) {
+            started = engines.start(request.copy(source = CaptureSource.VOICE_RECOGNITION))
+            if (started is EngineStart.Started) {
+                lastEvent = "Shizuku non disponibile: chiamata registrata dal microfono"
+            }
+        }
         android.util.Log.i("ShiftCoordinator", "begin kind=$kind base=${base.absolutePath} start=$started")
         if (started is EngineStart.Started) {
             activeSessionId = sessionId
