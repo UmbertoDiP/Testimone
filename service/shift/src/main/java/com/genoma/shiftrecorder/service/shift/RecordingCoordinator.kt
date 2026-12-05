@@ -98,8 +98,9 @@ class RecordingCoordinator(
 
     fun refresh() = refreshState()
 
-    fun startShift(): Boolean {
-        if (!pinGate.isUnlocked()) {
+    fun startShift(restore: Boolean = false): Boolean {
+        // `restore` = turno che l'utente aveva gia' avviato: al riavvio riparte senza PIN.
+        if (!restore && !pinGate.isUnlocked()) {
             lastEvent = "PIN richiesto: turno non avviato"
             refreshState()
             return false

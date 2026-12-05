@@ -4,6 +4,8 @@ import android.app.Application
 import com.genoma.shiftrecorder.cleaner.StorageJanitorWorker
 import com.genoma.shiftrecorder.cloud.CloudRuntime
 import com.genoma.shiftrecorder.live.LiveCapture
+import com.genoma.shiftrecorder.live.TurnoWatchdogWorker
+import com.genoma.shiftrecorder.service.shift.ShiftForegroundService
 import com.genoma.shiftrecorder.service.shift.ShiftRuntime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +21,8 @@ class ShiftApplication : Application() {
         ShiftRuntime.init(this)
         CloudRuntime.init(this)
         StorageJanitorWorker.schedule(this)
+        TurnoWatchdogWorker.schedule(this)
+        ShiftForegroundService.restoreIfNeeded(this)
         // All'apertura dell'app gli SMS gia' presenti entrano nel vault, una volta sola.
         scope.launch { LiveCapture.captureSms(this@ShiftApplication) }
     }

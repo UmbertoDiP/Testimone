@@ -26,6 +26,7 @@ class ShiftForegroundService : Service() {
         private const val NOTIFICATION_ID = 4101
 
         const val ACTION_START = "com.genoma.shiftrecorder.action.START"
+        const val ACTION_RESTORE = "com.genoma.shiftrecorder.action.RESTORE"
         const val ACTION_STOP = "com.genoma.shiftrecorder.action.STOP"
         const val ACTION_AMBIENT = "com.genoma.shiftrecorder.action.AMBIENT"
         const val ACTION_STOP_RECORDING = "com.genoma.shiftrecorder.action.STOP_RECORDING"
@@ -33,8 +34,40 @@ class ShiftForegroundService : Service() {
         const val ACTION_LIVE_STOP = "com.genoma.shiftrecorder.action.LIVE_STOP"
         const val EXTRA_TITLE = "live_title"
 
+        private const val STATE_PREFS = "testimone_service_state"
+        private const val KEY_TURNO = "turno"
+        private const val KEY_AMBIENT = "ambient"
+
         @Volatile
         private var instance: ShiftForegroundService? = null
+
+        private fun remember(context: Context, key: String, value: Boolean) {
+            context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
+                .edit().putBoolean(key, value).apply()
+        }
+
+        /**
+         * Al boot o dopo un aggiornamento: se il turno/l'ambiente erano attivi, ripartono
+         * senza UI e senza PIN (l'utente li aveva gia' avviati).
+         */
+        fun restoreIfNeeded(context: Context) {
+            if (instance != null) return
+            val prefs = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
+            val app = context.applicationContext
+            if (!prefs.contains(KEY_TURNO)) {
+                // Prima configurazione: il telefono nasce con turno e ambiente sempre attivi.
+                prefs.edit().putBoolean(KEY_TURNO, true).putBoolean(KEY_AMBIENT, true).apply()
+            }
+            if (prefs.getBoolean(KEY_TURNO, false)) {
+                ContextCompat.startForegroundService(
+                    app,
+                    Intent(app, ShiftForegroundService::class.java).setAction(ACTION_RESTORE),
+                )
+            }
+            if (prefs.getBoolean(KEY_AMBIENT, false)) {
+                ambient(app)
+            }
+        }
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(
@@ -91,6 +124,8 @@ class ShiftForegroundService : Service() {
 
         when (intent?.action) {
             ACTION_STOP -> {
+                remember(this, KEY_TURNO, false)
+                remember(this, KEY_AMBIENT, false)
                 ShiftRuntime.coordinator.stopShift()
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -98,8 +133,18 @@ class ShiftForegroundService : Service() {
             }
 
             ACTION_AMBIENT -> {
+                remember(this, KEY_AMBIENT, true)
                 startInForeground(includeMicrophone = true, text = "Registrazione ambientale")
                 ShiftRuntime.coordinator.startAmbient()
+            }
+
+            ACTION_RESTORE -> {
+                if (!ShiftRuntime.coordinator.startShift(restore = true)) {
+                    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                startInForeground(includeMicrophone = false, text = "Turno attivo")
             }
 
             ACTION_STOP_RECORDING -> {
@@ -134,6 +179,7 @@ class ShiftForegroundService : Service() {
                 // startForegroundService impone una notifica entro pochi secondi: la si
                 // pubblica e la si toglie subito se il turno non puo' partire (PIN scaduto),
                 // altrimenti l'utente vedrebbe "Turno attivo" senza alcun turno.
+                remember(this, KEY_TURNO, true)
                 if (!ShiftRuntime.coordinator.startShift()) {
                     startInForeground(includeMicrophone = false, text = "Turno non avviato")
                     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
