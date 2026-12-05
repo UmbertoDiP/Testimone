@@ -668,6 +668,11 @@ class CloudBackupCoordinator(
             "wa_media.json" to BackupInventory.whatsAppMediaJson(whatsAppMedia),
             "groups.json" to GroupInventory.groupsJson(groups, groupMembers),
         )
+        android.util.Log.i(
+            "ShiftCloud",
+            "metadata messages=${messages.size} bytes=" +
+                (files.firstOrNull { it.first == "messages.json" }?.second?.size ?: 0),
+        )
         return files.map { (name, bytes) ->
             val file = File(dir, name)
             file.writeBytes(bytes)
