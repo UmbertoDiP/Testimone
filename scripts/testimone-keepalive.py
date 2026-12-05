@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 
 ADB = r"C:\Users\umber\AppData\Local\Android\Sdk\platform-tools\adb.exe"
@@ -41,8 +42,10 @@ def connect():
     out = subprocess.run([ADB, "devices"], capture_output=True, text=True, encoding="utf-8",
                          errors="ignore", timeout=20).stdout
     for serial in SERIALS:
-        if serial in out:
-            return serial
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[0] == serial and parts[1] == "device":
+                return serial
     return None
 
 
@@ -137,6 +140,8 @@ def ensure_turno(serial):
 
 
 def main():
+    # Il task pianificato non deve mai restare appeso: dopo 3 minuti esce comunque.
+    threading.Timer(180, lambda: os._exit(2)).start()
     serial = connect()
     if not serial:
         log("telefono non raggiungibile")
