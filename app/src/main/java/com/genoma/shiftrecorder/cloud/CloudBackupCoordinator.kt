@@ -550,6 +550,12 @@ class CloudBackupCoordinator(
         val out = ArrayList<CloudCandidate>()
         var totalAddedBytes = 0L
 
+        val metadata = metadataCandidates(
+            records, messages, folders, links, contacts, callLog, whatsAppMedia, groups, groupMembers,
+        )
+        out += metadata
+        totalAddedBytes += metadata.sumOf { it.sizeBytes }
+
         records.forEach { record ->
             val file = File(record.filePath)
             if (!file.isFile || record.sha256.isBlank()) return@forEach
@@ -583,12 +589,6 @@ class CloudBackupCoordinator(
             )
             totalAddedBytes += size
         }
-
-        val metadata = metadataCandidates(
-            records, messages, folders, links, contacts, callLog, whatsAppMedia, groups, groupMembers,
-        )
-        out += metadata
-        totalAddedBytes += metadata.sumOf { it.sizeBytes }
 
         val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
