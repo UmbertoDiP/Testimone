@@ -88,6 +88,7 @@ let msgData = {
   noMetadata: false,
   calls: [],
   whatsapp: [],
+  sms: [],
   contacts: [],
   manifestFiles: new Map(),
   backupRows: [],
@@ -760,6 +761,7 @@ function buildCalItems() {
   return [
     ...(Array.isArray(msgData.calls) ? msgData.calls.map((it) => map(it, 'calls')) : []),
     ...(Array.isArray(msgData.whatsapp) ? msgData.whatsapp.map((it) => map(it, 'whatsapp')) : []),
+    ...(Array.isArray(msgData.sms) ? msgData.sms.map((it) => map(it, 'sms')) : []),
   ].filter((it) => it && it.day);
 }
 
@@ -1075,7 +1077,7 @@ async function executeZip() {
 // Download del SINGOLO media: decifra in RAM e salva, nessuna conversione.
 async function downloadMediaItem(id, btn) {
   if (!msgVmk || !id) return;
-  const item = [...msgData.calls, ...msgData.whatsapp].find((x) => x && x.id === id);
+  const item = [...msgData.calls, ...msgData.whatsapp, ...msgData.sms].find((x) => x && x.id === id);
   if (!item) return;
   if (btn) btn.disabled = true;
   try {
@@ -1234,6 +1236,7 @@ function closeActiveMediaPlayer() {
 
 function lockVaultMemory() {
   closeActiveMediaPlayer();
+  clearSavedVaultCode();
   if (msgVmk && typeof msgVmk.fill === 'function') msgVmk.fill(0);
   msgVmk = null;
   msgEpoch = 1;
@@ -1249,6 +1252,7 @@ function lockVaultMemory() {
     noMetadata: false,
     calls: [],
     whatsapp: [],
+  sms: [],
     contacts: [],
     manifestFiles: new Map(),
     backupRows: [],
@@ -1264,6 +1268,7 @@ function messagesRerender() {
   const root = document.querySelector('[data-msg-root]');
   if (!root || !root.parentElement) return;
   root.parentElement.innerHTML = messagesDynamicHtml(msgData, SECTIONS_MAP, msgState);
+  scheduleVaultAutoUnlock();
 }
 
 function upsertMessagesHubSection(snapshot, sectionObj) {
@@ -1333,7 +1338,7 @@ function findMediaBackupRow(rows, manifestMap, item) {
 }
 
 async function loadMessagesFromVault(headers) {
-  const listRes = await fetch(API_ORIGIN + '/api/my/backups', { headers, cache: 'no-store' });
+  const listRes = await fetch(API_ORIGIN + '/api/my/backups?limit=2000', { headers, cache: 'no-store' });
   const listJson = await listRes.json().catch(() => null);
   if (!listRes.ok || !listJson || !listJson.ok) {
     throw new Error((listJson && (listJson.reason || listJson.error)) || ('HTTP ' + listRes.status));
@@ -1343,7 +1348,8 @@ async function loadMessagesFromVault(headers) {
 
   const manifestMap = new Map();
   let metaManifestEntry = null;
-  const manifestRows = rows.filter((r) => isBackupKind(r, 'manifest', 'm-'));
+  // I media condividono il prefisso m-: i manifest sono i file piccoli.
+  const manifestRows = rows.filter((r) => isBackupKind(r, 'manifest', 'm-') && Number(r.bytes || 0) < 65536);
   for (const mf of manifestRows) {
     // I manifest vecchi sono cifrati con chiavi precedenti: si prova il piu' recente e si
     // passa al successivo solo se il tag non torna (mai far fallire l'intero sblocco).
@@ -1441,7 +1447,7 @@ async function loadMessagesFromVault(headers) {
     ? rawMessages
     : (rawMessages && Array.isArray(rawMessages.messages) ? rawMessages.messages : []);
 
-  const whatsapp = msgArray.map((m, idx) => {
+  const mappedMessages = msgArray.map((m, idx) => {
     const id = String((m && m.id) || ('msg-' + idx));
     const hasMediaFlag = !!(m && (m.media || m.media_name || m.media_kind || m.media_mime || m.media_sha256));
     const desc = resolveMediaDescriptor({
@@ -1462,7 +1468,7 @@ async function loadMessagesFromVault(headers) {
       || (matchedBackup && Array.isArray(matchedBackup.chunks) ? matchedBackup : null);
     return {
       id,
-      channel: 'whatsapp',
+      channel: (m && String(m.kind || '').toUpperCase() === 'SMS') ? 'sms' : 'whatsapp',
       thread: (m && (m.thread || m.sender)) || 'Chat',
       threadKey: (m && m.thread_key) || '',
       sender: (m && m.sender) || '',
@@ -1477,6 +1483,8 @@ async function loadMessagesFromVault(headers) {
       manifestEntry,
     };
   });
+  const whatsapp = mappedMessages.filter((m) => m.channel === 'whatsapp');
+  const sms = mappedMessages.filter((m) => m.channel === 'sms');
 
   const metaEntryBySuffix = (suffix) => Array.from(manifestMap.values())
     .find((f) => f && typeof f.path === 'string' && f.path.endsWith(suffix));
@@ -1598,9 +1606,37 @@ async function enrichMessagesSection(snapshot, headers) {
   }
 }
 
-async function handleUnlockVault() {
+// Il vault si sblocca da solo sul dispositivo dell'admin: il codice resta solo in questo browser
+// (localStorage) e viene rimosso con "Blocca e cancella chiave".
+const VAULT_CODE_KEY = 'testimone.vault.code';
+let autoUnlockTried = false;
+
+function readSavedVaultCode() {
+  try { return localStorage.getItem(VAULT_CODE_KEY) || ''; } catch (e) { return ''; }
+}
+
+function saveVaultCode(code) {
+  try { localStorage.setItem(VAULT_CODE_KEY, String(code)); } catch (e) { /* storage negato */ }
+}
+
+function clearSavedVaultCode() {
+  try { localStorage.removeItem(VAULT_CODE_KEY); } catch (e) { /* storage negato */ }
+}
+
+function scheduleVaultAutoUnlock() {
+  if (autoUnlockTried || msgState.unlocked) return;
+  const code = readSavedVaultCode();
+  if (!code) return;
+  autoUnlockTried = true;
+  setTimeout(() => {
+    if (!msgState.unlocked) handleUnlockVault(code);
+  }, 50);
+}
+
+async function handleUnlockVault(explicitCode) {
+  const fromStore = explicitCode != null && String(explicitCode).trim() !== '';
   const input = document.querySelector('[data-msg-root] input[name="recoveryCode"]');
-  const code = input ? input.value : '';
+  const code = fromStore ? String(explicitCode) : (input ? input.value : '');
   if (!code || !code.trim()) {
     msgState.unlockError = 'Inserisci il codice di recupero per sbloccare il vault.';
     messagesRerender();
@@ -1608,13 +1644,20 @@ async function handleUnlockVault() {
   }
   const headers = authHeaders({ accept: 'application/json' });
   try {
-    const listRes = await fetch(API_ORIGIN + '/api/my/backups', { headers, cache: 'no-store' });
+    const listRes = await fetch(API_ORIGIN + '/api/my/backups?limit=2000', { headers, cache: 'no-store' });
     const listJson = await listRes.json().catch(() => null);
     if (!listRes.ok || !listJson || !listJson.ok) {
       throw new Error((listJson && (listJson.reason || listJson.error)) || ('HTTP ' + listRes.status));
     }
     const rows = Array.isArray(listJson.rows) ? listJson.rows : [];
-    const keyRow = rows.find((r) => isBackupKind(r, 'keyfile', 'k-'));
+    let keyRow = rows.find((r) => isBackupKind(r, 'keyfile', 'k-'));
+    if (!keyRow) {
+      // Con migliaia di media il keyfile esce dalle prime 500 righe: lo si chiede a parte.
+      const keyRes = await fetch(API_ORIGIN + '/api/my/backups?keyfile=1', { headers, cache: 'no-store' });
+      const keyJson = await keyRes.json().catch(() => null);
+      const keyRows = (keyJson && Array.isArray(keyJson.rows)) ? keyJson.rows : [];
+      keyRow = keyRows[0];
+    }
     if (!keyRow) throw new Error('keyfile non trovato nel cloud');
     const keyBytes = await fetchMyBlobBytes(keyRow.id, headers);
     const unlocked = await unlockVmk(keyBytes, code);
@@ -1622,6 +1665,8 @@ async function handleUnlockVault() {
     msgEpoch = unlocked.epoch;
     msgState.unlocked = true;
     msgState.unlockError = null;
+    saveVaultCode(code);
+    autoUnlockTried = true;
     msgData.loading = true;
     messagesRerender();
     await loadMessagesFromVault(headers);
@@ -1632,13 +1677,14 @@ async function handleUnlockVault() {
   } catch (e) {
     msgState.unlocked = false;
     msgState.unlockError = String((e && e.message) || e);
+    if (fromStore) clearSavedVaultCode();
     messagesRerender();
   }
 }
 
 async function handlePlayMessageMedia(itemId) {
   if (!msgVmk) return;
-  const all = [...msgData.calls, ...msgData.whatsapp];
+  const all = [...msgData.calls, ...msgData.whatsapp, ...msgData.sms];
   const item = all.find((x) => x && x.id === itemId);
   if (!item) return;
 

@@ -3269,6 +3269,7 @@ export function messagesDynamicHtml(data, map = SECTIONS_MAP, state = {}) {
   const inGroup = (it) => activeGroup === 'all' || !!(it && it.group && it.group.kind === activeGroup);
   const callsList = (Array.isArray(d.calls) ? d.calls : []).filter(inGroup);
   const waList = (Array.isArray(d.whatsapp) ? d.whatsapp : []).filter(inGroup);
+  const smsList = (Array.isArray(d.sms) ? d.sms : []).filter(inGroup);
   const contactsList = Array.isArray(d.contacts) ? d.contacts : [];
   // Conversazioni: aggregato per thread (nome chat), con conteggio, ultimo evento e media.
   const convMap = new Map();
@@ -3297,6 +3298,7 @@ export function messagesDynamicHtml(data, map = SECTIONS_MAP, state = {}) {
     conversations,
     media: mediaList,
     whatsapp: waList,
+    sms: smsList,
     contacts: contactsList,
   };
 

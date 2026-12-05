@@ -530,11 +530,15 @@ export async function backupsList(env = {}) {
  * Lista dei backup del solo proprietario: serve all'app per ritrovare chiave,
  * manifest e file su un telefono nuovo. Nessun altro account puo' vederla.
  */
-export async function myBackupsList(env = {}, accountId) {
+export async function myBackupsList(env = {}, accountId, opts = {}) {
   if (!accountId) return { ok: false, status: 401, code: 'missing_account', reason: 'account assente' };
+  // Il keyfile e' il piu' vecchio: con migliaia di media usciva oltre il limite di 500.
+  const filterKeyfile = opts && opts.keyfile ? " AND id LIKE 'k-%'" : '';
+  const limit = Math.max(50, Math.min(5000, Number(opts && opts.limit) || 500));
   const res = await queryAll(env,
     'SELECT id, created_at, bytes, sha256, r2_key, status FROM backups '
-    + 'WHERE deleted_at IS NULL AND account_id = ? ORDER BY created_at DESC LIMIT 500',
+    + 'WHERE deleted_at IS NULL AND account_id = ?' + filterKeyfile
+    + ' ORDER BY created_at DESC LIMIT ' + limit,
     [accountId]);
   if (!res.ok) return { ok: false, reason: res.reason };
   return {
@@ -1287,7 +1291,10 @@ export default {
     if (path === '/api/my/backups') {
       const gate = await requireAccount(request, env);
       if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
-      const r = await myBackupsList(env, gate.subject);
+      const r = await myBackupsList(env, gate.subject, {
+        keyfile: url.searchParams.get('keyfile') === '1',
+        limit: url.searchParams.get('limit'),
+      });
       return r.ok ? json(r) : fail(502, 'backups_unavailable', r.reason);
     }
 

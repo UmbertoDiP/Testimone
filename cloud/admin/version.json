@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.19",
-  "builtAt": "2026-12-04T21:20:00Z",
+  "version": "0.1.23",
+  "builtAt": "2026-12-05T19:30:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Pannello: canale Media paginato (200 per volta) per reggere migliaia di file senza bloccare; conversazioni e dettaglio giorno Tutto invariati. Test 65/65."
+  "notes": "Canale SMS separato da WhatsApp: i messaggi kind SMS si leggono nel loro canale, con lo stesso player."
 }

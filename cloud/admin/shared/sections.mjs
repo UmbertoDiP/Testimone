@@ -144,6 +144,13 @@ export const SECTIONS_MAP = {
         emptyByFilter: { all: 'nessun media nel backup' },
       },
       {
+        id: 'sms',
+        title: 'SMS',
+        icon: 'message-square',
+        filters: [{ id: 'all', label: 'Tutti' }],
+        emptyByFilter: { all: 'nessun SMS nel backup' },
+      },
+      {
         id: 'contacts',
         title: 'Rubrica',
         icon: 'users',
