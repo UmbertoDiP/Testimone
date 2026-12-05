@@ -77,6 +77,10 @@ class RecordingCoordinator(
     @Volatile
     private var livePhase: LivePhase = LivePhase.IDLE
 
+    /** Ambient chiuso per far posto a una chiamata: si riprende quando la chiamata finisce. */
+    @Volatile
+    private var ambientWasOn: Boolean = false
+
     /**
      * Avvio e chiusura di una sessione passano da qui: uno stop richiesto mentre
      * l'avvio e' ancora in volo non si perde (prima veniva scartato e la cattura
@@ -243,8 +247,24 @@ class RecordingCoordinator(
         if (active && canAutoRecord()) {
             val app = signals.voipPackage.value ?: "voip"
             scope.launch { sessionLock.withLock { begin(ActiveKind.VOIP, null, app, "notifica") } }
+        } else if (active && pinGate.isConfigured()) {
+            // Anche una chiamata VoIP merita il posto dell'ambient: si registra e poi si riprende.
+            scope.launch {
+                val paused = sessionLock.withLock { pauseAmbientForCapture() }
+                if (!paused) return@launch
+                val app = signals.voipPackage.value ?: "voip"
+                val started = sessionLock.withLock {
+                    if (canAutoRecord()) begin(ActiveKind.VOIP, null, app, "notifica") else null
+                }
+                if (started == null) sessionLock.withLock { resumeAmbientIfNeeded() }
+            }
         } else if (!active && activeKind == ActiveKind.VOIP) {
-            scope.launch { sessionLock.withLock { finish("Chiamata VoIP terminata", shiftId ?: "manual") } }
+            scope.launch {
+                sessionLock.withLock {
+                    finish("Chiamata VoIP terminata", shiftId ?: "manual")
+                    resumeAmbientIfNeeded()
+                }
+            }
         }
     }
 
@@ -272,11 +292,39 @@ class RecordingCoordinator(
                 return
             }
             if (!canAutoRecord()) {
+                // Una registrazione ambientale in corso non deve far perdere la chiamata:
+                // si chiude l'ambient, si registra la chiamata e si riprende l'ambient dopo.
+                if (pinGate.isConfigured()) {
+                    scope.launch {
+                        val paused = sessionLock.withLock { pauseAmbientForCapture() }
+                        if (!paused) {
+                            android.util.Log.i(
+                                "ShiftCoordinator",
+                                "chiamata in entrata non innestata: pinConfigurato=true " +
+                                    "live=$livePhase attiva=${activeSessionId != null}",
+                            )
+                            return@launch
+                        }
+                        val started = sessionLock.withLock {
+                            val number = signals.number.value
+                            if (canAutoRecord() && policyAllows(number)) {
+                                begin(ActiveKind.SIM, number, signals.contact.value, "call-log")
+                            } else {
+                                null
+                            }
+                        }
+                        if (started == null) {
+                            sessionLock.withLock { resumeAmbientIfNeeded() }
+                        }
+                    }
+                    return
+                }
                 // Osservabilita' (R-888): se una chiamata in entrata non si innesta, si dice perche'.
                 android.util.Log.i(
                     "ShiftCoordinator",
-                    "chiamata in entrata non innestata: pin=${pinGate.isUnlocked()} " +
-                        "live=$livePhase attiva=${activeSessionId != null}",
+                    "chiamata in entrata non innestata: pinConfigurato=${pinGate.isConfigured()} " +
+                        "pinSbloccato=${pinGate.isUnlocked()} live=$livePhase " +
+                        "attiva=${activeSessionId != null}",
                 )
                 return
             }
@@ -294,8 +342,36 @@ class RecordingCoordinator(
         } else if (phase == SimCallPhase.IDLE) {
             simRingingObserved = false
             if (activeKind == ActiveKind.SIM) {
-                scope.launch { sessionLock.withLock { finish("Chiamata terminata", shiftId ?: "manual") } }
+                scope.launch {
+                    sessionLock.withLock {
+                        finish("Chiamata terminata", shiftId ?: "manual")
+                        resumeAmbientIfNeeded()
+                    }
+                }
             }
+        }
+    }
+
+    /**
+     * Chiude l'ambient in corso per far posto a una chiamata. Ritorna true se l'ha davvero
+     * messo in pausa: una sessione libera (manuale) non si interrompe mai da sola.
+     */
+    private suspend fun pauseAmbientForCapture(): Boolean {
+        if (activeKind != ActiveKind.AMBIENT || activeSessionId == null) return false
+        if (livePhase != LivePhase.IDLE || liveGroupId != null) return false
+        android.util.Log.i("ShiftCoordinator", "chiamata in entrata: ambient in pausa")
+        ambientWasOn = true
+        finishChunk("Chiamata in arrivo", shiftId ?: "manual")
+        return true
+    }
+
+    /** Riprende l'ambient dopo la chiamata, solo se era acceso prima. */
+    private suspend fun resumeAmbientIfNeeded() {
+        if (!ambientWasOn) return
+        ambientWasOn = false
+        if (activeSessionId == null && livePhase == LivePhase.IDLE) {
+            android.util.Log.i("ShiftCoordinator", "chiamata terminata: riprendo l'ambient")
+            begin(ActiveKind.AMBIENT, null, "Registrazione ambientale", "manuale")
         }
     }
 
@@ -319,10 +395,11 @@ class RecordingCoordinator(
 
     private fun canAutoRecord(): Boolean =
         // R-888: la cattura della chiamata non dipende dal turno avviato; restano i confini del
-        // motore (IDLE), del PIN e della sessione gia' attiva.
+        // motore (IDLE), del PIN configurato e della sessione gia' attiva. La finestra di sblocco
+        // di 30 minuti non deve far perdere le chiamate in arrivo (difetto del 2026-12-05).
         CallCapturePolicy.canStart(
             engineIdle = livePhase == LivePhase.IDLE,
-            pinUnlocked = pinGate.isUnlocked(),
+            pinConfigured = pinGate.isConfigured(),
             hasActiveSession = activeSessionId != null,
         )
 

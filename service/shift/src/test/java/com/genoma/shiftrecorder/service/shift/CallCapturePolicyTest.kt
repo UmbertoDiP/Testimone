@@ -19,24 +19,38 @@ class CallCapturePolicyTest {
 
     @Test
     fun chiamataInEntrataRegistrataConTurnoFermo() {
-        // Motore libero + PIN sbloccato + nessuna sessione: la chiamata si innesta.
+        // Motore libero + PIN configurato + nessuna sessione: la chiamata si innesta.
         // Non c'e' alcun ingresso "turno": il monitoraggio totale non dipende dall'avvio del turno.
         assertTrue(
             CallCapturePolicy.canStart(
                 engineIdle = true,
-                pinUnlocked = true,
+                pinConfigured = true,
                 hasActiveSession = false,
             ),
         )
     }
 
     @Test
-    fun pinBloccatoNonRegistra() {
-        // Senza PIN sbloccato il microfono non si apre: nessuna cattura.
+    fun pinConfiguratoRegistraAncheSeLaSessioneDiSbloccoEScaduta() {
+        // Difetto misurato il 2026-12-05 20:13: la finestra di sblocco scade dopo 30 minuti e
+        // l'app scartava la chiamata ("pin=false"). La cattura in entrata non deve piu' dipendere
+        // dallo sblocco recente: il PIN configurato e' il telefono armato dal proprietario.
+        assertTrue(
+            CallCapturePolicy.canStart(
+                engineIdle = true,
+                pinConfigured = true,
+                hasActiveSession = false,
+            ),
+        )
+    }
+
+    @Test
+    fun pinNonConfiguratoNonRegistra() {
+        // Senza PIN configurato il telefono non e' armato: il microfono non si apre.
         assertFalse(
             CallCapturePolicy.canStart(
                 engineIdle = true,
-                pinUnlocked = false,
+                pinConfigured = false,
                 hasActiveSession = false,
             ),
         )
@@ -48,7 +62,7 @@ class CallCapturePolicyTest {
         assertFalse(
             CallCapturePolicy.canStart(
                 engineIdle = true,
-                pinUnlocked = true,
+                pinConfigured = true,
                 hasActiveSession = true,
             ),
         )
@@ -56,7 +70,7 @@ class CallCapturePolicyTest {
         assertFalse(
             CallCapturePolicy.canStart(
                 engineIdle = false,
-                pinUnlocked = true,
+                pinConfigured = true,
                 hasActiveSession = false,
             ),
         )
@@ -68,7 +82,7 @@ class CallCapturePolicyTest {
         // anche con motore libero e PIN aperto, la decisione combinata resta "non registrare".
         val engineOpen = CallCapturePolicy.canStart(
             engineIdle = true,
-            pinUnlocked = true,
+            pinConfigured = true,
             hasActiveSession = false,
         )
         val policyOk = RecordingGate.shouldRecord(
