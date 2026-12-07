@@ -117,18 +117,15 @@ object AppLock {
 
     /**
      * Calcola il valore effettivo di `FLAG_SECURE`.
-     * Di default e' SEMPRE attivo (`true`). Puo' essere disattivato (`false`) SOLO se `isAdmin == true`
-     * e l'amministratore ha esplicitamente abilitato l'override dev.
+     * La registrazione dello schermo e' consentita di default (richiesta del proprietario,
+     * 2026-12-05): il flag si riattiva solo con l'override esplicito.
      */
-    fun resolveFlagSecure(isAdmin: Boolean, adminOverrideDisable: Boolean): Boolean {
-        if (!isAdmin) return true
-        return !adminOverrideDisable
-    }
+    fun resolveFlagSecure(isAdmin: Boolean, adminOverrideDisable: Boolean): Boolean =
+        !adminOverrideDisable
 
     fun isFlagSecureEnabled(context: Context, isAdmin: Boolean): Boolean {
-        if (!isAdmin) return true
-        val disabled = prefs(context).getBoolean(KEY_FLAG_SECURE_ADMIN_DISABLED, false)
-        return resolveFlagSecure(isAdmin = true, adminOverrideDisable = disabled)
+        val disabled = prefs(context).getBoolean(KEY_FLAG_SECURE_ADMIN_DISABLED, true)
+        return resolveFlagSecure(isAdmin = isAdmin, adminOverrideDisable = disabled)
     }
 
     fun setAdminFlagSecureDisabled(context: Context, isAdmin: Boolean, disabled: Boolean): Boolean {

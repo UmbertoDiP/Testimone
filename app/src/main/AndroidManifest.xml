@@ -115,6 +115,16 @@
             </intent-filter>
         </receiver>
 
+        <!-- Solo ADB/root (permesso DUMP): avvia l'ambient con il PIN, senza interfaccia. -->
+        <receiver
+            android:name=".live.AmbientNowReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.genoma.shiftrecorder.action.AMBIENT_START" />
+            </intent-filter>
+        </receiver>
+
     </application>
 
 </manifest>

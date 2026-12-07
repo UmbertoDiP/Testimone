@@ -91,9 +91,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.RandomAccessFile
 import java.net.URLConnection
+import java.util.UUID
 
 /**
  * Richiesta di apertura/riproduzione di un file originale dal vault (senza alcuna conversione).
@@ -249,40 +252,162 @@ object OriginalMediaResolver {
 }
 
 /**
- * DataSource Media3 che decifra il file del vault in streaming in RAM tramite [SecureFileStore],
- * supportando anche il seek (ricreando lo stream decifrato e saltando i byte richiesti)
- * senza mai scrivere file temporanei in chiaro su disco.
+ * Gestore ibrido per la decifratura on-demand di file media nel vault:
+ * - Sotto [DEFAULT_IN_MEMORY_THRESHOLD_BYTES] (20 MB): decifra una sola volta in RAM con random-access
+ *   istantaneo e azzera il buffer in [dispose].
+ * - Sopra la soglia: decifra in streaming verso un file temporaneo privato in `cacheDir` per evitare
+ *   [OutOfMemoryError] sull'heap JVM, servendo i seek tramite [RandomAccessFile] e sovrascrivendo/cancellando
+ *   il temporaneo alla chiusura.
+ */
+internal class VaultPlaybackSession(
+    private val file: File,
+    private val cacheDir: File,
+    private val inMemoryThresholdBytes: Long = DEFAULT_IN_MEMORY_THRESHOLD_BYTES,
+    private val decryptToBytes: (File) -> ByteArray = SecureFileStore::readDecryptedBytes,
+    private val openDecryptStream: (File) -> InputStream = SecureFileStore::openDecryptedStream,
+    private val plaintextLengthFn: (File) -> Long = SecureFileStore::plaintextLength,
+) {
+    private var inMemoryBytes: ByteArray? = null
+    private var tempFile: File? = null
+    private var raf: RandomAccessFile? = null
+    private var resolvedLength: Long = -1L
+    private var disposed = false
+
+    val usesTempFile: Boolean
+        @Synchronized get() = tempFile != null
+
+    @Synchronized
+    fun ensurePrepared(): Long {
+        if (disposed) throw IOException("Sessione playback gia' chiusa")
+        if (resolvedLength >= 0L) return resolvedLength
+
+        val declaredLength = plaintextLengthFn(file)
+        if (declaredLength <= inMemoryThresholdBytes) {
+            val bytes = decryptToBytes(file)
+            inMemoryBytes = bytes
+            resolvedLength = bytes.size.toLong()
+        } else {
+            val dir = File(cacheDir, TEMP_DIR_NAME).apply { mkdirs() }
+            val tmp = File(dir, "${UUID.randomUUID()}.media")
+            var copied = 0L
+            try {
+                openDecryptStream(file).use { input ->
+                    FileOutputStream(tmp).use { output ->
+                        val buf = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            if (n > 0) {
+                                output.write(buf, 0, n)
+                                copied += n
+                            }
+                        }
+                        output.flush()
+                    }
+                }
+                tempFile = tmp
+                raf = RandomAccessFile(tmp, "r")
+                resolvedLength = copied
+            } catch (t: Throwable) {
+                wipeAndDeleteFile(tmp)
+                throw if (t is IOException) t else IOException("Errore preparazione stream decifrato", t)
+            }
+        }
+        return resolvedLength
+    }
+
+    @Synchronized
+    fun readAt(position: Long, buffer: ByteArray, offset: Int, length: Int): Int {
+        if (disposed) throw IOException("Sessione playback chiusa")
+        val total = ensurePrepared()
+        if (position < 0L || position > total) {
+            throw IOException("Posizione seek oltre la fine del file decifrato")
+        }
+        if (length == 0) return 0
+        if (position == total) return C.RESULT_END_OF_INPUT
+
+        val mem = inMemoryBytes
+        if (mem != null) {
+            val available = (mem.size.toLong() - position).coerceAtMost(length.toLong()).toInt()
+            if (available <= 0) return C.RESULT_END_OF_INPUT
+            System.arraycopy(mem, position.toInt(), buffer, offset, available)
+            return available
+        }
+
+        val reader = raf ?: throw IOException("Reader temporaneo non disponibile")
+        reader.seek(position)
+        val n = reader.read(buffer, offset, length)
+        return if (n < 0) C.RESULT_END_OF_INPUT else n
+    }
+
+    @Synchronized
+    fun dispose() {
+        disposed = true
+        inMemoryBytes?.fill(0)
+        inMemoryBytes = null
+        runCatching { raf?.close() }
+        raf = null
+        tempFile?.let { wipeAndDeleteFile(it) }
+        tempFile = null
+        resolvedLength = -1L
+    }
+
+    companion object {
+        const val DEFAULT_IN_MEMORY_THRESHOLD_BYTES: Long = 20L * 1024L * 1024L
+        const val TEMP_DIR_NAME: String = "vault_media_tmp"
+
+        fun purgeOrphanedTempFiles(cacheDir: File) {
+            val dir = File(cacheDir, TEMP_DIR_NAME)
+            if (!dir.exists() || !dir.isDirectory) return
+            dir.listFiles()?.forEach { f ->
+                if (f.isFile) wipeAndDeleteFile(f)
+            }
+        }
+
+        private fun wipeAndDeleteFile(target: File) {
+            if (!target.exists()) return
+            runCatching {
+                val len = target.length()
+                if (len > 0L) {
+                    val zeros = ByteArray(8192)
+                    RandomAccessFile(target, "rw").use { rf ->
+                        rf.seek(0L)
+                        var remaining = len
+                        while (remaining > 0L) {
+                            val chunk = minOf(remaining, zeros.size.toLong()).toInt()
+                            rf.write(zeros, 0, chunk)
+                            remaining -= chunk
+                        }
+                        rf.fd.sync()
+                    }
+                }
+            }
+            runCatching { target.delete() }
+        }
+    }
+}
+
+/**
+ * DataSource Media3 appoggiato a [VaultPlaybackSession] per servire seek e probing
+ * di ExoPlayer senza i limiti di `CipherInputStream.skip()` con AES/GCM.
  */
 private class VaultEncryptedDataSource(
-    private val file: File,
+    private val session: VaultPlaybackSession,
 ) : BaseDataSource(/* isNetwork = */ false) {
 
-    private var inputStream: InputStream? = null
     private var uri: Uri? = null
+    private var position: Long = 0L
     private var bytesRemaining: Long = C.LENGTH_UNSET.toLong()
     private var opened = false
 
     override fun open(dataSpec: DataSpec): Long {
         uri = dataSpec.uri
         transferInitializing(dataSpec)
-        val totalPlaintextLength = SecureFileStore.plaintextLength(file)
+        val totalPlaintextLength = session.ensurePrepared()
         if (dataSpec.position > totalPlaintextLength) {
             throw IOException("Posizione seek oltre la fine del file decifrato")
         }
-
-        val stream = SecureFileStore.openDecryptedStream(file)
-        var toSkip = dataSpec.position
-        while (toSkip > 0L) {
-            val skipped = stream.skip(toSkip)
-            if (skipped <= 0L) {
-                if (stream.read() == -1) break
-                toSkip--
-            } else {
-                toSkip -= skipped
-            }
-        }
-
-        inputStream = stream
+        position = dataSpec.position
         bytesRemaining = if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
             dataSpec.length
         } else {
@@ -303,10 +428,11 @@ private class VaultEncryptedDataSource(
             minOf(bytesRemaining, length.toLong()).toInt()
         }
 
-        val read = inputStream?.read(buffer, offset, bytesToRead) ?: C.RESULT_END_OF_INPUT
-        if (read < 0) {
+        val read = session.readAt(position, buffer, offset, bytesToRead)
+        if (read == C.RESULT_END_OF_INPUT || read < 0) {
             return C.RESULT_END_OF_INPUT
         }
+        position += read.toLong()
         if (bytesRemaining != C.LENGTH_UNSET.toLong()) {
             bytesRemaining -= read.toLong()
         }
@@ -318,14 +444,9 @@ private class VaultEncryptedDataSource(
 
     override fun close() {
         uri = null
-        try {
-            inputStream?.close()
-        } finally {
-            inputStream = null
-            if (opened) {
-                opened = false
-                transferEnded()
-            }
+        if (opened) {
+            opened = false
+            transferEnded()
         }
     }
 }
@@ -468,19 +589,28 @@ private fun ExoMediaContent(
     var durationMs by remember { mutableLongStateOf(request.durationHintMs.coerceAtLeast(0L)) }
     var codecError by remember { mutableStateOf<String?>(null) }
 
-    val exoPlayer = remember(file.absolutePath) {
-        val dataSourceFactory = DataSource.Factory { VaultEncryptedDataSource(file) }
+    val playbackSession = remember(file.absolutePath) {
+        VaultPlaybackSession(file = file, cacheDir = context.cacheDir)
+    }
+    val exoPlayer = remember(file.absolutePath, request.mimeType) {
+        val dataSourceFactory = DataSource.Factory { VaultEncryptedDataSource(playbackSession) }
+        val validMime = request.mimeType.trim()
+            .takeIf { it.isNotEmpty() && it != "application/octet-stream" && !it.endsWith("/*") }
+        val mediaItem = MediaItem.Builder()
+            .setUri(Uri.fromFile(file))
+            .apply { if (validMime != null) setMimeType(validMime) }
+            .build()
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .build()
             .apply {
-                setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+                setMediaItem(mediaItem)
                 playWhenReady = true
                 prepare()
             }
     }
 
-    DisposableEffect(exoPlayer) {
+    DisposableEffect(exoPlayer, playbackSession) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
@@ -509,6 +639,7 @@ private fun ExoMediaContent(
             exoPlayer.removeListener(listener)
             runCatching { exoPlayer.stop() }
             runCatching { exoPlayer.release() }
+            playbackSession.dispose()
         }
     }
 

@@ -412,6 +412,7 @@ class CloudBackupCoordinator(
     private class KeyfileUploadBlockedException(reason: String, cause: Throwable? = null) : Exception(reason, cause)
 
     private suspend fun runBackup(token: String, vmk: ByteArray, keyFile: ByteArray) {
+        android.util.Log.i("ShiftCloud", "runBackup start")
         val engine = CloudBackupEngine(
             api = apiClient,
             session = token,
@@ -501,21 +502,35 @@ class CloudBackupCoordinator(
             groupMembers = groupMembers,
         )
 
+        android.util.Log.i("ShiftCloud", "candidati=${candidates.size}")
         val entries = CloudIndex.parse(prefs.indexFile.takeIf { it.exists() }?.readText()).toMutableList()
         // La verita' e' il cloud, non l'indice locale: se un blob non c'e' (indice stantio
         // dopo un giro interrotto) va ricaricato, altrimenti il pannello resta indietro.
         val remote = runCatching { apiClient.myBackups(token) }.getOrNull()
-        val uploaded = if (remote != null) {
-            remote.mapNotNull { row ->
-                if (row.id.startsWith("f-")) row.id.substring(2) else null
-            }.toSet()
+        val uploaded = entries.map { it.sha256 }.toSet()
+        // Gli id remoti sono l'impronta troncata a 56 caratteri: si confrontano gli id
+        // veri (stesso remoteId), altrimenti ogni giro ricaricava tutti i 1,9 GB.
+        val uploadedIds = remote?.map { it.id }?.toSet() ?: emptySet()
+        val newOnes = if (remote != null) {
+            val seen = HashSet<String>()
+            candidates.filter { candidate ->
+                val id = CloudBackupPlan.remoteId("f", candidate.sha256)
+                candidate.sha256.isNotBlank() && seen.add(id) && id !in uploadedIds
+            }
         } else {
-            entries.map { it.sha256 }.toSet()
+            CloudBackupPlan.select(candidates, uploaded)
         }
-        val newOnes = CloudBackupPlan.select(candidates, uploaded)
+        android.util.Log.i(
+            "ShiftCloud",
+            "cloud=${remote?.size ?: -1} caricati=${uploaded.size} daCaricare=${newOnes.size}",
+        )
         var files = _state.value.uploadedFiles
         var bytes = _state.value.uploadedBytes
+        var uploadedCount = 0
         for (candidate in newOnes) {
+            if (uploadedCount % 20 == 0) {
+                android.util.Log.i("ShiftCloud", "upload ${uploadedCount + 1}/${newOnes.size} ${candidate.path}")
+            }
             val result = engine.uploadFile("f", File(candidate.sourcePath), candidate.sha256)
             // Lo stesso percorso non puo' comparire due volte nel manifest: vince la versione
             // appena caricata (es. i metadati cambiano, i file audio no).
@@ -535,6 +550,7 @@ class CloudBackupCoordinator(
             )
             prefs.indexFile.writeText(CloudIndex.toJson(entries))
             files += 1
+            uploadedCount += 1
             bytes += candidate.sizeBytes
             _state.value = _state.value.copy(uploadedFiles = files, uploadedBytes = bytes)
         }

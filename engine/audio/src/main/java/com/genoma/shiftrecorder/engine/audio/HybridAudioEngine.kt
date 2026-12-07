@@ -70,7 +70,12 @@ class HybridAudioEngine(
             )
         }
 
-        val preferred: CallAudioEngine = if (availability.available) enhanced else standalone
+        // Regola misurata 2026-12-06: per la sorgente microfono (VOICE_RECOGNITION) si usa
+        // lo standalone, l'unico che ha prodotto audio udibile; il processo shell resta
+        // per le sorgenti che richiedono privilegi.
+        val preferStandalone = request.source == CaptureSource.VOICE_RECOGNITION
+        val preferred: CallAudioEngine =
+            if (availability.available && !preferStandalone) enhanced else standalone
         val primary = preferred.start(request.copy(segment = 0))
         if (primary is EngineStart.Started) {
             active = preferred

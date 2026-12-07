@@ -93,13 +93,12 @@ class AppLockTest {
     }
 
     @Test
-    fun `6 - FLAG_SECURE attivo di default e disattivabile solo da admin`() {
-        // Default per utente standard e admin senza override: sempre true
-        assertTrue(AppLock.resolveFlagSecure(isAdmin = false, adminOverrideDisable = false))
-        assertTrue(AppLock.resolveFlagSecure(isAdmin = false, adminOverrideDisable = true))
-        assertTrue(AppLock.resolveFlagSecure(isAdmin = true, adminOverrideDisable = false))
-
-        // Solo admin con impostazione esplicita puo' disattivarlo
+    fun `6 - FLAG_SECURE spento di default e schermata registrabile`() {
+        // Richiesta del proprietario (2026-12-05): registrare lo schermo per condividere
+        // il funzionamento dell'app. Il flag resta disponibile solo con override esplicito.
+        assertFalse(AppLock.resolveFlagSecure(isAdmin = false, adminOverrideDisable = true))
         assertFalse(AppLock.resolveFlagSecure(isAdmin = true, adminOverrideDisable = true))
+        assertTrue(AppLock.resolveFlagSecure(isAdmin = false, adminOverrideDisable = false))
+        assertTrue(AppLock.resolveFlagSecure(isAdmin = true, adminOverrideDisable = false))
     }
 }

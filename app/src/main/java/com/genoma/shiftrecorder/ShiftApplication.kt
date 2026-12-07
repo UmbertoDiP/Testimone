@@ -7,6 +7,7 @@ import com.genoma.shiftrecorder.live.LiveCapture
 import com.genoma.shiftrecorder.live.TurnoWatchdogWorker
 import com.genoma.shiftrecorder.service.shift.ShiftForegroundService
 import com.genoma.shiftrecorder.service.shift.ShiftRuntime
+import com.genoma.shiftrecorder.ui.VaultPlaybackSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +19,7 @@ class ShiftApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        VaultPlaybackSession.purgeOrphanedTempFiles(cacheDir)
         ShiftRuntime.init(this)
         CloudRuntime.init(this)
         StorageJanitorWorker.schedule(this)

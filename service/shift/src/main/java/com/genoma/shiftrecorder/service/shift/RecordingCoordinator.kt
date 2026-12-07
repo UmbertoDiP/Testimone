@@ -131,6 +131,19 @@ class RecordingCoordinator(
         scope.launch { sessionLock.withLock { finish("Turno terminato", endingShift) } }
     }
 
+    /**
+     * Avvio dell'ambient da shell con PIN: verifica il PIN e poi usa lo stesso percorso
+     * di [startAmbient]. Non apre l'interfaccia e non richiede il device sbloccato.
+     */
+    fun startAmbientWithPin(pin: String): Boolean {
+        if (!pinGate.unlock(pin)) {
+            lastEvent = "PIN errato: ambient non avviato"
+            refreshState()
+            return false
+        }
+        return startAmbient()
+    }
+
     fun startAmbient(): Boolean {
         if (!pinGate.isUnlocked()) {
             lastEvent = "PIN richiesto: registrazione ambientale non avviata"
@@ -393,6 +406,16 @@ class RecordingCoordinator(
         )
     }
 
+
+    /** Registro durevole delle catture (il logcat si azzera): solo metadati, nessun audio. */
+    private fun appendCaptureLog(line: String) {
+        runCatching {
+            val dir = File(appContext.filesDir, "logs").apply { mkdirs() }
+            val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+            File(dir, "capture.log").appendText("$stamp $line\n")
+        }
+    }
+
     private fun canAutoRecord(): Boolean =
         // R-888: la cattura della chiamata non dipende dal turno avviato; restano i confini del
         // motore (IDLE), del PIN configurato e della sessione gia' attiva. La finestra di sblocco
@@ -432,7 +455,10 @@ class RecordingCoordinator(
             sessionId = sessionId,
             outputFile = base,
             source = when (kind) {
-                ActiveKind.SIM -> CaptureSource.VOICE_CALL
+                // La sorgente VOICE_CALL sul processo shell restituisce silenzio su questo
+                // Android (misurato 2026-12-06): la chiamata si registra dal microfono, che
+                // ha gia' prodotto file udibili. VOICE_CALL resta disponibile per il futuro.
+                ActiveKind.SIM -> CaptureSource.VOICE_RECOGNITION
                 ActiveKind.VOIP -> CaptureSource.PLAYBACK
                 ActiveKind.AMBIENT -> CaptureSource.VOICE_RECOGNITION
             },
@@ -450,6 +476,12 @@ class RecordingCoordinator(
             }
         }
         android.util.Log.i("ShiftCoordinator", "begin kind=$kind base=${base.absolutePath} start=$started")
+        if (started is EngineStart.Started) {
+            appendCaptureLog(
+                "begin kind=$kind source=${request.source.label} engine=${started.engine.label} " +
+                    "file=${started.file.name}",
+            )
+        }
         if (started is EngineStart.Started) {
             activeSessionId = sessionId
             activeKind = kind
@@ -503,6 +535,10 @@ class RecordingCoordinator(
         android.util.Log.i(
             "ShiftCoordinator",
             "finish reason=$reason session=$sessionId segments=${segments.size} " +
+                segments.joinToString { "${it.engine}:${it.file.name}:${it.bytes}" },
+        )
+        appendCaptureLog(
+            "finish reason=$reason session=$sessionId " +
                 segments.joinToString { "${it.engine}:${it.file.name}:${it.bytes}" },
         )
 

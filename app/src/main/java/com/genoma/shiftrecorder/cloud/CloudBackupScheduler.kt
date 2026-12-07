@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Un solo lavoro periodico per installazione (KEEP: non si accumulano giri).
- * Ogni 30 minuti, solo con rete: l'app resta muta finche' non c'e' consenso e lavoro da fare.
+ * Ogni 15 minuti, solo con rete: l'app resta muta finche' non c'e' consenso e lavoro da fare.
  * Le novita' (SMS, notifiche WhatsApp) chiedono un giro immediato con debounce.
  */
 object CloudBackupScheduler {
@@ -28,7 +28,7 @@ object CloudBackupScheduler {
             .setRequiredNetworkType(CloudNetworkPolicy.networkType(wifiOnly))
             .setRequiresBatteryNotLow(true)
             .build()
-        val request = PeriodicWorkRequestBuilder<CloudBackupWorker>(30, TimeUnit.MINUTES)
+        val request = PeriodicWorkRequestBuilder<CloudBackupWorker>(15, TimeUnit.MINUTES)
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
             .build()
