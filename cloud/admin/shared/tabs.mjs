@@ -12,6 +12,7 @@
 
 import { orderedTabs, tabDef, SECTIONS_MAP } from './sections.mjs';
 import { iconSvg } from './icons.mjs';
+import { groupOf, GROUPS } from './layout.mjs';
 
 export function defaultTabId(map = SECTIONS_MAP) {
   const wanted = map && map.defaultTab;
@@ -107,12 +108,24 @@ export function renderTabNav(map = SECTIONS_MAP, activeTab = null, opts = {}) {
   const allowed = visible ? new Set(visible) : null;
   const active = normalizeTab(activeTab == null ? null : activeTab, map).tab;
   const counts = opts.counts || {};
-  const items = orderedTabs(map).filter((t) => !allowed || allowed.has(t.id)).map((t) => {
+  // I due gruppi (I miei dati / Piattaforma) ordinano le tab: prima cio' che e' dell'utente.
+  const groupRank = (id) => (groupOf(id) === 'platform' ? 1 : 0);
+  const list = orderedTabs(map)
+    .filter((t) => !allowed || allowed.has(t.id))
+    .sort((a, b) => groupRank(a.id) - groupRank(b.id));
+  let lastGroup = null;
+  const items = list.map((t) => {
     const selected = t.id === active;
     const n = counts[t.id];
     const badge = Number.isFinite(Number(n)) && Number(n) > 0
       ? `<span class="tabcount" aria-label="${Number(n)} elementi">${Number(n)}</span>` : '';
-    return `<a class="tab${selected ? ' is-active' : ''}" id="tab-${t.id}" role="tab"`
+    const g = groupOf(t.id);
+    const sep = g && g !== lastGroup
+      ? `<span class="tabgroup" role="presentation" data-tab-group="${escapeAttr(g)}">`
+        + `${escapeHtml((GROUPS.find((x) => x.id === g) || {}).label || g)}</span>`
+      : '';
+    lastGroup = g || lastGroup;
+    return sep + `<a class="tab${selected ? ' is-active' : ''}" id="tab-${t.id}" role="tab"`
       + ` aria-selected="${selected ? 'true' : 'false'}" aria-controls="panel-${t.id}"`
       + ` tabindex="${selected ? '0' : '-1'}" href="?tab=${encodeURIComponent(t.id)}"`
       + ` data-tab="${t.id}" title="${escapeAttr(t.hint || t.title)}">`

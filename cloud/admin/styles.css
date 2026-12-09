@@ -688,3 +688,13 @@ body[data-player="on"] .selectionbar{bottom:64px}
 .secmeta-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .secmeta-line code{font-size:11px}
 @media (prefers-reduced-motion: reduce){.secmeta summary::before{transition:none}}
+
+/* Gruppi di tab: la fila resta una sola (scrollabile) ma dichiara i due insiemi. */
+.tabgroup{display:inline-flex;align-items:center;flex-shrink:0;padding:0 10px;min-height:44px;
+  font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);
+  border-left:1px solid var(--line);margin-left:var(--s2)}
+.tabgroup:first-child{border-left:0;margin-left:0}
+.tabbar{position:relative}
+.tabbar::after{content:"";position:absolute;right:0;top:0;bottom:0;width:28px;pointer-events:none;
+  background:linear-gradient(to right,transparent,var(--bg))}
+@media (min-width:900px){.tabbar::after{display:none}}
