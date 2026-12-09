@@ -82,6 +82,20 @@ export const SECTIONS_MAP = {
       printHint: 'apre la vista stampabile A4 del fascicolo (copertina, indice, timeline e hash)',
       printEmpty: 'nessun elemento nel periodo',
       printPopupBlocked: 'finestra di stampa bloccata dal browser: consenti i popup per questo sito',
+      // Player persistente e selezione multipla (wireframe 2026-12-09): testi dichiarati in mappa.
+      playerPlay: 'Riproduci', playerPause: 'Pausa', playerNext: 'Voce successiva',
+      playerPrev: 'Voce precedente', playerClose: 'Chiudi player', playerSpeed: 'Velocita',
+      playerSeek: 'Posizione della riproduzione', playerLoading: 'decifro la voce...',
+      playerLocked: 'sblocca il vault per riprodurre', playerError: 'voce non leggibile',
+      playerTooLarge: 'voce oltre il limite di 200 MB: scaricala',
+      playerUnsupported: 'formato non supportato dal browser: scaricalo',
+      playerEmpty: 'nessuna voce in coda', playerQueue: 'in coda',
+      selectRow: 'Seleziona', selectAll: 'Seleziona tutto', selectNone: 'Deseleziona tutto',
+      selectionOne: '1 selezionato', selectionMany: 'selezionati', selectionAll: 'Tutti i',
+      selectionPlay: 'Riproduci selezione', selectionZip: 'Scarica ZIP', selectionClear: 'Annulla',
+      selectionRunning: 'preparo lo ZIP', selectionError: 'ZIP non riuscito',
+      selectionLocked: 'sblocca il vault per scaricare', selectionOverLimit: 'troppi byte selezionati',
+      downloadOne: 'Scarica', downloadAll: 'Scarica tutto',
     },
 
     // Tipi mostrati nelle celle/dettaglio. `source:false` = il contatore non esiste ancora in

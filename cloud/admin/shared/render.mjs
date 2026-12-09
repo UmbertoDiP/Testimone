@@ -2837,7 +2837,14 @@ function calTimelineHtml(items, view, activePlayer) {
   const labels = (view && view.labels) || {};
   const list = Array.isArray(items) ? items : [];
   if (!list.length) return '';
-  const rows = list.slice(0, 200).map((it) => {
+  // Un tetto silenzioso e' una bugia: oltre il limite si dichiara quante voci restano fuori.
+  const CAP = 200;
+  const shown = list.slice(0, CAP);
+  const truncated = list.length > shown.length
+    ? `<li class="caltrow caltmore"><span class="muted small">mostrate ${shown.length} di ${list.length} voci: `
+      + `restringi il periodo o il filtro per vederle tutte</span></li>`
+    : '';
+  const rows = shown.map((it) => {
     if (!it) return '';
     const isMedia = it.mediaKind && it.mediaKind !== MEDIA_KINDS.TEXT;
     const kindLabel = it.kind === 'calls'
@@ -2850,15 +2857,21 @@ function calTimelineHtml(items, view, activePlayer) {
     ].filter(Boolean).join(' · ');
     let acts = '';
     if (isMedia && it.hasBlob) {
-      acts = `<button type="button" class="cbtn" data-msg-play="${esc(it.id)}"`
+      acts = `<button type="button" class="cbtn" data-msg-play="${esc(it.id)}" data-media-play="${esc(it.id)}"`
         + ` aria-label="${esc(msgActionLabel(it.mediaKind, labels))}">${iconSvg('play')}`
         + `<span>${esc(msgActionLabel(it.mediaKind, labels))}</span></button>`
-        + `<button type="button" class="cbtn ghost" data-dl-media="${esc(it.id)}"`
+        + `<button type="button" class="cbtn ghost" data-dl-media="${esc(it.id)}" data-media-download="${esc(it.id)}"`
         + ` aria-label="${esc(labels.download || 'Scarica')} ${esc(it.mediaName || it.id)}">`
         + `${iconSvg('download')}<span>${esc(labels.download || 'Scarica')}</span></button>`;
     }
+    const check = isMedia && it.hasBlob
+      ? `<label class="rowcheck"><input type="checkbox" data-media-select="${esc(it.id)}"`
+        + ` aria-label="${esc((labels.selectRow || 'Seleziona') + ' ' + (it.mediaName || it.id))}"></label>`
+      : '<span class="rowcheck" aria-hidden="true"></span>';
     const player = isMedia && it.hasBlob ? msgMediaPlayerHtml(it, activePlayer, labels) : '';
-    return `<li class="caltrow" data-calt-id="${esc(it.id)}" data-calt-kind="${esc(it.kind)}">`
+    return `<li class="caltrow" data-calt-id="${esc(it.id)}" data-calt-kind="${esc(it.kind)}"`
+      + `${isMedia && it.hasBlob ? ` data-media-row data-media-id="${esc(it.id)}" data-media-kind="${esc(it.mediaKind || '')}"` : ''}>`
+      + `${check}`
       + `<time class="caltime" datetime="${esc(it.at || '')}">${esc(clockTime(it.at))}</time>`
       + `<span class="calttype"><span class="chip">${esc(kindLabel)}</span></span>`
       + `<span class="caltwho"><b>${esc(it.thread || 'Sconosciuto')}</b>`
@@ -2869,7 +2882,7 @@ function calTimelineHtml(items, view, activePlayer) {
       + `${player}</li>`;
   }).join('');
   return `<div class="gthead">${esc(labels.timelineTitle || 'Timeline del giorno')}</div>`
-    + `<ul class="caltimeline">${rows}</ul>`;
+    + `<ul class="caltimeline">${rows}${truncated}</ul>`;
 }
 
 function calDialogHtml(data, model, selected, view, state) {
@@ -2896,6 +2909,7 @@ function calDialogHtml(data, model, selected, view, state) {
   const scopeToggle = `<div class="calscope" role="group" aria-label="${esc(labels.scopeLabel || 'Vista')}">`
     + `<button type="button" class="calfilter${scope === 'day' ? ' is-on' : ''}" data-cal-scope="day" aria-pressed="${scope === 'day' ? 'true' : 'false'}">${esc(labels.scopeDay || 'Questo giorno')}</button>`
     + `<button type="button" class="calfilter${scope === 'all' ? ' is-on' : ''}" data-cal-scope="all" aria-pressed="${scope === 'all' ? 'true' : 'false'}">${esc(labels.scopeAll || 'Tutto')}</button>`
+    + `<button type="button" class="calfilter" data-verify-media title="${esc(labels.verifyMediaHint || 'misura byte, durata e segnale di ogni media del giorno')}">${esc(labels.verifyMedia || 'Verifica media')}</button>`
     + '</div>';
   const line = summary ? `<div class="kv"><span>${esc(scope === 'all' ? (labels.allSummary || 'Totale complessivo') : (labels.daySummary || 'Totale giorno'))} <b>${esc(summary)}</b></span></div>`
     : `<div class="muted">${esc(labels.noData || 'nessuna voce in questo giorno nella fonte')}</div>`;
@@ -3129,6 +3143,9 @@ function msgActionLabel(kind, labels) {
 
 function msgMediaPlayerHtml(item, active, labels) {
   if (!active || active.id !== item.id) return '';
+  // Audio e video vivono nella barra persistente (#playerhost): qui restano solo i tipi che la barra
+  // non sa mostrare, cosi' non ci sono due player per la stessa voce.
+  if (active.kind === MEDIA_KINDS.AUDIO || active.kind === MEDIA_KINDS.VIDEO) return '';
   const closeBtn = `<button type="button" class="btn btn-secondary msg-close-btn" data-msg-close="${esc(item.id)}">`
     + `${iconSvg('x')}<span>${esc(labels.closePlayer || 'Chiudi player')}</span></button>`;
   if (active.error) {
@@ -3620,12 +3637,20 @@ export function renderSection(entry, map = SECTIONS_MAP, snapshot = null, now = 
   const freshLine = fresh.timestamp && Number.isFinite(Date.parse(fresh.timestamp))
     ? `<div class="fresh ${fresh.level}">aggiornato ${clockTime(fresh.timestamp)} (${humanAge(fresh.ageMs)})</div>`
     : `<div class="fresh unknown">aggiornamento non dichiarato</div>`;
+  const srcText = def.source || (section && section.source) || 'non dichiarata';
+  // La fonte e lo stato restano dichiarati ma su una riga sola: tre righe di meta sopra il contenuto
+  // spostavano il calendario sotto la piega (misurato: 1171 px su 390x844).
+  const freshShort = fresh.timestamp && Number.isFinite(Date.parse(fresh.timestamp))
+    ? `agg. ${clockTime(fresh.timestamp)}` : 'agg. non dichiarato';
   return `<section class="card lvl-${status.level}${def.wide ? ' wide' : ''}" id="sec-${esc(def.id)}">
     <div class="cardhead"><h2><span class="ico">${iconSvg(def.icon)}</span>${esc(def.title || def.id)}</h2>
       ${statusPill(status.level, map)}</div>
-    <div class="src">fonte: <code>${esc(def.source || (section && section.source) || 'non dichiarata')}</code>${reason}</div>
-    ${demoNote}
-    ${freshLine}
+    <details class="secmeta"><summary><span class="secmeta-line">fonte: <code>${esc(srcText)}</code>`
+      + ` <span class="muted">· ${esc(freshShort)}</span></span></summary>
+      <div class="src">fonte: <code>${esc(srcText)}</code>${reason}</div>
+      ${demoNote}
+      ${freshLine}
+    </details>
     ${renderBody(def, section, status, { def, map, now, ...(opts || {}), demo: !!section.demo })}
   </section>`;
 }

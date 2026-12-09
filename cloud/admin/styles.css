@@ -582,3 +582,109 @@ th[data-sort].sorted[data-dir="desc"]::after{content:" \25BC"}
 .calscope{display:flex;gap:6px;margin:0 0 var(--s2)}
 .msg-thread-note{display:flex;align-items:center;justify-content:space-between;gap:8px;
   background:var(--panel2);border-radius:8px;padding:6px 10px;margin:0 0 var(--s2);font-size:.85rem}
+
+/* ============================================================================================
+   TESTIMONE — UNA SOLA APP (wireframe docs/wireframes/unificata-pannello-app-2026-12-09.md)
+   Player persistente, selezione multipla, calendario sopra la piega. Solo token esistenti:
+   nessun colore nuovo, nessuna seconda palette.
+   ============================================================================================ */
+
+/* Freschezza e salute diventano chip: prima occupavano 60 px dentro l'header sticky e
+   spingevano il calendario a 1171 px su 390x844 (misurato con Playwright). */
+.chiprow{display:flex;flex-wrap:wrap;gap:var(--s2);margin:var(--s3) 0 var(--s2)}
+.chiprow .stale,.chiprow .healthline{
+  margin:0;padding:4px 10px;border-radius:999px;font-size:12px;line-height:1.35;
+  border:1px solid var(--line);background:var(--panel2);color:var(--muted);
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chiprow .stale.ok,.chiprow .healthline.ok{color:var(--ok);border-color:currentColor}
+.chiprow .stale.warn,.chiprow .healthline.warn{color:var(--warn);border-color:currentColor}
+.chiprow .stale.stale,.chiprow .healthline.critical{color:var(--na-text);border-color:currentColor}
+
+/* Il calendario e' il contenuto primario: le card KPI scendono sotto la griglia.
+   Si sposta con `order`, non col DOM, cosi' il render resta uno solo. */
+#main{display:flex;flex-direction:column}
+#main > *{min-width:0}
+body[data-tab="calendario"] #kpis{order:9}
+
+/* --- Barra player persistente: un solo elemento, fratello del contenuto, sempre in basso --- */
+.playerbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:40;
+  display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;
+  gap:var(--s2);padding:var(--s2) var(--s3);
+  min-height:64px;
+  background:var(--panel);border-top:1px solid var(--line);box-shadow:var(--shadow);
+  padding-bottom:calc(var(--s2) + env(safe-area-inset-bottom))}
+.playerbar[hidden]{display:none}
+.playerbar .pb-main{display:flex;align-items:center;gap:var(--s2);min-width:0}
+.playerbar .pb-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.playerbar .pb-sub{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.playerbar .pb-seek{width:100%;min-width:80px;accent-color:var(--accent);height:44px}
+.playerbar .pb-time{color:var(--muted);font-size:12px;white-space:nowrap}
+.playerbar .pb-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-width:44px;min-height:44px;padding:0 10px;border-radius:var(--r-md);
+  border:1px solid var(--line);background:var(--panel2);color:var(--fg);cursor:pointer}
+.playerbar .pb-btn:hover{background:var(--bg)}
+.playerbar .pb-btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.playerbar .pb-btn.pb-close{border-color:transparent;background:transparent}
+.playerbar[data-status="loading"] .pb-seek{pointer-events:none;opacity:.5}
+.playerbar[data-status="error"],.playerbar[data-status="too_large"],.playerbar[data-status="unsupported"]{
+  border-top-color:var(--na-text)}
+body[data-player="on"] #main{padding-bottom:calc(64px + var(--s4))}
+
+/* --- Barra di selezione: sopra il player, stessa larghezza, una riga sola --- */
+.selectionbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:41;
+  display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;
+  padding:var(--s2) var(--s3);min-height:56px;
+  background:var(--panel2);border-top:1px solid var(--accent);box-shadow:var(--shadow)}
+.selectionbar[hidden]{display:none}
+.selectionbar .sb-count{font-weight:600}
+.selectionbar .sb-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:44px;min-width:44px;padding:0 12px;border-radius:var(--r-md);
+  border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer}
+.selectionbar .sb-btn[disabled]{opacity:.5;cursor:not-allowed}
+body[data-player="on"] .selectionbar{bottom:64px}
+
+/* --- Righe media: casella di selezione + azioni, senza rompere la griglia esistente --- */
+.caltrow{position:relative}
+.caltrow .rowcheck{display:inline-flex;align-items:center;justify-content:center;
+  min-width:44px;min-height:44px;cursor:pointer}
+.caltrow .rowcheck input{width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
+.caltrow.is-selected{background:var(--panel2);box-shadow:inset 3px 0 0 var(--accent)}
+.caltrow.is-playing{box-shadow:inset 3px 0 0 var(--accent2)}
+.caltrow[data-media-state="missing"] .cbtn{opacity:.5;pointer-events:none}
+
+@media (max-width:640px){
+  /* Telefono: titolo sopra, controlli sotto; la barra non copre il pollice. */
+  .playerbar{grid-template-columns:1fr auto;grid-template-areas:"main main" "seek seek" "ctrl ctrl";min-height:64px}
+  .playerbar .pb-main{grid-area:main}
+  .playerbar .pb-seek{grid-area:seek}
+  .playerbar .pb-ctrl{grid-area:ctrl;display:flex;justify-content:center;gap:var(--s2)}
+  body[data-player="on"] #main{padding-bottom:calc(112px + var(--s4))}
+  body[data-player="on"] .selectionbar{bottom:112px}
+}
+@media (min-width:1024px){
+  .playerbar{min-height:88px}
+  body[data-player="on"] #main{padding-bottom:calc(88px + var(--s4))}
+  body[data-player="on"] .selectionbar{bottom:88px}
+}
+@media (min-width:1440px){
+  /* Ultrawide: niente righe lunghe, contenuto centrato. */
+  #main{max-width:1200px;margin:0 auto;width:100%}
+}
+@media (prefers-reduced-motion: reduce){
+  .playerbar,.selectionbar,.caltrow{transition:none}
+}
+
+/* Fonte e stato su una riga sola (details): l'informazione resta, i pixel no. */
+.secmeta{margin:2px 0 var(--s2);font-size:12px;color:var(--muted)}
+.secmeta summary{display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer;
+  list-style:none;overflow:hidden}
+.secmeta summary::-webkit-details-marker{display:none}
+.secmeta summary::before{content:"▸";display:inline-block;transition:transform 120ms}
+.secmeta[open] summary::before{transform:rotate(90deg)}
+.secmeta-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.secmeta-line code{font-size:11px}
+@media (prefers-reduced-motion: reduce){.secmeta summary::before{transition:none}}

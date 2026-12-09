@@ -18,6 +18,11 @@ import { loadDecryptedMedia, MAX_MEDIA_BYTES } from './shared/vault-player.mjs';
 import { zipStore, safeName, buildManifest } from './shared/zip.mjs';
 import { buildDossierPrintHtml } from './shared/dossier-print.mjs';
 import { resolveMediaDescriptor, checkBrowserMediaSupport, MEDIA_KINDS } from './shared/media-kinds.mjs';
+import { createQueue } from './shared/player-queue.mjs';
+import { createSelection } from './shared/media-selection.mjs';
+import { playerBarHtml, playerBarBind, keyToAction } from './shared/player-bar.mjs';
+import { classifyMedia, MEDIA_VERDICTS, describeVerdict, summarizeVerdicts } from './shared/media-authenticity.mjs';
+import { probeMediaBlob } from './shared/media-probe.mjs';
 
 import { tabFromSearch, nextTabId } from './shared/tabs.mjs';
 import { pickTheme, THEME_KEY, THEME_QUERY, isTheme } from './shared/theme.mjs';
@@ -338,6 +343,8 @@ function render(data, opts = {}) {
     messagesState: msgState,
   });
   activeTab = page.activeTab;
+  // Il foglio di stile sposta le card KPI sotto il calendario leggendo questo attributo.
+  document.body.dataset.tab = page.activeTab;
   if (!opts.silent) syncUrl(activeTab, false);
 
   const banner = el('banner');
@@ -388,6 +395,10 @@ function render(data, opts = {}) {
   const sections = el('sections');
   if (sections) sections.innerHTML = page.sectionsHtml;
   mountCalendar();
+  // Lo stato del player e della selezione vive fuori dal DOM: si riapplica dopo ogni render.
+  ensurePlayerHost();
+  playerRender();
+  selectionSync();
 
   const panel = el('menupanel');
   if (panel) panel.innerHTML = menuHtml(menuItems(data, SECTIONS_MAP, data && data.quickLinks));
@@ -1232,6 +1243,11 @@ function closeActiveMediaPlayer() {
     try { msgState.activePlayer.revoke(); } catch { /* noop */ }
   }
   msgState.activePlayer = null;
+  // La barra persistente si spegne con la stessa azione: una sola chiusura per tutti i percorsi.
+  playerQueue = createQueue([], 0);
+  playerStatus = 'idle';
+  releasePlayerUrl();
+  playerRender();
 }
 
 function lockVaultMemory() {
@@ -1682,60 +1698,354 @@ async function handleUnlockVault(explicitCode) {
   }
 }
 
-async function handlePlayMessageMedia(itemId) {
-  if (!msgVmk) return;
-  const all = [...msgData.calls, ...msgData.whatsapp, ...msgData.sms];
-  const item = all.find((x) => x && x.id === itemId);
-  if (!item) return;
+// ---------------------------------------------------------------------------------------------
+// PLAYER PERSISTENTE, SELEZIONE MULTIPLA, AUTENTICITA' DEL MEDIA
+// Una sola barra e un solo media element (`#playerhost`): il re-render della barra non interrompe
+// la riproduzione. L'app fa lo stesso con `TrackPlayerState` (VaultScreen.kt:1430).
+// ---------------------------------------------------------------------------------------------
+let playerQueue = createQueue([], 0);
+let playerStatus = 'idle';
+let playerSpeed = 1;
+let playerUrl = null;
+let playerBound = false;
+let selectedIds = new Set();
+let selection = createSelection({ items: [] });
+const mediaAuth = new Map();
 
-  closeActiveMediaPlayer();
-  const labels = (SECTIONS_MAP.messagesView && SECTIONS_MAP.messagesView.labels) || {};
-  const support = checkBrowserMediaSupport(item.mediaKind, item.mediaMime);
-  if (!support.supported && item.mediaKind !== MEDIA_KINDS.DOCUMENT) {
-    msgState.activePlayer = {
-      id: item.id,
-      error: `${labels.unsupportedFormat || 'formato non supportato dal browser'}: ${item.mediaMime || 'n/d'}`,
-    };
-    calHostsRerender();
-    return;
+function allMediaItems() {
+  return [...msgData.calls, ...msgData.whatsapp, ...msgData.sms].filter(Boolean);
+}
+
+function queueItemOf(it) {
+  const entry = mediaEntryFor(it);
+  const bytes = Number(it.sizeBytes) || Number(entry && entry.sizeBytes) || 0;
+  const dur = it.durationMs ? Math.round(Number(it.durationMs) / 1000) + 's' : '';
+  return {
+    id: it.id,
+    title: it.thread || it.sender || it.mediaName || it.id,
+    subtitle: [it.mediaKind || 'media', dur, bytes ? Math.round(bytes / 1024) + ' KB' : ''].filter(Boolean).join(' · '),
+    kind: it.mediaKind,
+    mime: it.mediaMime,
+    bytes,
+    entry,
+  };
+}
+
+function playableItems() {
+  return allMediaItems()
+    .filter((it) => it && it.hasBlob && it.mediaKind && it.mediaKind !== MEDIA_KINDS.TEXT)
+    .map(queueItemOf)
+    .filter((it) => it.entry);
+}
+
+function ensurePlayerHost() {
+  const host = el('playerhost');
+  const bar = el('playerbar');
+  if (!host || !bar) return null;
+  let media = host.querySelector('[data-player-media]');
+  if (!media) {
+    media = document.createElement('audio');
+    media.setAttribute('data-player-media', '');
+    media.preload = 'metadata';
+    host.insertBefore(media, bar);
   }
+  media.onended = () => playerNext(true);
+  media.ontimeupdate = () => playerRender();
+  media.onplay = () => { playerStatus = 'playing'; playerRender(); };
+  media.onpause = () => { if (playerStatus !== 'loading') { playerStatus = 'paused'; playerRender(); } };
+  if (!playerBound) {
+    playerBarBind(bar, {
+      onPlay: () => playerToggle(),
+      onPause: () => playerToggle(),
+      onNext: () => playerNext(false),
+      onPrev: () => playerPrev(),
+      onSeek: (ms) => { if (media.duration) media.currentTime = ms / 1000; },
+      onSpeed: () => playerCycleSpeed(),
+      onClose: () => closeActiveMediaPlayer(),
+      onDownload: () => { const it = playerQueue.current(); if (it) downloadMediaItem(it.id); },
+    });
+    playerBound = true;
+  }
+  return media;
+}
 
-  const headers = authHeaders({ accept: 'application/octet-stream' });
+function playerRender() {
+  const host = el('playerhost');
+  const bar = el('playerbar');
+  if (!host || !bar) return;
+  const media = host.querySelector('[data-player-media]');
+  const it = playerQueue.current();
+  const html = playerBarHtml({
+    status: playerStatus,
+    item: it,
+    positionMs: media && Number.isFinite(media.currentTime) ? media.currentTime * 1000 : 0,
+    durationMs: media && Number.isFinite(media.duration) ? media.duration * 1000 : 0,
+    speed: playerSpeed,
+    queue: { index: playerQueue.index, size: playerQueue.size },
+  });
+  bar.innerHTML = html;
+  host.hidden = !html;
+  document.body.dataset.player = html ? 'on' : 'off';
+  markPlayingRow(it ? it.id : null);
+}
 
+function markPlayingRow(id) {
+  document.querySelectorAll('[data-media-row]').forEach((row) => {
+    const on = id && row.getAttribute('data-media-id') === id;
+    row.classList.toggle('is-playing', Boolean(on));
+  });
+}
+
+function releasePlayerUrl() {
+  if (playerUrl) {
+    try { URL.revokeObjectURL(playerUrl); } catch { /* gia' revocato */ }
+    playerUrl = null;
+  }
+  const media = document.querySelector('[data-player-media]');
+  if (media) {
+    try { media.pause(); } catch { /* niente in riproduzione */ }
+    media.removeAttribute('src');
+    try { media.load(); } catch { /* noop */ }
+  }
+}
+
+function playerBadge(id, verdict) {
+  const row = document.querySelector(`[data-media-row][data-media-id="${CSS.escape(String(id))}"]`);
+  if (!row) return;
+  let badge = row.querySelector('[data-media-auth]');
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.setAttribute('data-media-auth', '');
+    badge.className = 'chip medauth';
+    const acts = row.querySelector('.caltacts');
+    (acts || row).appendChild(badge);
+  }
+  badge.textContent = verdict;
+  badge.setAttribute('data-verdict', verdict);
+  badge.title = describeVerdict(verdict);
+}
+
+async function playerLoad({ autoplay = true } = {}) {
+  const it = playerQueue.current();
+  if (!it) { playerStatus = 'idle'; playerRender(); return; }
+  const media = ensurePlayerHost();
+  if (!msgVmk) { playerStatus = 'locked'; playerRender(); return; }
+  releasePlayerUrl();
+  playerStatus = 'loading';
+  playerRender();
   try {
-    const entry = item.manifestEntry || (item.backupRow ? {
-      sizeBytes: Number(item.backupRow.sizeBytes || item.backupRow.bytes) || 0,
-      chunks: [item.backupRow.id],
-    } : null);
-    if (!entry) throw new Error(labels.missingBlob || 'file non caricato sul cloud');
-
+    const headers = authHeaders({ accept: 'application/octet-stream' });
     const loaded = await loadDecryptedMedia({
       vmk: msgVmk,
       epoch: msgEpoch,
-      entry,
-      mime: item.mediaMime || 'application/octet-stream',
-      kind: item.mediaKind,
+      entry: it.entry,
+      mime: it.mime || 'application/octet-stream',
+      kind: it.kind,
       fetchChunkBytes: (cid) => fetchMyBlobBytes(cid, headers),
     });
-    msgState.activePlayer = {
-      id: item.id,
+    playerUrl = loaded.url;
+    // Sonda: byte non bastano, si misura durata e segnale sul file decifrato.
+    let probe = { decodable: false, durationMs: null, rms: null, nearEmptyRatio: null };
+    try {
+      const blob = await (await fetch(loaded.url)).blob();
+      probe = await probeMediaBlob(blob);
+    } catch { /* sonda non disponibile: resta unknown, mai ok dedotto */ }
+    const verdict = classifyMedia({
+      bytes: loaded.bytes,
+      durationMs: probe.durationMs,
+      rms: probe.rms,
+      nearEmptyRatio: probe.nearEmptyRatio,
       kind: loaded.kind,
-      url: loaded.url,
-      mime: loaded.mime,
-      revoke: loaded.revoke,
-    };
-    calHostsRerender();
-  } catch (e) {
-    const code = e && e.code;
-    let msg = String((e && e.message) || e);
-    if (code === 'media_too_large' || code === 'audio_too_large') {
-      msg = labels.tooLarge || 'file oltre il limite di 200 MB per la decifratura in memoria';
-    } else if (code === 'unsafe_document_mime') {
-      msg = `${labels.unsafeDocument || 'documento non apribile direttamente nel browser per sicurezza'} (${item.mediaMime || 'n/d'})`;
+      decodable: probe.decodable,
+      probed: Boolean(probe.decodable),
+    }).verdict;
+    mediaAuth.set(it.id, verdict);
+    playerBadge(it.id, verdict);
+    msgState.activePlayer = { id: it.id, kind: loaded.kind, mime: loaded.mime };
+    if (media) {
+      media.src = loaded.url;
+      media.playbackRate = playerSpeed;
+      if (autoplay) {
+        try { await media.play(); playerStatus = 'playing'; } catch { playerStatus = 'paused'; }
+      } else {
+        playerStatus = 'paused';
+      }
+    } else {
+      playerStatus = 'paused';
     }
-    msgState.activePlayer = { id: item.id, error: msg };
-    calHostsRerender();
+  } catch (e) {
+    const code = String((e && e.code) || '');
+    playerStatus = code === 'media_too_large' || code === 'audio_too_large' ? 'too_large'
+      : (code === 'unsafe_document_mime' ? 'unsupported' : 'error');
   }
+  playerRender();
+  calHostsRerender();
+}
+
+function playerStart(id, { autoplay = true } = {}) {
+  const items = playableItems();
+  if (!items.length) return;
+  const idx = Math.max(0, items.findIndex((it) => it.id === id));
+  playerQueue = createQueue(items, idx);
+  return playerLoad({ autoplay });
+}
+
+function playerToggle() {
+  const media = document.querySelector('[data-player-media]');
+  if (!media || !playerUrl) { playerLoad({ autoplay: true }); return; }
+  if (media.paused) { media.play().catch(() => {}); } else { media.pause(); }
+}
+
+function playerNext(auto = false) {
+  const nxt = playerQueue.next();
+  if (!nxt) {
+    if (auto) { playerStatus = 'paused'; playerRender(); }
+    return;
+  }
+  return playerLoad({ autoplay: true });
+}
+
+function playerPrev() {
+  if (!playerQueue.hasPrev) return;
+  playerQueue.prev();
+  return playerLoad({ autoplay: true });
+}
+
+function playerCycleSpeed() {
+  const steps = [1, 1.25, 1.5, 2, 0.75];
+  const i = steps.indexOf(playerSpeed);
+  playerSpeed = steps[(i + 1) % steps.length];
+  const media = document.querySelector('[data-player-media]');
+  if (media) media.playbackRate = playerSpeed;
+  playerRender();
+}
+
+// --- selezione multipla ---------------------------------------------------------------------
+function selectionRender() {
+  const bar = el('selectionbar');
+  if (!bar) return;
+  const labels = (SECTIONS_MAP.calendarView && SECTIONS_MAP.calendarView.labels) || {};
+  const s = selection.summary();
+  if (!s.count) { bar.hidden = true; bar.innerHTML = ''; return; }
+  bar.hidden = false;
+  bar.innerHTML = `<span class="sb-count" data-selection-count>${escapeHtml(s.label)}</span>`
+    + `<button type="button" class="sb-btn" data-selection-play${selection.canPlay() ? '' : ' disabled'}>${escapeHtml(labels.selectionPlay || 'Riproduci selezione')}</button>`
+    + `<button type="button" class="sb-btn" data-selection-zip>${escapeHtml(labels.selectionZip || 'Scarica ZIP')}</button>`
+    + `<button type="button" class="sb-btn" data-selection-clear>${escapeHtml(labels.selectionClear || 'Annulla')}</button>`;
+}
+
+function selectionSync() {
+  selection = createSelection({ items: playableItems(), maxBytes: MAX_MEDIA_BYTES });
+  // La selezione sopravvive al re-render: si riapplicano gli id ancora esistenti.
+  for (const id of selectedIds) selection.add(id);
+  selectedIds = new Set(selection.ids());
+  document.querySelectorAll('[data-media-row]').forEach((row) => {
+    row.classList.toggle('is-selected', selection.has(row.getAttribute('data-media-id')));
+    const box = row.querySelector('[data-media-select]');
+    if (box) box.checked = selection.has(row.getAttribute('data-media-id'));
+  });
+  selectionRender();
+}
+
+function selectionToggle(id) {
+  const r = selection.toggle(id);
+  if (!r.ok && r.reason) {
+    const labels = (SECTIONS_MAP.calendarView && SECTIONS_MAP.calendarView.labels) || {};
+    setCalOut(r.reason === 'selection_over_limit'
+      ? (labels.selectionOverLimit || 'troppi byte selezionati') : 'limite di voci raggiunto');
+  }
+  selectedIds = new Set(selection.ids());
+  selectionSync();
+}
+
+async function selectionZip() {
+  const items = selection.items();
+  if (!items.length || !msgVmk) return;
+  const bar = el('selectionbar');
+  const labels = (SECTIONS_MAP.calendarView && SECTIONS_MAP.calendarView.labels) || {};
+  const countEl = bar && bar.querySelector('[data-selection-count]');
+  const btn = bar && bar.querySelector('[data-selection-zip]');
+  if (btn) btn.disabled = true;
+  const headers = authHeaders({ accept: 'application/octet-stream' });
+  try {
+    const used = new Set();
+    const files = [];
+    const entries = [];
+    let done = 0;
+    for (const it of items) {
+      if (countEl) countEl.textContent = `${labels.selectionRunning || 'preparo lo ZIP'} ${done}/${items.length}`;
+      const bytes = await decryptFile({
+        vmk: msgVmk,
+        epoch: msgEpoch,
+        entry: it.entry,
+        fetchChunkBytes: (cid) => fetchMyBlobBytes(cid, headers),
+      });
+      let name = safeName(it.title + '-' + it.id + (it.kind === 'video' ? '.mp4' : '.m4a'));
+      if (used.has(name)) name = name.replace(/(\.[^.]+)$/, '-' + done + '$1');
+      used.add(name);
+      files.push({ name, bytes, mtime: Date.now() });
+      entries.push({ id: it.id, file: name, bytes: bytes.length, sha256: await sha256Hex(bytes), status: 'verified' });
+      done += 1;
+    }
+    const manifest = buildManifest({ from: null, to: null, filter: { source: 'selection', type: 'all' }, entries });
+    files.unshift({ name: 'manifest.json', bytes: new TextEncoder().encode(JSON.stringify(manifest, null, 2)), mtime: Date.now() });
+    const zip = zipStore(files);
+    downloadBlob(new Blob([zip], { type: 'application/zip' }), 'testimone-selezione-' + Date.now() + '.zip');
+  } catch (e) {
+    if (countEl) countEl.textContent = (labels.selectionError || 'ZIP non riuscito') + ': ' + String((e && e.message) || e);
+  } finally {
+    if (btn) btn.disabled = false;
+    setTimeout(() => selectionRender(), 1500);
+  }
+}
+
+function selectionPlay() {
+  const first = selection.items().find((it) => it.kind === 'audio' || it.kind === 'video');
+  if (first) playerStart(first.id, { autoplay: true });
+}
+
+// --- verifica strutturata dei media del giorno -------------------------------------------------
+async function verifyDayMedia() {
+  const rows = [...document.querySelectorAll('[data-media-row]')];
+  if (!rows.length) { setCalOut('nessun media da verificare in questo giorno'); return; }
+  if (!msgVmk) { setCalOut('sblocca il vault per verificare i media'); return; }
+  const headers = authHeaders({ accept: 'application/octet-stream' });
+  const verdicts = [];
+  for (const row of rows) {
+    const id = row.getAttribute('data-media-id');
+    const it = allMediaItems().find((x) => x && x.id === id);
+    if (!it) continue;
+    let verdict = mediaAuth.get(id);
+    if (!verdict) {
+      try {
+        const entry = mediaEntryFor(it);
+        const loaded = await loadDecryptedMedia({
+          vmk: msgVmk, epoch: msgEpoch, entry, mime: it.mediaMime || 'application/octet-stream',
+          kind: it.mediaKind, fetchChunkBytes: (cid) => fetchMyBlobBytes(cid, headers),
+        });
+        const blob = await (await fetch(loaded.url)).blob();
+        const probe = await probeMediaBlob(blob);
+        verdict = classifyMedia({
+          bytes: loaded.bytes, durationMs: probe.durationMs, rms: probe.rms,
+          nearEmptyRatio: probe.nearEmptyRatio, kind: loaded.kind,
+          decodable: probe.decodable, probed: Boolean(probe.decodable),
+        }).verdict;
+        loaded.revoke();
+      } catch (e) {
+        verdict = String((e && e.code) === 'media_too_large' ? MEDIA_VERDICTS.UNKNOWN : MEDIA_VERDICTS.UNDECODABLE);
+      }
+      mediaAuth.set(id, verdict);
+    }
+    playerBadge(id, verdict);
+    verdicts.push(verdict);
+  }
+  const sum = summarizeVerdicts(verdicts);
+  setCalOut(`verifica media: ${sum.label}`
+    + (sum.failed ? ` — ${sum.failed} non verificati (${Object.entries(sum.counts).filter(([k]) => k !== 'ok').map(([k, v]) => k + ':' + v).join(', ')})` : ''));
+}
+
+async function handlePlayMessageMedia(itemId) {
+  return playerStart(itemId, { autoplay: true });
 }
 
 function wireMessages() {
@@ -1802,7 +2112,8 @@ function wireMessages() {
       return;
     }
     const playBtn = t.closest('[data-msg-play]');
-    if (playBtn) {
+    // I bottoni con `data-media-play` sono gestiti dal player persistente (init): non si duplica.
+    if (playBtn && !playBtn.hasAttribute('data-media-play')) {
       handlePlayMessageMedia(playBtn.getAttribute('data-msg-play'));
       return;
     }
@@ -1838,6 +2149,38 @@ function init() {
   } else {
     showLogin('');
   }
+  // Player persistente, selezione multipla e verifica dei media: un solo punto di ascolto.
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const play = t.closest('[data-media-play]');
+    if (play) { e.preventDefault(); playerStart(play.getAttribute('data-media-play')); return; }
+    const dl = t.closest('[data-media-download]');
+    if (dl) { e.preventDefault(); downloadMediaItem(dl.getAttribute('data-media-download'), dl); return; }
+    if (t.closest('[data-selection-zip]')) { selectionZip(); return; }
+    if (t.closest('[data-selection-clear]')) { selection.clear(); selectedIds = new Set(); selectionSync(); return; }
+    if (t.closest('[data-selection-play]')) { selectionPlay(); return; }
+    if (t.closest('[data-verify-media]')) { verifyDayMedia(); return; }
+  });
+  document.addEventListener('change', (e) => {
+    const box = e.target;
+    if (box && box.matches && box.matches('[data-media-select]')) {
+      selectionToggle(box.getAttribute('data-media-select'));
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    const action = keyToAction(e.key, {
+      hasNext: playerQueue.hasNext, hasPrev: playerQueue.hasPrev, target: e.target,
+    });
+    if (!action || playerStatus === 'idle') return;
+    const media = document.querySelector('[data-player-media]');
+    if (action === 'toggle') { e.preventDefault(); playerToggle(); }
+    else if (action === 'next') { e.preventDefault(); playerNext(false); }
+    else if (action === 'prev') { e.preventDefault(); playerPrev(); }
+    else if (action === 'seek-forward') { e.preventDefault(); if (media) media.currentTime = Math.min(media.duration || 0, media.currentTime + 10); }
+    else if (action === 'seek-back') { e.preventDefault(); if (media) media.currentTime = Math.max(0, media.currentTime - 10); }
+    else if (action === 'close') { e.preventDefault(); closeActiveMediaPlayer(); }
+  });
 }
 init();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && panelStarted) refresh(); });

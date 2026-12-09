@@ -47,6 +47,10 @@ docs/*
 !docs/REQUISITI-CALENDARIO.md
 !docs/REQUISITI-MESSAGGI-CLOUD.md
 !docs/REQUISITI-PIN.md
+!docs/wireframes/
+!docs/wireframes/*.md
+!docs/TICKETS-UNA-SOLA-APP-2026-12-09.md
+!docs/loot/LOOT-PLAYER-2026-12-09.md
 
 # Materiale di lavoro del ladro: resta locale, mai nel repo pubblico
 .thief/

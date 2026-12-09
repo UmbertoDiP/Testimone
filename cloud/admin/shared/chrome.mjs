@@ -43,15 +43,25 @@ export function chromeHtml() {
       ${HEADER_ACTIONS.map(actionHtml).join('')}
     </div>
   </div>
-  <p id="staleness" class="stale unknown" role="status" aria-live="polite">in caricamento...</p>
-  <p id="health" class="healthline unknown" role="status" aria-live="polite">salute: in caricamento...</p>
   <nav id="tabs" class="tabbar" aria-label="Sezioni del pannello"></nav>
 </header>
 <main id="main">
   <div id="banner" class="banner" hidden></div>
+  <!-- Freschezza e salute come chip: stavano nell'header e spingevano il calendario sotto la piega. -->
+  <div class="chiprow">
+    <p id="staleness" class="stale unknown" role="status" aria-live="polite">in caricamento...</p>
+    <p id="health" class="healthline unknown" role="status" aria-live="polite">salute: in caricamento...</p>
+  </div>
   ${skeletonHtml()}
 </main>
-<footer class="foot">Pannello admin di Testimone. Le card dichiarano la fonte e lo stato: nessun valore inventato.</footer>`;
+<footer class="foot">Pannello admin di Testimone. Le card dichiarano la fonte e lo stato: nessun valore inventato.</footer>
+<!-- Player persistente e selezione multipla: ospiti FUORI dal contenuto, cosi' un re-render della
+     barra non interrompe la riproduzione. Il media element vive qui una volta sola. -->
+<div id="playerhost" hidden>
+  <audio data-player-media preload="metadata"></audio>
+  <div id="playerbar"></div>
+</div>
+<div id="selectionbar" class="selectionbar" data-selection-bar hidden></div>`;
 }
 
 // Voci del menu "Altro": le tab (deep-link) + i collegamenti dichiarati dal payload (solo se presenti).
