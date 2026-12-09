@@ -25,6 +25,7 @@ Regola di lettura: un ticket e' chiuso solo quando il criterio di accettazione e
 | T-210 | "Salva in Download" per un singolo media (MediaStore) | `app/src/main/java/.../ui/DeviceExport.kt`, `MediaPlayerSheet.kt` | todo | file presente in `Download/Testimone/` dopo il tap, verificato con `adb shell ls` |
 | T-211 | "Salva in Download" per lo ZIP del periodo | `VaultScreen.kt`, `ShiftViewModel.kt`, `DeviceExport.kt` | todo | ZIP in `Download/Testimone/` + `verify-install`-style controllo sha256 |
 | T-212 | i18n delle due stringhe nuove su 35 locale | `app/src/main/res/values-*` | todo | `node scripts/check-i18n.cjs` exit 0 **e** nessuna stringa inglese nelle locale non inglesi |
+| T-213 | L'app misura il file appena chiuso e marca `silent`/`too_small` nel vault | `service/shift/.../RecordingCoordinator.kt`, `data/vault` | todo | una registrazione di silenzio digitale compare nel registro con il verdetto, non come voce valida |
 
 Motivo del rinvio: le due stringhe nuove richiedono 35 traduzioni (gate `check-i18n.cjs`), che passano
 dal traduttore; aggiungerle solo in italiano romperebbe la parita' dichiarata.
@@ -39,6 +40,27 @@ dal traduttore; aggiungerle solo in italiano romperebbe la parita' dichiarata.
 | T-223 | Controlli accessibili del player | `muxinc/media-chrome` (MIT, 174 KB) | solo se i controlli scritti a mano non passano l'audit a11y |
 
 ---
+
+## Autenticita' del media (richiesta owner 2026-12-09)
+
+Il rischio dichiarato: *"gli audio che registriamo sono reali o sono file vuoti/silenzio?"*.
+
+| Pezzo | Dove | Cosa misura |
+|---|---|---|
+| Classificatore puro | `cloud/admin/shared/media-authenticity.mjs` | byte, durata, RMS, quota campioni nulli -> `ok / silent / too_small / too_short / undecodable / missing / unknown` |
+| Sonda nel browser | `cloud/admin/shared/media-probe.mjs` | decodifica il file decifrato e calcola RMS reale (WebAudio) |
+| Azione nel pannello | dettaglio giorno -> **Verifica media** | riepilogo `n/m verificati` e conteggio dei non verificati per tipo |
+| Verifica offline | `scripts/verify-media.mjs <cartella|zip>` | `ffprobe` + `volumedetect`, exit 1 se un media non e' verificato |
+| Caso noto gia' chiuso | `RecordingCoordinator.kt:456` | `VOICE_CALL` sul processo shell restituiva **silenzio** su questo Android: dal 2026-12-06 si registra con `VOICE_RECOGNITION` |
+
+Prova della sonda (misurata, fixture generata con ffmpeg):
+
+```
+silent      silenzio.m4a    2.0s   -91 dB    1527 B
+ok          tono.m4a        2.0s   -21.1 dB  17580 B
+too_small   vuoto.m4a       n/d    n/d       300 B
+1/3 verificati
+```
 
 ## Difetti misurati da chiudere (dal loot)
 
