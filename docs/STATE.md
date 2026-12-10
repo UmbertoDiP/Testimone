@@ -545,9 +545,15 @@ non sei sicuro"*.
 | Release GitHub | "Shift Recorder vX" + APK legacy (due APK, uno non coperto da SHA256) | workflow corretto: "Testimone vX" + `Testimone-X.apk` + `SHA256SUMS.txt` |
 | Landing | CTA verso 0.14.6 "Shift Recorder", immagini 404 | release v0.18.1, asset e screenshot 200, didascalie allineate, menu legale a `/#...` |
 
-Falco in Chrome (stesso metro, 11 rotte, 64 combinazioni): **73 -> 94 -> 96/100 PRONTA**.
+Falco in Chrome (stesso metro, 11 rotte, 64 combinazioni): **73 -> 94 -> 96 -> 97/100 PRONTA**.
 Chiusi: CTA morta, 6 risorse 404, ancore rotte, canonical/sitemap con 308, tab bar non scopribile.
+Giro 4 (verifica mirata): catena CTA `/download/` -> `v0.18.1` verificata scaricando l'APK
+(`sha256sum -c` OK, `6aeab153…`), nessun 'ShiftRecorder' nella latest, 0 link `index.html` residui
+nelle pagine legali, pannello con UN solo `.tabbar` e classi di scroll corrette, 6/6 combinazioni
+senza regressioni.
+
 Restano dichiarati: screenshot con brand vecchio (serve il telefono libero: `scripts/capture-app-shots.cjs`),
-bottone Google 40 px (widget ufficiale), `?demo=1` a zero (deontologico, poco comunicativo).
+bottone Google 40 px (widget ufficiale), `?demo=1` a zero (deontologico, poco comunicativo), release
+storiche <= v0.14.6 ancora 'Shift Recorder' (debito, non toccate).
 
 Test: `:data:vault` 195/195, `:app` 77/77, pannello 197/197, i18n 462x35, design gate 99/100.
