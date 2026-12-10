@@ -7,25 +7,25 @@
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://testimone.pages.dev/privacy.html</loc>
+    <loc>https://testimone.pages.dev/privacy</loc>
     <lastmod>2026-12-04</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://testimone.pages.dev/terms.html</loc>
+    <loc>https://testimone.pages.dev/terms</loc>
     <lastmod>2026-12-04</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://testimone.pages.dev/cookie.html</loc>
+    <loc>https://testimone.pages.dev/cookie</loc>
     <lastmod>2026-12-04</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://testimone.pages.dev/eula.html</loc>
+    <loc>https://testimone.pages.dev/eula</loc>
     <lastmod>2026-12-04</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>

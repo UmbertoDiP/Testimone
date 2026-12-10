@@ -705,8 +705,8 @@ body[data-player="on"] .selectionbar{bottom:64px}
   border-left:1px solid var(--line);margin-left:var(--s2)}
 .tabgroup:first-child{border-left:0;margin-left:0}
 .tabbar{position:relative}
-.tabbar::after{content:"";position:absolute;right:0;top:0;bottom:0;width:28px;pointer-events:none;
-  background:linear-gradient(to right,transparent,var(--bg))}
+.tabbar::after{content:"";position:absolute;right:0;top:0;bottom:0;width:40px;pointer-events:none;
+  background:linear-gradient(to right,transparent,var(--panel))}
 @media (min-width:900px){.tabbar::after{display:none}}
 
 /* Ricerca locale (T-222): campo largo, contatore a destra, nessun nuovo colore. */

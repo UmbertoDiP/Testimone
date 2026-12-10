@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.27",
-  "builtAt": "2026-12-10T14:20:00Z",
+  "version": "0.1.28",
+  "builtAt": "2026-12-10T16:05:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Verdetto di qualita' sul media anche nel pannello (chip in Chiamate e timeline, con durata dal manifest), ZIP scritto sul disco scelto dall'utente (a blocchi, fallback al download classico) e timeline che carica le voci mentre scorri con content-visibility sulle righe fuori schermo."
+  "notes": "Due modalita' scelte dall'utente (Sempre attivo o A turno) con PIN facoltativo, verdetto di qualita' del media, ZIP scritto sul disco, timeline che scorre e cancello visivo design gate (99/100 PRONTA) agganciato alla release."
 }

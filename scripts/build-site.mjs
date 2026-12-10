@@ -3,6 +3,7 @@
 // Zero dipendenze esterne. Non committa e non deploya.
 
 import { cp, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,7 +11,13 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..');
 const SITE_SRC = join(REPO_ROOT, 'cloud', 'site');
 const ADMIN_SRC = join(REPO_ROOT, 'cloud', 'admin');
-const LEGACY_SITE_SRC = resolve(REPO_ROOT, '..', 'ShiftRecorderSite');
+// La cartella della landing storica e' stata rinominata: senza questa lista il build produceva
+// un sito con CTA, screenshot e og:image a 404 (misurato dal falco il 2026-12-10).
+const LEGACY_SITE_CANDIDATES = [
+  resolve(REPO_ROOT, '..', 'TestimoneSite'),
+  resolve(REPO_ROOT, '..', 'ShiftRecorderSite'),
+];
+const LEGACY_SITE_SRC = LEGACY_SITE_CANDIDATES.find((dir) => existsSync(dir)) || LEGACY_SITE_CANDIDATES[0];
 const DIST_DIR = join(REPO_ROOT, 'cloud', 'site-dist');
 
 const DEPLOY_COMMAND = 'npx wrangler pages deploy cloud/site-dist --project-name testimone --branch master';
@@ -189,7 +196,9 @@ async function runChecks() {
   }
 
   if (!(await pathExists(LEGACY_SITE_SRC))) {
-    warnings.push('Sorgente legacy ShiftRecorderSite non trovato: ' + LEGACY_SITE_SRC);
+    // Non e' un avviso: senza questa sorgente mancano download, releases, source, screenshot e
+    // og:image, cioe' la CTA di conversione. Deve fermare il deploy, non essere ignorato.
+    errors.push('Sorgente landing non trovata (attesa TestimoneSite o ShiftRecorderSite): ' + LEGACY_SITE_SRC);
   }
 
   return {
