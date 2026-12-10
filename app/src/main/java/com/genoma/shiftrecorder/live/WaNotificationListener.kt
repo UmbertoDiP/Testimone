@@ -26,7 +26,8 @@ class WaNotificationListener : NotificationListenerService() {
         if (text.isEmpty()) return
         // Avvisi di servizio (backup, aggiornamenti, "Controlla le nuove chat") non sono conversazioni.
         if (title.equals("WhatsApp", ignoreCase = true) && !text.contains(":")) return
-        val thread = title.ifBlank { "WhatsApp" }
+        // Il titolo e' il contatto o il gruppo; per le notifiche di gruppo il mittente sta nel testo.
+        val thread = title.ifBlank { text.substringBefore(':', "").trim() }
         val call = LiveKeys.isWhatsAppCall(text, notification.category)
         val outgoing = LiveKeys.isOutgoingCall(text)
         val at = if (sbn.postTime > 0L) sbn.postTime else System.currentTimeMillis()

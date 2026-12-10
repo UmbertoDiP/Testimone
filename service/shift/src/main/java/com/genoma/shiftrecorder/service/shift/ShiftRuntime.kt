@@ -104,6 +104,7 @@ object ShiftRuntime {
                 settings = settings,
                 targets = targets,
                 directory = directory,
+                callLog = callMonitor,
             )
 
             callMonitor.start()
@@ -116,6 +117,15 @@ object ShiftRuntime {
                 )
             }
             scope.launch { runCatching { autoImporter.runIfNeeded() } }
+            // I record vecchi con nome generico prendono il nome dalla rubrica; nessun audio riscritto.
+            scope.launch {
+                runCatching {
+                    val changed = vault.enrichRecordingNames { number -> directory.nameFor(number) }
+                    if (changed > 0) {
+                        android.util.Log.i("ShiftVault", "nomi completati: $changed schede")
+                    }
+                }
+            }
 
             isInitialized = true
         }

@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.genoma.shiftrecorder.R
+import com.genoma.shiftrecorder.data.vault.ContactLabels
 import com.genoma.shiftrecorder.data.vault.MessageEntity
 import com.genoma.shiftrecorder.data.vault.RecordingEntity
 import java.io.File
@@ -96,15 +97,16 @@ fun MessagesScreen(
     val callCounts = remember(recordings, dayStartMs) {
         MessagesFilterEngine.countCalls(recordings, dayStartMs)
     }
-    val visibleCalls = remember(recordings, callFilter, dayStartMs) {
-        MessagesFilterEngine.filterCalls(recordings, callFilter, dayStartMs)
+    val unknownContact = stringResource(R.string.vault_unknown_contact)
+    val callGroups = remember(recordings, callFilter, dayStartMs, unknownContact) {
+        MessagesFilterEngine.groupCalls(recordings, callFilter, dayStartMs, unknownContact)
     }
 
     val waCounts = remember(allMessages, dayStartMs) {
         MessagesFilterEngine.countWhatsApp(allMessages, dayStartMs)
     }
-    val visibleWa = remember(allMessages, waFilter, dayStartMs) {
-        MessagesFilterEngine.filterWhatsApp(allMessages, waFilter, dayStartMs)
+    val waGroups = remember(allMessages, waFilter, dayStartMs, unknownContact) {
+        MessagesFilterEngine.groupWhatsApp(allMessages, waFilter, dayStartMs, unknownContact)
     }
 
     Column(
@@ -268,7 +270,7 @@ fun MessagesScreen(
 
         // Contenuto lista della sezione attiva
         if (activeSection == MessagesSection.CALLS) {
-            if (visibleCalls.isEmpty()) {
+            if (callGroups.isEmpty()) {
                 EmptySectionState(
                     title = "Nessun audio chiamata registrato",
                     hint = "Le chiamate registrate nel turno o dal registratore libero appaiono qui nel formato originale.",
@@ -280,16 +282,27 @@ fun MessagesScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(visibleCalls, key = { "call_${it.id}" }) { record ->
-                        CallRecordingItemRow(
-                            record = record,
-                            onPlay = { viewModel.openCallPlayback(record) },
-                        )
+                    callGroups.forEach { group ->
+                        item(key = "call_group_${group.key}") {
+                            ContactGroupHeader(
+                                title = group.title,
+                                detail = group.number?.takeIf { it != group.title },
+                                count = group.records.size,
+                                plural = "chiamate",
+                                testTag = "call_group_${group.key}",
+                            )
+                        }
+                        items(group.records, key = { "call_${it.id}" }) { record ->
+                            CallRecordingItemRow(
+                                record = record,
+                                onPlay = { viewModel.openCallPlayback(record) },
+                            )
+                        }
                     }
                 }
             }
         } else {
-            if (visibleWa.isEmpty()) {
+            if (waGroups.isEmpty()) {
                 val emptyTitle = when (waFilter) {
                     WhatsAppMediaFilter.ALL -> "Nessun messaggio WhatsApp importato"
                     WhatsAppMediaFilter.TEXT -> "Nessun messaggio di testo importato"
@@ -309,11 +322,22 @@ fun MessagesScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(visibleWa, key = { "wa_${it.id}" }) { entry ->
-                        WhatsAppItemRow(
-                            entry = entry,
-                            onOpenMedia = { viewModel.openMessagePlayback(entry) },
-                        )
+                    waGroups.forEach { group ->
+                        item(key = "wa_group_${group.key}") {
+                            ContactGroupHeader(
+                                title = group.title,
+                                detail = null,
+                                count = group.messages.size,
+                                plural = "messaggi",
+                                testTag = "wa_group_${group.key}",
+                            )
+                        }
+                        items(group.messages, key = { "wa_${it.id}" }) { entry ->
+                            WhatsAppItemRow(
+                                entry = entry,
+                                onOpenMedia = { viewModel.openMessagePlayback(entry) },
+                            )
+                        }
                     }
                 }
             }
@@ -329,6 +353,49 @@ fun MessagesScreen(
 }
 
 @Composable
+private fun ContactGroupHeader(
+    title: String,
+    detail: String?,
+    count: Int,
+    plural: String,
+    testTag: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (detail != null) {
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        Text(
+            text = "$count $plural",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 private fun CallRecordingItemRow(
     record: RecordingEntity,
     onPlay: () -> Unit,
@@ -337,10 +404,22 @@ private fun CallRecordingItemRow(
         val f = File(record.filePath)
         f.exists() && f.canRead()
     }
-    val contactLabel = record.contactName?.takeIf { it.isNotBlank() }
-        ?: record.phoneNumber?.takeIf { it.isNotBlank() }
-        ?: record.liveTitle?.takeIf { it.isNotBlank() }
-        ?: stringResource(R.string.contact_unknown)
+    // Nome, poi numero, poi il titolo della sessione: mai un'etichetta generica al posto del numero.
+    val contactLabel = ContactLabels.display(
+        contactName = record.contactName,
+        phoneNumber = record.phoneNumber,
+        fallbackTitle = record.liveTitle,
+        unknown = stringResource(R.string.vault_unknown_contact),
+    )
+    val numberLine = record.phoneNumber
+        ?.takeIf { it.isNotBlank() && !ContactLabels.isGeneric(it) && it != contactLabel }
+    val metaLine = listOfNotNull(
+        formatDate(record.startedAtEpochMs),
+        numberLine,
+        "Audio",
+        formatDuration(record.durationMs),
+        formatBytes(record.fileSizeBytes),
+    ).joinToString(" · ")
 
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -370,13 +449,12 @@ private fun CallRecordingItemRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${formatDate(record.startedAtEpochMs)} · Audio · ${formatDuration(record.durationMs)} · ${formatBytes(record.fileSizeBytes)}",
+                    text = metaLine,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                )
-            }
+                )            }
             if (fileExists) {
                 IconButton(
                     onClick = onPlay,
@@ -426,8 +504,18 @@ private fun WhatsAppItemRow(
     }
 
     val headerTitle = buildString {
-        append(entry.threadTitle)
-        val sender = entry.sender?.takeIf { it.isNotBlank() && !it.equals(entry.threadTitle, ignoreCase = true) }
+        // Contatto o gruppo, mai "WhatsApp": il sender si aggiunge solo se dice qualcosa in piu'.
+        append(
+            ContactLabels.display(
+                contactName = entry.threadTitle,
+                phoneNumber = null,
+                fallbackTitle = null,
+                unknown = stringResource(R.string.vault_unknown_contact),
+            ),
+        )
+        val sender = entry.sender?.takeIf {
+            it.isNotBlank() && !ContactLabels.isGeneric(it) && !it.equals(entry.threadTitle, ignoreCase = true)
+        }
         if (sender != null) {
             append(" · ").append(sender)
         }

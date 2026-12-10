@@ -36,7 +36,7 @@ object LiveKeys {
     /** Nome del thread WhatsApp: un gruppo o un contatto, mai vuoto. */
     fun whatsAppThreadKey(thread: String): String {
         val clean = thread.trim().replace(Regex("\\s+"), " ")
-        return "wa:" + (clean.ifEmpty { "WhatsApp" }.lowercase(Locale.ROOT))
+        return "wa:" + (clean.ifEmpty { "unknown" }.lowercase(Locale.ROOT))
             .replace(Regex("[^a-z0-9]+"), "-")
             .trim('-')
             .ifEmpty { "unknown" }

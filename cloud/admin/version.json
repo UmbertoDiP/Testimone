@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.27",
-  "builtAt": "2026-12-10T14:20:00Z",
+  "version": "0.1.29",
+  "builtAt": "2026-12-10T16:50:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Verdetto di qualita' sul media anche nel pannello (chip in Chiamate e timeline, con durata dal manifest), ZIP scritto sul disco scelto dall'utente (a blocchi, fallback al download classico) e timeline che carica le voci mentre scorri con content-visibility sulle righe fuori schermo."
+  "notes": "Nomi dalle metadati: contatto dalla rubrica, poi numero, poi thread o file; mai \"WhatsApp\" o \"Chiamata\" quando esiste un dato. Catalogo raggruppato per contatto, anche per le chiamate in entrata. Due modalita' (Sempre attivo o A turno) con PIN facoltativo, verdetto di qualita' e design gate 99/100 agganciato alla release."
 }

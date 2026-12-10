@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.28",
-  "builtAt": "2026-12-10T16:05:00Z",
+  "version": "0.1.29",
+  "builtAt": "2026-12-10T16:50:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Due modalita' scelte dall'utente (Sempre attivo o A turno) con PIN facoltativo, verdetto di qualita' del media, ZIP scritto sul disco, timeline che scorre e cancello visivo design gate (99/100 PRONTA) agganciato alla release."
+  "notes": "Nomi dalle metadati: contatto dalla rubrica, poi numero, poi thread o file; mai \"WhatsApp\" o \"Chiamata\" quando esiste un dato. Catalogo raggruppato per contatto, anche per le chiamate in entrata. Due modalita' (Sempre attivo o A turno) con PIN facoltativo, verdetto di qualita' e design gate 99/100 agganciato alla release."
 }

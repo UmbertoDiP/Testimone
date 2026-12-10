@@ -116,13 +116,17 @@ object RecordingGrouping {
         // Con il numero la persona e' identificata dal numero: il nome puo' cambiare
         // tra una registrazione e l'altra (rubrica modificata) senza spezzare lo storico.
         if (number != null) return ContactKey(number = number, nameKey = null)
-        val nameKey = record.contactName?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
+        // Un'etichetta generica ("WhatsApp", "Chiamata") non identifica nessuno.
+        val nameKey = record.contactName?.trim()
+            ?.takeIf { it.isNotEmpty() && !ContactLabels.isGeneric(it) }
+            ?.lowercase(Locale.ROOT)
         return ContactKey(number = null, nameKey = nameKey)
     }
 
     /** Il nome piu' frequente (tie-break: il piu' recente), non l'ultimo scritto a caso. */
     private fun preferredName(ordered: List<RecordingEntity>): String? {
         val names = ordered.mapNotNull { it.contactName?.trim()?.takeIf(String::isNotBlank) }
+            .filter { !ContactLabels.isGeneric(it) }
         if (names.isEmpty()) return null
         val counts = names.groupingBy { it }.eachCount()
         return names

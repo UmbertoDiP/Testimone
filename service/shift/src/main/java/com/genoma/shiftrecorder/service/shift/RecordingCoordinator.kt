@@ -1,11 +1,14 @@
 package com.genoma.shiftrecorder.service.shift
 
 import android.content.Context
+import com.genoma.shiftrecorder.data.vault.ContactLabels
+import com.genoma.shiftrecorder.data.vault.ForensicHasher
 import com.genoma.shiftrecorder.data.vault.RecordingDraft
+import com.genoma.shiftrecorder.data.vault.RecordingRenamer
 import com.genoma.shiftrecorder.data.vault.VaultRepository
+import com.genoma.shiftrecorder.engine.audio.CaptureOutcome
 import com.genoma.shiftrecorder.engine.audio.CaptureRequest
 import com.genoma.shiftrecorder.engine.audio.CaptureSource
-import com.genoma.shiftrecorder.engine.audio.EngineFileNames
 import com.genoma.shiftrecorder.engine.audio.EngineStart
 import com.genoma.shiftrecorder.engine.audio.HybridAudioEngine
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +46,7 @@ class RecordingCoordinator(
     private val settings: ShiftSettings,
     private val targets: com.genoma.shiftrecorder.data.vault.RecordingTargetRepository,
     private val directory: ContactDirectory,
+    private val callLog: CallStateMonitor,
 ) {
 
     private val _state = MutableStateFlow(ShiftState(pinConfigured = pinGate.isActive()))
@@ -63,6 +67,10 @@ class RecordingCoordinator(
     // Traccia se la chiamata SIM corrente e' transitata da RINGING (Regola 191).
     @Volatile
     private var simRingingObserved: Boolean = false
+
+    // Ora dello squillo: e' l'ancora con cui si riconosce la riga di CallLog della stessa chiamata.
+    @Volatile
+    private var simRingingAt: Long = 0L
 
     // Registratore libero: un gruppo lega le parti della stessa conversazione.
     private var liveGroupId: String? = null
@@ -258,16 +266,16 @@ class RecordingCoordinator(
     fun onVoipChanged(active: Boolean) {
         refreshState()
         if (active && canAutoRecord()) {
-            val app = signals.voipPackage.value ?: "voip"
-            scope.launch { sessionLock.withLock { begin(ActiveKind.VOIP, null, app, "notifica") } }
+            val caller = signals.voipCaller.value
+            scope.launch { sessionLock.withLock { begin(ActiveKind.VOIP, null, caller, "notifica") } }
         } else if (active && pinGate.isActive()) {
             // Anche una chiamata VoIP merita il posto dell'ambient: si registra e poi si riprende.
             scope.launch {
                 val paused = sessionLock.withLock { pauseAmbientForCapture() }
                 if (!paused) return@launch
-                val app = signals.voipPackage.value ?: "voip"
+                val caller = signals.voipCaller.value
                 val started = sessionLock.withLock {
-                    if (canAutoRecord()) begin(ActiveKind.VOIP, null, app, "notifica") else null
+                    if (canAutoRecord()) begin(ActiveKind.VOIP, null, caller, "notifica") else null
                 }
                 if (started == null) sessionLock.withLock { resumeAmbientIfNeeded() }
             }
@@ -284,6 +292,7 @@ class RecordingCoordinator(
     private fun onSimPhase(phase: SimCallPhase) {
         if (phase == SimCallPhase.RINGING) {
             simRingingObserved = true
+            simRingingAt = System.currentTimeMillis()
             refreshState()
             return
         }
@@ -449,7 +458,20 @@ class RecordingCoordinator(
         val sessionId = UUID.randomUUID().toString()
         val directory = File(appContext.filesDir, "recordings").apply { mkdirs() }
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val slug = EngineFileNames.sanitize(number ?: contact ?: kind.name)
+
+        // Regola di prodotto: il nome usa tutto cio' che si sa (nome, poi numero, poi il titolo).
+        // Un'etichetta generica ("WhatsApp", "Chiamata") non vince mai sul numero.
+        var resolvedContact = contact?.takeIf { !ContactLabels.isGeneric(it) }
+        var resolvedSource = contactSource
+        if (resolvedContact == null && !number.isNullOrBlank()) {
+            val fromBook = runCatching { this.directory.nameFor(number) }.getOrNull()
+                ?.takeIf { !ContactLabels.isGeneric(it) }
+            if (fromBook != null) {
+                resolvedContact = fromBook
+                resolvedSource = "rubrica"
+            }
+        }
+        val slug = ContactLabels.fileSlug(resolvedContact, number, kind.name)
         val base = File(directory, "${stamp}_${slug}")
 
         val request = CaptureRequest(
@@ -488,8 +510,8 @@ class RecordingCoordinator(
             activeKind = kind
             activeStartedAt = started.startedAtMs
             activeNumber = number
-            activeContact = contact
-            activeContactSource = contactSource
+            activeContact = resolvedContact
+            activeContactSource = resolvedSource
             lastEvent = "Registrazione avviata con ${started.engine.label}"
             ShiftForegroundService.update("Registrazione in corso (${started.engine.label})")
             refreshState()
@@ -527,12 +549,30 @@ class RecordingCoordinator(
 
         val sessionId = activeSessionId ?: return
         val kind = activeKind
-        val number = activeNumber
-        val contact = activeContact
-        val contactSource = activeContactSource
+        var number = activeNumber
+        var contact = activeContact
+        var contactSource = activeContactSource
 
         engines.stop()
-        val segments = engines.collectedSegments()
+        var segments = engines.collectedSegments()
+
+        // Android scrive la riga di CallLog quando la chiamata finisce: qui il numero si puo'
+        // ancora recuperare, e il file prende il nome vero invece di restare "SIM".
+        if (kind == ActiveKind.SIM && number.isNullOrBlank()) {
+            val anchor = simRingingAt.takeIf { it > 0L } ?: activeStartedAt
+            val recent = runCatching { callLog.incomingCallStartedAt(anchor) }.getOrNull()
+            val found = recent?.number?.takeIf { it.isNotBlank() }
+            if (found != null) {
+                number = found
+                val cached = recent.cachedName?.takeIf { !ContactLabels.isGeneric(it) }
+                contact = cached
+                    ?: runCatching { directory.nameFor(found) }.getOrNull()?.takeIf { !ContactLabels.isGeneric(it) }
+                contactSource = if (cached != null) "call-log" else "rubrica"
+                segments = segments.map { withMetadataName(it, contact, found) }
+            }
+        }
+        simRingingAt = 0L
+
         android.util.Log.i(
             "ShiftCoordinator",
             "finish reason=$reason session=$sessionId segments=${segments.size} " +
@@ -589,6 +629,20 @@ class RecordingCoordinator(
             if (liveGroupId != null) "Sessione libera in corso" else "In attesa di chiamate",
         )
         refreshState()
+    }
+
+    /**
+     * Il file nasce prima di sapere chi chiama: qui prende il nome con nome e numero.
+     * Il contenuto non si riscrive: hash uguale prima e dopo, altrimenti si torna indietro.
+     */
+    private fun withMetadataName(
+        outcome: CaptureOutcome,
+        contact: String?,
+        number: String?,
+    ): CaptureOutcome {
+        val plan = RecordingRenamer.plan(outcome.file, contact, number, ActiveKind.SIM.name) ?: return outcome
+        val applied = RecordingRenamer.apply(plan, expectedSha256 = null) { ForensicHasher.sha256(it) }
+        return if (applied.ok) outcome.copy(file = applied.file) else outcome
     }
 
     private fun refreshState() {

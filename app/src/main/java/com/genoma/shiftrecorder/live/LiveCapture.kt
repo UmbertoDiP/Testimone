@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import com.genoma.shiftrecorder.cloud.BackupInventory
 import com.genoma.shiftrecorder.cloud.CloudBackupScheduler
 import com.genoma.shiftrecorder.cloud.CloudPrefs
+import com.genoma.shiftrecorder.data.vault.ContactLabels
 import com.genoma.shiftrecorder.data.vault.ImportBatchEntity
 import com.genoma.shiftrecorder.data.vault.MessageEntity
 import com.genoma.shiftrecorder.data.vault.VaultDatabase
@@ -47,7 +48,8 @@ object LiveCapture {
             val names = contactNames(context.contentResolver)
             val now = System.currentTimeMillis()
             val entities = readSms(context.contentResolver).map { row ->
-                val title = names[LiveKeys.normalizeNumber(row.address)] ?: row.address.ifBlank { "Sconosciuto" }
+                // Mai "Sconosciuto": nome dalla rubrica, poi il numero, e solo dopo l'ultima risorsa.
+                val title = ContactLabels.display(names[LiveKeys.normalizeNumber(row.address)], row.address, null)
                 MessageEntity(
                     kind = "SMS",
                     threadKey = LiveKeys.smsThreadKey(row.address),
@@ -92,7 +94,7 @@ object LiveCapture {
             val entity = MessageEntity(
                 kind = "WHATSAPP",
                 threadKey = LiveKeys.whatsAppThreadKey(thread),
-                threadTitle = thread.ifBlank { "WhatsApp" },
+                threadTitle = ContactLabels.display(null, null, thread),
                 sender = null,
                 outgoing = outgoing,
                 body = text,

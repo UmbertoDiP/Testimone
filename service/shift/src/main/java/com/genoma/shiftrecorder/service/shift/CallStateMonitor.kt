@@ -7,6 +7,8 @@ import android.provider.ContactsContract
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Aggancio istantaneo alle chiamate SIM (solo in ENTRATA — Regola 191).
@@ -74,8 +76,10 @@ class CallStateMonitor(
         }
     }
 
-    private fun resolveCaller(sawRinging: Boolean): Boolean {
-        val entry = latestCallEntry() ?: run {
+    private fun resolveCaller(sawRinging: Boolean): Boolean = resolveEntry(latestCallEntry(), sawRinging)
+
+    private fun resolveEntry(entry: CallEntry?, sawRinging: Boolean): Boolean {
+        if (entry == null) {
             // Nessuna riga recente nel CallLog: ammesso solo se la chiamata ha squillato (RINGING).
             signals.clearCaller()
             return sawRinging
@@ -117,7 +121,34 @@ class CallStateMonitor(
         val accountId: String?,
     )
 
-    private fun latestCallEntry(): CallEntry? = runCatching {
+    /** Numero e nome di una chiamata in entrata gia' scritta nel CallLog. */
+    data class CallerInfo(val number: String, val cachedName: String?)
+
+    /**
+     * La riga di CallLog della chiamata appena conclusa. Android la scrive quando la chiamata
+     * finisce: all'inizio il numero non c'e', alla fine si puo' recuperare e completare il nome.
+     * Si accetta solo una riga che comincia vicino a [anchorMs] (lo squillo), mai una chiamata
+     * precedente: attribuire il numero sbagliato a una persona e' peggio che non averlo.
+     */
+    suspend fun incomingCallStartedAt(anchorMs: Long, windowMs: Long = 120_000L): CallerInfo? =
+        withContext(Dispatchers.IO) {
+            if (anchorMs <= 0L) return@withContext null
+            repeat(3) { attempt ->
+                // La riga della nostra chiamata e' la piu' recente: nessuna chiamata puo' iniziare
+                // dopo di lei mentre e' in corso. 2 minuti coprono squilli lunghi senza prendere
+                // una chiamata precedente.
+                val entry = queryNewest(anchorMs - 120_000L, anchorMs + windowMs)
+                if (entry != null && entry.type == CallLog.Calls.INCOMING_TYPE) {
+                    val number = entry.number?.takeIf { it.isNotBlank() }
+                    if (number != null) return@withContext CallerInfo(number, entry.cachedName)
+                }
+                if (attempt < 2) runCatching { Thread.sleep(250L) }
+            }
+            null
+        }
+
+    /** Riga piu' recente del CallLog nell'intervallo; il tipo lo decide chi chiama. */
+    private fun queryNewest(fromMs: Long, toMs: Long): CallEntry? = runCatching {
         val projection = arrayOf(
             CallLog.Calls.NUMBER,
             CallLog.Calls.CACHED_NAME,
@@ -125,32 +156,30 @@ class CallStateMonitor(
             CallLog.Calls.PHONE_ACCOUNT_ID,
         )
         // Solo righe recenti: un CallLog di ore fa non e' la chiamata in corso.
-        val since = System.currentTimeMillis() - RECENT_CALL_WINDOW_MS
         context.contentResolver.query(
             CallLog.Calls.CONTENT_URI,
             projection,
-            "${CallLog.Calls.DATE} >= ?",
-            arrayOf(since.toString()),
+            "${CallLog.Calls.DATE} >= ? AND ${CallLog.Calls.DATE} <= ?",
+            arrayOf(fromMs.toString(), toMs.toString()),
             "${CallLog.Calls.DEFAULT_SORT_ORDER} LIMIT 1",
         )?.use { cursor ->
             if (!cursor.moveToFirst()) {
                 null
             } else {
-                val type = cursor.getInt(cursor.getColumnIndexOrThrow(CallLog.Calls.TYPE))
-                // Regola 191: accetta esclusivamente chiamate in entrata.
-                if (type != CallLog.Calls.INCOMING_TYPE) {
-                    null
-                } else {
-                    CallEntry(
-                        number = cursor.getString(cursor.getColumnIndexOrThrow(CallLog.Calls.NUMBER)),
-                        cachedName = cursor.getString(cursor.getColumnIndexOrThrow(CallLog.Calls.CACHED_NAME)),
-                        type = type,
-                        accountId = cursor.getString(cursor.getColumnIndexOrThrow(CallLog.Calls.PHONE_ACCOUNT_ID)),
-                    )
-                }
+                CallEntry(
+                    number = cursor.getString(cursor.getColumnIndexOrThrow(CallLog.Calls.NUMBER)),
+                    cachedName = cursor.getString(cursor.getColumnIndexOrThrow(CallLog.Calls.CACHED_NAME)),
+                    type = cursor.getInt(cursor.getColumnIndexOrThrow(CallLog.Calls.TYPE)),
+                    accountId = cursor.getString(cursor.getColumnIndexOrThrow(CallLog.Calls.PHONE_ACCOUNT_ID)),
+                )
             }
         }
     }.getOrNull()
+
+    /** Regola 191: l'ultima riga vale solo se e' una chiamata in entrata. */
+    private fun latestCallEntry(): CallEntry? =
+        queryNewest(System.currentTimeMillis() - RECENT_CALL_WINDOW_MS, Long.MAX_VALUE)
+            ?.takeIf { it.type == CallLog.Calls.INCOMING_TYPE }
 
     private fun lookupContactName(number: String?): String? {
         if (number.isNullOrBlank()) return null

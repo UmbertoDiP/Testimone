@@ -104,6 +104,7 @@ import java.time.ZoneId
 import com.genoma.shiftrecorder.R
 import com.genoma.shiftrecorder.data.vault.ArchiveNaming
 import com.genoma.shiftrecorder.data.vault.ContactGroup
+import com.genoma.shiftrecorder.data.vault.ContactLabels
 import com.genoma.shiftrecorder.data.vault.FolderDao
 import com.genoma.shiftrecorder.data.vault.FolderEntity
 import com.genoma.shiftrecorder.data.vault.FoldersRepository
@@ -1264,7 +1265,12 @@ private fun PlayerBar(player: TrackPlayerState) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = record.contactName ?: record.phoneNumber ?: stringResource(R.string.contact_unknown),
+                text = ContactLabels.displayWithNumber(
+                    contactName = record.contactName,
+                    phoneNumber = record.phoneNumber,
+                    fallbackTitle = record.liveTitle,
+                    unknown = stringResource(R.string.vault_unknown_contact),
+                ),
                 style = MaterialTheme.typography.titleSmall,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {

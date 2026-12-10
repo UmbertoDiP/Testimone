@@ -56,6 +56,12 @@ interface RecordingDao {
     @Query("UPDATE recordings SET labels = :labels WHERE id = :id")
     suspend fun updateLabels(id: Long, labels: String): Int
 
+    @Query("UPDATE recordings SET contactName = :contactName, contactSource = :contactSource WHERE id = :id")
+    suspend fun updateContact(id: Long, contactName: String?, contactSource: String?): Int
+
+    @Query("UPDATE recordings SET filePath = :filePath WHERE id = :id")
+    suspend fun updateFilePath(id: Long, filePath: String): Int
+
     @Query("DELETE FROM recordings WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>): Int
 

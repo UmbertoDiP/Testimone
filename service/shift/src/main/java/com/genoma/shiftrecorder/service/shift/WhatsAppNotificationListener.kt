@@ -40,7 +40,8 @@ class WhatsAppNotificationListener : NotificationListenerService() {
         if (sbn.packageName !in VOIP_PACKAGES) return
         if (!ShiftRuntime.isInitialized) return
         if (looksLikeCall(notification)) {
-            ShiftRuntime.signals.setVoip(true, sbn.packageName)
+            // Il titolo della notifica e' il contatto (o il gruppo): e' l'unico nome disponibile.
+            ShiftRuntime.signals.setVoip(true, sbn.packageName, callerTitle(notification))
             ShiftRuntime.coordinator.onVoipChanged(true)
         }
     }
@@ -64,4 +65,10 @@ class WhatsAppNotificationListener : NotificationListenerService() {
         } ?: false
         return ongoing && hangUpAction
     }
+
+    /** Contatto o gruppo scritto nella notifica di chiamata: null se il sistema non lo espone. */
+    private fun callerTitle(notification: Notification): String? =
+        runCatching {
+            notification.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
+        }.getOrNull()?.takeIf { it.isNotEmpty() }
 }

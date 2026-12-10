@@ -170,8 +170,7 @@ class MessagesFilterTest {
     }
 
     @Test
-    fun filterWhatsApp_byEachCategoryAndDayWindow() {
-        val dayStart = 1_700_000_000_000L
+    fun filterWhatsApp_byEachCategoryAndDayWindow() {        val dayStart = 1_700_000_000_000L
         val nextDay = dayStart + 25L * 60 * 60 * 1000
         val messages = listOf(
             sampleMessage(1, media = true, mediaKind = "AUDIO", mediaName = "oggi.opus", sentAtMs = dayStart + 1000L),
@@ -185,6 +184,57 @@ class MessagesFilterTest {
 
         val imagesToday = MessagesFilterEngine.filterWhatsApp(messages, WhatsAppMediaFilter.IMAGE, dayStartMs = dayStart)
         assertTrue(imagesToday.isEmpty())
+    }
+
+    @Test
+    fun groupCalls_gruppiPerContattoConNumeroENome() {
+        val first = sampleRecording(1, startedAtMs = 1_700_000_000_000L)
+        val second = sampleRecording(2, startedAtMs = 1_700_000_500_000L)
+            .copy(phoneNumber = first.phoneNumber)
+        val withoutNumber = sampleRecording(3).copy(phoneNumber = null, contactName = null, liveTitle = null)
+
+        val groups = MessagesFilterEngine.groupCalls(listOf(first, second, withoutNumber), CallMediaFilter.ALL)
+
+        assertEquals(2, groups.size)
+        val luca = groups.first { it.number != null }
+        assertEquals(2, luca.records.size)
+        assertEquals("Contatto 1", luca.title)
+        // dentro il gruppo la piu' recente in cima
+        assertEquals(2L, luca.records.first().id)
+        assertEquals("Numero sconosciuto", groups.first { it.number == null }.title)
+    }
+
+    @Test
+    fun groupCalls_etichettaGenericaNonBattexIlNumero() {
+        val record = sampleRecording(9).copy(contactName = "WhatsApp")
+        val group = MessagesFilterEngine.groupCalls(listOf(record)).single()
+        assertEquals("+393330000009", group.title)
+        assertEquals("+393330000009", group.number)
+    }
+
+    @Test
+    fun groupWhatsApp_gruppiPerThreadDalPiuRecente() {
+        val older = sampleMessage(1, sentAtMs = 1_700_000_000_000L)
+        val newer = sampleMessage(2, sentAtMs = 1_700_000_900_000L)
+        val other = sampleMessage(3, sentAtMs = 1_700_000_500_000L).copy(
+            threadKey = "wa:anna",
+            threadTitle = "Anna Bianchi",
+            sender = "Anna Bianchi",
+        )
+
+        val groups = MessagesFilterEngine.groupWhatsApp(listOf(older, newer, other))
+
+        assertEquals(2, groups.size)
+        assertEquals("Mario Rossi", groups.first().title)
+        assertEquals(2L, groups.first().messages.first().id)
+        assertEquals("Anna Bianchi", groups.last().title)
+    }
+
+    @Test
+    fun groupWhatsApp_threadGenericoDiventaNumeroSconosciuto() {
+        val message = sampleMessage(1).copy(threadTitle = "WhatsApp", sender = null)
+        val group = MessagesFilterEngine.groupWhatsApp(listOf(message)).single()
+        assertEquals("Numero sconosciuto", group.title)
     }
 }
 

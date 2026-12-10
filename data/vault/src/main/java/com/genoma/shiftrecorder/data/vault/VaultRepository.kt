@@ -113,6 +113,58 @@ class VaultRepository(
 
     suspend fun all(): List<RecordingEntity> = dao.all()
 
+    /**
+     * Completa i nomi mancanti e rinomina i file con etichetta generica, senza riscrivere l'audio.
+     *
+     * `lookup` restituisce il nome dalla rubrica per un numero (null se il numero non c'e').
+     * Idempotente: al secondo giro non trova piu' nulla da fare.
+     */
+    suspend fun enrichRecordingNames(lookup: suspend (String) -> String?): Int =
+        withContext(Dispatchers.IO) {
+            val names = mutableMapOf<String, String?>()
+            var changed = 0
+            for (record in dao.all()) {
+                var rowChanged = false
+
+                val known = record.contactName?.takeIf { !ContactLabels.isGeneric(it) }
+                val number = record.phoneNumber
+                val fromBook = if (known == null && !number.isNullOrBlank()) {
+                    names.getOrPut(number) { runCatching { lookup(number) }.getOrNull() }
+                        ?.takeIf { !ContactLabels.isGeneric(it) }
+                } else {
+                    null
+                }
+                val contact = known ?: fromBook
+                if (fromBook != null && fromBook != record.contactName) {
+                    dao.updateContact(record.id, fromBook, "rubrica")
+                    rowChanged = true
+                }
+
+                val plan = RecordingRenamer.plan(
+                    current = File(record.filePath),
+                    contactName = contact,
+                    phoneNumber = record.phoneNumber,
+                    fallbackTitle = record.source,
+                )
+                if (plan != null) {
+                    val outcome = RecordingRenamer.apply(plan, record.sha256) { file ->
+                        if (SecureFileStore.isEncrypted(file)) {
+                            SecureFileStore.sha256Plaintext(file)
+                        } else {
+                            ForensicHasher.sha256(file)
+                        }
+                    }
+                    if (outcome.ok) {
+                        dao.updateFilePath(record.id, outcome.file.absolutePath)
+                        rowChanged = true
+                    }
+                }
+
+                if (rowChanged) changed++
+            }
+            changed
+        }
+
     suspend fun insert(draft: RecordingDraft): Long = withContext(Dispatchers.IO) {
         // Un segmento senza byte non e' una prova: si scarta (e si rimuove il residuo)
         // invece di creare una riga con hash del vuoto.
@@ -705,9 +757,10 @@ class VaultRepository(
 
             val mediaDir = File(appContext.filesDir, "vault/messages/${System.currentTimeMillis()}")
             val extracted = WhatsAppArchive.extract(file, mediaDir)
+            // Mai "WhatsApp": si usa il nome del contatto scelto, quello nel file, o il file stesso.
             val chatName = displayName?.trim()?.takeIf { it.isNotEmpty() }
                 ?: WhatsAppExportParser.chatNameFromFileName(file.name)
-                ?: "WhatsApp"
+                ?: file.name.substringBeforeLast('.').trim().ifBlank { ContactLabels.UNKNOWN }
             val parsed = WhatsAppExportParser.parse(extracted.text, chatName)
             val threadKey = "wa:" + chatName.lowercase(Locale.ROOT)
 

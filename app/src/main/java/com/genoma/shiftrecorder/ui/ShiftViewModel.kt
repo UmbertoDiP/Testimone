@@ -30,6 +30,7 @@ import com.genoma.shiftrecorder.data.vault.wallet.CoinPolicy
 import com.genoma.shiftrecorder.data.vault.FolderContactEntity
 import com.genoma.shiftrecorder.data.vault.FolderEntity
 import com.genoma.shiftrecorder.data.vault.FoldersRepository
+import com.genoma.shiftrecorder.data.vault.ContactLabels
 import com.genoma.shiftrecorder.data.vault.VaultDatabase
 import com.genoma.shiftrecorder.data.vault.MediaKinds
 import com.genoma.shiftrecorder.data.vault.NumberMatcher
@@ -203,7 +204,78 @@ object MessagesFilterEngine {
         }
         return counts
     }
+
+    /**
+     * Chiamate raggruppate per contatto: la chiave e' il numero quando c'e', altrimenti il nome.
+     * Dentro il gruppo le piu' recenti stanno in cima; i gruppi sono in ordine alfabetico.
+     */
+    fun groupCalls(
+        recordings: List<RecordingEntity>,
+        filter: CallMediaFilter = CallMediaFilter.ALL,
+        dayStartMs: Long? = null,
+        unknown: String = ContactLabels.UNKNOWN,
+    ): List<CallContactGroup> =
+        filterCalls(recordings, filter, dayStartMs)
+            .groupBy { record ->
+                val number = usefulNumber(record.phoneNumber)
+                number?.let { "n:" + NumberMatcher.normalize(it) }
+                    ?: "t:" + ContactLabels.display(record.contactName, null, record.liveTitle, unknown)
+                        .lowercase(Locale.ROOT)
+            }
+            .map { (key, rows) ->
+                CallContactGroup(
+                    key = key,
+                    title = rows.firstNotNullOfOrNull {
+                        ContactLabels.displayOrNull(it.contactName, it.phoneNumber, it.liveTitle)
+                    } ?: unknown,
+                    number = rows.firstNotNullOfOrNull { r -> usefulNumber(r.phoneNumber) },
+                    records = rows.sortedByDescending { it.startedAtEpochMs },
+                )
+            }
+            .sortedWith(
+                compareBy(
+                    { it.title.lowercase(Locale.ROOT) },
+                    { it.records.firstOrNull()?.startedAtEpochMs ?: 0L },
+                ),
+            )
+
+    /** Messaggi raggruppati per thread: il gruppo piu' recente in cima. */
+    fun groupWhatsApp(
+        messages: List<MessageEntity>,
+        filter: WhatsAppMediaFilter = WhatsAppMediaFilter.ALL,
+        dayStartMs: Long? = null,
+        unknown: String = ContactLabels.UNKNOWN,
+    ): List<MessageThreadGroup> =
+        filterWhatsApp(messages, filter, dayStartMs)
+            .groupBy { it.threadKey.ifBlank { it.threadTitle } }
+            .map { (key, rows) ->
+                MessageThreadGroup(
+                    key = key,
+                    title = rows.firstNotNullOfOrNull { r -> ContactLabels.displayOrNull(r.threadTitle, null, null) }
+                        ?: unknown,
+                    messages = rows.sortedByDescending { it.sentAtEpochMs },
+                )
+            }
+            .sortedByDescending { it.messages.firstOrNull()?.sentAtEpochMs ?: 0L }
+
+    private fun usefulNumber(raw: String?): String? =
+        raw?.takeIf { it.isNotBlank() && !ContactLabels.isGeneric(it) }
 }
+
+/** Chiamate dello stesso contatto (numero quando c'e', altrimenti nome o titolo). */
+data class CallContactGroup(
+    val key: String,
+    val title: String,
+    val number: String?,
+    val records: List<RecordingEntity>,
+)
+
+/** Messaggi dello stesso thread WhatsApp. */
+data class MessageThreadGroup(
+    val key: String,
+    val title: String,
+    val messages: List<MessageEntity>,
+)
 
 class ShiftViewModel(application: Application) : AndroidViewModel(application) {
 

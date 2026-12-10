@@ -53,7 +53,8 @@ class LiveKeysTest {
     @Test
     fun `la chiave del thread WhatsApp e stabile e leggibile`() {
         assertEquals("wa:mario-rossi", LiveKeys.whatsAppThreadKey("Mario Rossi"))
-        assertEquals("wa:whatsapp", LiveKeys.whatsAppThreadKey("   "))
+        // Niente "wa:whatsapp": la chiave non deve portarsi dietro un'etichetta generica.
+        assertEquals("wa:unknown", LiveKeys.whatsAppThreadKey("   "))
     }
 
     @Test

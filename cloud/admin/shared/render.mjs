@@ -10,6 +10,7 @@ import { staleInfo, humanAge, clockTime, fmtNum, THRESHOLDS } from './format.mjs
 import { sectionStatus, kpiLevel, pageHealth } from './health.mjs';
 import { iconSvg } from './icons.mjs';
 import { haystackOf } from './search.mjs';
+import { contactLabel } from './contact-label.mjs';
 // T-213b: stesso verdetto dell'app davanti allo stesso file (silenzio, troncato, non misurato).
 import { mediaQualityOf } from './media-quality.mjs';
 import { SECTIONS_MAP, orderedSections, tabDef } from './sections.mjs';
@@ -2890,7 +2891,7 @@ function calTimelineHtml(items, view, activePlayer, limit) {
       + `${check}`
       + `<time class="caltime" datetime="${esc(it.at || '')}">${esc(clockTime(it.at))}</time>`
       + `<span class="calttype"><span class="chip">${esc(kindLabel)}</span></span>`
-      + `<span class="caltwho"><b>${esc(it.thread || 'Sconosciuto')}</b>`
+      + `<span class="caltwho"><b>${esc(contactLabel({ thread: it.thread }))}</b>`
       + `${it.sender && it.sender !== it.thread ? ` <span class="muted small">(${esc(it.sender)})</span>` : ''}</span>`
       + `<span class="caltmeta muted small">${esc(meta)}${quality ? ' ' + quality : ''}</span>`
       + `${acts ? `<span class="caltacts">${acts}</span>` : ''}`
@@ -3258,7 +3259,7 @@ function bodyMessagesChannel(channelDef, items, state, labels) {
     return `<article class="msg-row" data-msg-row="${esc(it.id)}" data-msg-kind="${esc(it.mediaKind)}"`
       + ` data-search-text="${esc(searchText)}">`
       + `<div class="msg-row-head">`
-      + `<div><b>${esc(it.thread || 'Sconosciuto')}</b>`
+      + `<div><b>${esc(contactLabel({ thread: it.thread }))}</b>`
       + `${it.sender && it.sender !== it.thread ? ` <span class="muted small">(${esc(it.sender)})</span>` : ''}`
       + `<div class="muted small">${esc(metaParts.join(' · '))}`
       + `${chId === 'calls' && it.mediaKind === MEDIA_KINDS.AUDIO ? ' ' + qualityChipHtml(it) : ''}</div></div>`
@@ -3331,7 +3332,7 @@ export function messagesDynamicHtml(data, map = SECTIONS_MAP, state = {}) {
   // Conversazioni: aggregato per thread (nome chat), con conteggio, ultimo evento e media.
   const convMap = new Map();
   for (const it of waList) {
-    const key = String(it.thread || 'Sconosciuto');
+    const key = contactLabel({ thread: it.thread });
     const prev = convMap.get(key);
     const at = it.at || null;
     const isMedia = it.mediaKind && it.mediaKind !== 'text';

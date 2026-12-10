@@ -70,8 +70,25 @@ class ContactDirectory(private val context: Context) {
     suspend fun whatsAppContacts(): List<ContactEntry> =
         contacts().filter { it.isWhatsApp }
 
-    /** Il numero appartiene alla rubrica? Usato dalla policy "selezionati + sconosciuti". */
-    suspend fun isInAddressBook(number: String?): Boolean = withContext(Dispatchers.IO) {
+    /** Nome dalla rubrica per un numero (PhoneLookup): null se il numero non e' in rubrica. */
+    suspend fun nameFor(number: String?): String? = withContext(Dispatchers.IO) {
+        if (number.isNullOrBlank()) return@withContext null
+        val uri = android.net.Uri.withAppendedPath(
+            ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+            android.net.Uri.encode(number),
+        )
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    /** Il numero appartiene alla rubrica? Usato dalla policy "selezionati + sconosciuti". */    suspend fun isInAddressBook(number: String?): Boolean = withContext(Dispatchers.IO) {
         if (number.isNullOrBlank()) return@withContext true
         val uri = android.net.Uri.withAppendedPath(
             ContactsContract.PhoneLookup.CONTENT_FILTER_URI,

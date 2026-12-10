@@ -21,6 +21,10 @@ class CallSignals {
     private val _voipPackage = MutableStateFlow<String?>(null)
     val voipPackage: StateFlow<String?> = _voipPackage.asStateFlow()
 
+    /** Titolo della notifica di chiamata VoIP: e' il nome del contatto o del gruppo. */
+    private val _voipCaller = MutableStateFlow<String?>(null)
+    val voipCaller: StateFlow<String?> = _voipCaller.asStateFlow()
+
     private val _number = MutableStateFlow<String?>(null)
     val number: StateFlow<String?> = _number.asStateFlow()
 
@@ -69,9 +73,10 @@ class CallSignals {
         _contactSource.value = null
     }
 
-    fun setVoip(active: Boolean, packageName: String?) {
+    fun setVoip(active: Boolean, packageName: String?, caller: String? = null) {
         _voip.value = active
         _voipPackage.value = if (active) packageName else null
+        _voipCaller.value = if (active) caller?.trim()?.takeIf { it.isNotEmpty() } else null
     }
 
     fun setForegroundPackage(packageName: String?) {

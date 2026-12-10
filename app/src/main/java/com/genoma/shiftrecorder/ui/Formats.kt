@@ -1,5 +1,6 @@
 package com.genoma.shiftrecorder.ui
 
+import com.genoma.shiftrecorder.data.vault.ContactLabels
 import com.genoma.shiftrecorder.data.vault.RecordingEntity
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -27,5 +28,4 @@ fun formatBytes(bytes: Long): String = when {
 }
 
 fun RecordingEntity.displayContact(): String? =
-    contactName?.takeIf { it.isNotBlank() }
-        ?: phoneNumber?.takeIf { it.isNotBlank() }
+    ContactLabels.displayOrNull(contactName, phoneNumber, liveTitle)

@@ -87,6 +87,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
+import com.genoma.shiftrecorder.data.vault.ContactLabels
 import com.genoma.shiftrecorder.data.vault.MediaKinds
 import com.genoma.shiftrecorder.data.vault.MessageEntity
 import com.genoma.shiftrecorder.data.vault.RecordingEntity
@@ -212,7 +213,13 @@ object OriginalMediaResolver {
         val file = File(record.filePath)
         val mime = resolveMime(context, file, null)
         return MediaPlaybackRequest(
-            title = record.contactName ?: record.phoneNumber ?: "Chiamata registrata",
+            // Nome e numero insieme: il player non deve dire "Chiamata registrata".
+            title = ContactLabels.displayWithNumber(
+                contactName = record.contactName,
+                phoneNumber = record.phoneNumber,
+                fallbackTitle = record.liveTitle,
+                unknown = context.getString(R.string.vault_unknown_contact),
+            ),
             subtitle = file.name,
             filePath = record.filePath,
             mediaKind = KIND_AUDIO,
@@ -227,7 +234,12 @@ object OriginalMediaResolver {
         val mime = resolveMime(context, file, message.mediaMime)
         val kind = normalizeKind(message.mediaKind, message.mediaName ?: file.name, mime)
         return MediaPlaybackRequest(
-            title = message.sender ?: message.threadTitle,
+            title = ContactLabels.display(
+                contactName = message.sender,
+                phoneNumber = null,
+                fallbackTitle = message.threadTitle,
+                unknown = context.getString(R.string.vault_unknown_contact),
+            ),
             subtitle = message.mediaName ?: file.name,
             filePath = path,
             mediaKind = kind,
