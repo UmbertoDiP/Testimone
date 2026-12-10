@@ -651,3 +651,39 @@ Passo rosso, separato dalla release: **"Registra la versione servita (D1 version
 (token admin del prodotto scaduto, `TESTIMONE_ADMIN_TOKEN`). La release e' gia' pubblicata prima di
 quel passo; il difetto e' la registrazione della versione del pannello (0.1.32) nella tabella D1.
 Serve un token admin nuovo (login admin = gate umano).
+
+### Chiamata di prova 23:02 — il registro mostrava un chunk ambientale
+
+Log reale del telefono (`adb logcat -s ShiftCoordinator ShiftStandalone`), release 0.18.2:
+
+| Ora | Evento |
+|---|---|
+| 23:02:52.819 | `chiamata in entrata: ambient in pausa` (OFFHOOK) |
+| 23:02:52.995 | stop del file `20261210-222231_Registrazione-ambientale.m4a` (19.524.448 byte) |
+| 23:03:14.832 | `finish reason=Chiamata in arrivo ... Registrazione-ambientale.m4a` -> e' il 15esimo elemento del registro |
+| 23:03:32.204 | `Regola 191: begin(SIM) bloccato per chiamata non in entrata` -> **la chiamata non e' registrata** |
+| 23:03:32.264 | `begin kind=AMBIENT` (riparte l'ambient) |
+
+Causa: la chiusura dell'ambient (stop + cifratura + hash + insert) stava dentro il lock di sessione.
+Misura: 23:02:52.995 -> 23:03:32.204 = **39,2 s**; in quella finestra la chiamata e' finita e
+`onSimPhase(IDLE)` ha azzerato `simRingingObserved`, quindi il `begin(SIM)` arrivato dopo e' stato
+rifiutato. Il chunk ambientale, con nota `Chiamata in arrivo` e source `AMBIENT`, ha incrementato il
+contatore "Chiamate": da qui la percezione "la chiamata e' stata registrata come ambientale".
+
+Correzione in **0.18.3** (installata e pubblicata):
+
+| Punto | Prima | Adesso |
+|---|---|---|
+| Chiusura sessione | tutto dentro `sessionLock` | `stopSession()` ferma il motore e fotografa; `persist()` va in background |
+| Cifratura at-rest | dentro `engine.stop()` | `stopUnfinalized()` + `finalize()` nel consumatore |
+| Decisione in entrata | ri-derivata in `begin()` | congelata all'OFFHOOK (`inboundConfirmed`) |
+| Segmenti orfani | persi se il processo moriva | `OrphanRecordings` + recupero all'avvio in `ShiftRuntime` |
+| Test | 18 | 25 (`RecordingCriticalPathTest` 4, `OrphanRecordingsTest` 3) |
+
+Release `v0.18.3`: `Testimone-0.18.3.apk` (56.489.936 byte,
+`sha256:ac0529115c839a87afe817b830b711a2862679f7f1275c718d207e8efdb8d537`), versionCode 1803,
+certificato `480ee1b1…a1bd6`. Step D1 ancora 401 (token admin scaduto), come per la 0.18.2.
+
+Debito aperto: il contatore "Chiamate" e il registro mescolano ancora chunk ambientali e chiamate
+(il conteggio corretto e le sezioni per categoria sono in lavorazione), e `files/logs/capture.log`
+non e' esportabile senza root.
