@@ -87,8 +87,8 @@
     "s3Body": "Dal calendario seleziona un giorno, una settimana, un mese o un intervallo e genera uno ZIP completo di audio, CSV, JSON e impronte SHA-256.",
     "shot1Alt": "Schermata della modalità: a turno o sempre attivo",
     "shot1Cap": "Scegli la modalità: a turno o sempre attivo, PIN facoltativo",
-    "shot2Alt": "Registro delle chiamate e delle chat raggruppato per contatto",
-    "shot2Cap": "Chiamate e chat raggruppate per contatto, con numero"
+    "shot2Alt": "Elenco delle chat raccolte per contatto, con il contenuto sfocato per privacy",
+    "shot2Cap": "Chiamate e chat raccolte per contatto (contenuto sfocato per privacy)"
   },
   "privacySection": {
     "kicker": "Privacy e zero-knowledge",
