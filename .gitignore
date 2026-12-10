@@ -66,3 +66,6 @@ cloud/site-dist/
 
 # design gate: artefatti locali (report + screenshot), non si versionano
 .design-gate/
+
+# report di audit locali
+.audit-reports/
