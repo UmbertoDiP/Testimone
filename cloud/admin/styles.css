@@ -12,6 +12,7 @@
   --nabg:#FDECEC;--naline:#F3C6C6;--alertbg:#FFF6E5;--alertline:#EBD3A0;
   --cam:#EAF1FE;--code:#33415C;
   --bannerbg:#FDECEC;--bannerline:#F3C6C6;--bannerfg:#B91C1C;
+  --scrim:rgba(4,10,24,.45);
   /* forme e ritmo */
   --r-sm:6px;--r-md:10px;--r-lg:14px;
   --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
@@ -477,7 +478,7 @@ th[data-sort].sorted[data-dir="desc"]::after{content:" \25BC"}
 .caldot[data-type="minutes"]{background:var(--accent2)}
 .calkpis{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:var(--s3)}
 .caldialog{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;
-  background:rgba(4,10,24,.45)}
+  background:var(--scrim)}
 .caldialog[hidden]{display:none!important}
 .caldialogcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg) var(--r-lg) 0 0;
   width:100%;max-width:560px;max-height:88vh;overflow:auto;box-shadow:var(--shadow)}

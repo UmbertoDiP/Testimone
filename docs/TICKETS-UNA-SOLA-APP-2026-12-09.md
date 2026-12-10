@@ -14,9 +14,9 @@ Regola di lettura: un ticket e' chiuso solo quando il criterio di accettazione e
 | T-201 | Player persistente con coda nel pannello | `cloud/admin/shared/player-*.mjs`, `app.js`, `styles.css` | in corso | `node cloud/admin/test/player-check.mjs` -> barra visibile, `next` cambia voce, `close` la rimuove |
 | T-202 | Selezione multipla + download massivo (ZIP della selezione) | `cloud/admin/shared/media-selection.mjs`, `app.js`, `render.mjs` | in corso | stesso check: `2 selezionati`, ZIP con manifest >= 2 file |
 | T-203 | Calendario sopra la piega + fonte/stato su una riga | `shared/chrome.mjs`, `shared/render.mjs`, `styles.css` | **fatto** | misurato: griglia calendario da **1171 px a 528 px** a 390x844, header 189 -> 147 px, KPI sotto la griglia |
-| T-204 | Due gruppi di tab (I miei dati / Piattaforma) | `shared/layout.mjs`, `shared/tabs.mjs`, `app.js` | todo | le 3 tab admin non sono piu' nascoste senza indizio; `tabsForRole('user')` senza voci admin |
+| T-204 | Due gruppi di tab (I miei dati / Piattaforma) | `shared/layout.mjs`, `shared/tabs.mjs`, `app.js` | **fatto** | le 3 tab admin non sono piu' nascoste senza indizio; `tabsForRole('user')` senza voci admin |
 | T-205 | Timeline oltre 200 voci non piu' troncata in silenzio | `shared/render.mjs` | todo | 250 voci -> 250 righe (o "mostra tutte" esplicito), mai `slice(0,200)` muto |
-| T-206 | Un solo sistema di token (theme.mjs) e presidio AA | `shared/theme.mjs`, `styles.css`, test | todo | test che fallisce se `styles.css` diverge da `CSS_VARS`; 10 coppie AA x 2 temi |
+| T-206 | Un solo sistema di token (theme.mjs) e presidio AA | `shared/theme.mjs`, `shared/tokens.mjs`, `styles.css`, `Theme.kt`, test | **fatto** | `theme-css.test.mjs` fallisce se `styles.css` diverge da `CSS_VARS` (3 blocchi letti e confrontati); 18 coppie AA + 6 coppie 3:1 x 2 temi; `palette-parity.test.mjs` tiene app e pannello sulla stessa palette (30 costanti Kotlin) |
 
 ## Onda 2 — app Android (stessa funzione, stesso nome)
 
@@ -65,7 +65,11 @@ too_small   vuoto.m4a       n/d    n/d       300 B
 ## Difetti misurati da chiudere (dal loot)
 
 1. **`render.mjs` tronca la timeline a 200 righe** senza dirlo (T-205).
-2. **`theme.mjs` ha `CONTRAST_PAIRS` e `contrastRatio` ma nessun test li usa** (T-206).
-3. **Bug latente tema scuro**: `onPrimary -> --ink` produce testo chiaro su accento chiaro (T-206).
-4. **Tre palette** (app `#047857`, pannello `#0A69D0`, contratto `#3DDC97`): decidere quale vince e
-   allineare il documento (T-206).
+2. ~~`theme.mjs` ha `CONTRAST_PAIRS` e `contrastRatio` ma nessun test li usa~~ — **chiuso**:
+   `theme-css.test.mjs` li usa su entrambi i temi (18 coppie AA + 6 coppie 3:1).
+3. ~~**Bug latente tema scuro**: `onPrimary -> --ink`~~ — **verificato, non e' un bug**: in scuro
+   `--ink` e' `#0B1220` (testo scuro sopra l'accento chiaro) e la coppia `onPrimary/primary` sta a
+   **8,3:1** (chiaro 5,3:1). Il test la difende da ora in poi.
+4. ~~**Tre palette** (app `#047857`, pannello `#0A69D0`, contratto `#3DDC97`)~~ — **chiuso**: vince
+   `theme.mjs`; l'app ha adottato la palette del pannello (`Theme.kt`, 30 costanti) e
+   `palette-parity.test.mjs` fallisce appena le due copie divergono.

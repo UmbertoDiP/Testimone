@@ -69,6 +69,7 @@ import com.genoma.shiftrecorder.data.vault.FoldersRepository
 import com.genoma.shiftrecorder.data.vault.RecordingEntity
 import com.genoma.shiftrecorder.data.vault.RecordingGrouping
 import com.genoma.shiftrecorder.data.vault.RecordingTargetEntity
+import com.genoma.shiftrecorder.ui.theme.ShiftPalette
 import java.util.Locale
 
 /** Un contatto noto all'app: registrazioni e soggetti del turno, con la chiave del registro. */
@@ -123,12 +124,7 @@ internal fun folderColor(index: Int): Color {
         MaterialTheme.colorScheme.primary,
         MaterialTheme.colorScheme.tertiary,
         MaterialTheme.colorScheme.secondary,
-        Color(0xFF2E7D32),
-        Color(0xFFB26A00),
-        Color(0xFFAD1457),
-        Color(0xFF00838F),
-        Color(0xFF5E35B1),
-    )
+    ) + ShiftPalette.FolderAccents.map { Color(it) }
     val slot = ((index % palette.size) + palette.size) % palette.size
     return palette[slot]
 }

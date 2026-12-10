@@ -18,39 +18,59 @@ import androidx.core.view.WindowCompat
 /**
  * Palette dei due temi in ARGB puro: il test di contrasto la legge senza Compose
  * e nessuna schermata sceglie un colore per conto suo.
+ *
+ * T-206: questi valori SONO il pannello. La mappa dei ruoli vive in
+ * `cloud/admin/shared/theme.mjs` e il test `palette-parity.test.mjs` confronta le due
+ * copie: se il pannello cambia colore e l'app no (o viceversa), la suite fallisce.
+ * App e pannello sono la stessa app, quindi non possono avere due palette.
  */
 object ShiftPalette {
-    const val LightPrimary = 0xFF047857
-    const val LightOnPrimary = 0xFFFFFFFF
-    const val LightPrimaryContainer = 0xFFD1FAE5
-    const val LightOnPrimaryContainer = 0xFF064E3B
-    const val LightSecondary = 0xFF1D4ED8
-    const val LightOnSecondary = 0xFFFFFFFF
-    const val LightBackground = 0xFFF8FAFC
-    const val LightOnBackground = 0xFF0F172A
-    const val LightSurface = 0xFFFFFFFF
-    const val LightOnSurface = 0xFF0F172A
-    const val LightSurfaceVariant = 0xFFE2E8F0
-    const val LightOnSurfaceVariant = 0xFF1E293B
-    const val LightOutline = 0xFF475569
-    const val LightError = 0xFFB91C1C
-    const val LightOnError = 0xFFFFFFFF
+    // Ruolo del tema -> costante Material3. Fra parentesi il ruolo in theme.mjs.
+    const val LightPrimary = 0xFF0A69D0            // primary
+    const val LightOnPrimary = 0xFFFFFFFF          // onPrimary
+    const val LightPrimaryContainer = 0xFFEAF1FE   // primarySoft
+    const val LightOnPrimaryContainer = 0xFF0B1B45 // ink
+    const val LightSecondary = 0xFF33415C          // code
+    const val LightOnSecondary = 0xFFFFFFFF        // surface
+    const val LightTertiary = 0xFFB45309           // warn
+    const val LightOnTertiary = 0xFFFFFFFF         // onPrimary
+    const val LightBackground = 0xFFF4F6FF         // canvas
+    const val LightOnBackground = 0xFF0B1B45       // ink
+    const val LightSurface = 0xFFFFFFFF            // surface
+    const val LightOnSurface = 0xFF0B1B45          // ink
+    const val LightSurfaceVariant = 0xFFEEF2FF     // elevated
+    const val LightOnSurfaceVariant = 0xFF4C5A74   // muted
+    const val LightOutline = 0xFF4C5A74            // muted (bordo interattivo, non linea di card)
+    const val LightError = 0xFFB91C1C              // danger
+    const val LightOnError = 0xFFFFFFFF            // onPrimary
 
-    const val DarkPrimary = 0xFF34D399
-    const val DarkOnPrimary = 0xFF05221A
-    const val DarkPrimaryContainer = 0xFF064E3B
-    const val DarkOnPrimaryContainer = 0xFFA7F3D0
-    const val DarkSecondary = 0xFF60A5FA
-    const val DarkOnSecondary = 0xFF0B1B33
-    const val DarkBackground = 0xFF0B0F14
-    const val DarkOnBackground = 0xFFE5E7EB
-    const val DarkSurface = 0xFF111827
-    const val DarkOnSurface = 0xFFE5E7EB
-    const val DarkSurfaceVariant = 0xFF1F2937
-    const val DarkOnSurfaceVariant = 0xFFCBD5E1
-    const val DarkOutline = 0xFF94A3B8
-    const val DarkError = 0xFFF87171
-    const val DarkOnError = 0xFF2A0A0A
+    const val DarkPrimary = 0xFF6FB0FF             // primary
+    const val DarkOnPrimary = 0xFF0B1220           // onPrimary
+    const val DarkPrimaryContainer = 0xFF12233D    // primarySoft
+    const val DarkOnPrimaryContainer = 0xFFE8EEFF  // ink
+    const val DarkSecondary = 0xFFB9C7E2           // code
+    const val DarkOnSecondary = 0xFF121B33         // surface
+    const val DarkTertiary = 0xFFFBBF24            // warn
+    const val DarkOnTertiary = 0xFF0B1220          // onPrimary
+    const val DarkBackground = 0xFF0B1220          // canvas
+    const val DarkOnBackground = 0xFFE8EEFF        // ink
+    const val DarkSurface = 0xFF121B33             // surface
+    const val DarkOnSurface = 0xFFE8EEFF           // ink
+    const val DarkSurfaceVariant = 0xFF1A2545      // elevated
+    const val DarkOnSurfaceVariant = 0xFFA9B6D3    // muted
+    const val DarkOutline = 0xFFA9B6D3             // muted
+    const val DarkError = 0xFFF87171               // danger
+    const val DarkOnError = 0xFF0B1220             // onPrimary
+
+    /** Velo dietro i fogli modali: stesso valore del pannello (`--scrim`). */
+    const val Scrim = 0x73040A18
+
+    /**
+     * Accenti delle cartelle: contenuto, non tema. Restano fissi in entrambi i temi perche' il
+     * pallino deve essere riconoscibile sempre uguale; il test verifica che la spunta bianca
+     * sopra ognuno resti leggibile.
+     */
+    val FolderAccents = listOf(0xFF2E7D32, 0xFF9A5B00, 0xFFAD1457, 0xFF00838F, 0xFF5E35B1)
 }
 
 /** Preferenza del tema: segue il sistema finche' l'utente non sceglie. */
@@ -72,6 +92,8 @@ private val LightScheme = lightColorScheme(
     onPrimaryContainer = Color(ShiftPalette.LightOnPrimaryContainer),
     secondary = Color(ShiftPalette.LightSecondary),
     onSecondary = Color(ShiftPalette.LightOnSecondary),
+    tertiary = Color(ShiftPalette.LightTertiary),
+    onTertiary = Color(ShiftPalette.LightOnTertiary),
     background = Color(ShiftPalette.LightBackground),
     onBackground = Color(ShiftPalette.LightOnBackground),
     surface = Color(ShiftPalette.LightSurface),
@@ -90,6 +112,8 @@ private val DarkScheme = darkColorScheme(
     onPrimaryContainer = Color(ShiftPalette.DarkOnPrimaryContainer),
     secondary = Color(ShiftPalette.DarkSecondary),
     onSecondary = Color(ShiftPalette.DarkOnSecondary),
+    tertiary = Color(ShiftPalette.DarkTertiary),
+    onTertiary = Color(ShiftPalette.DarkOnTertiary),
     background = Color(ShiftPalette.DarkBackground),
     onBackground = Color(ShiftPalette.DarkOnBackground),
     surface = Color(ShiftPalette.DarkSurface),

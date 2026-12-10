@@ -1,151 +1,32 @@
+// TOKEN DI DESIGN (T-206): qui non c'e' nessun colore. Questa e' la vista "piatta" della mappa del
+// tema (`theme.mjs`), pensata per generare CSS e per i gate di contrasto. Prima di questo modulo
+// esistevano due palette che si contraddicevano (`tokens.mjs` con nomi nuovi mai cablati e
+// `theme.mjs` con i nomi veri): ora la palette vive SOLO in `theme.mjs` e questo file la re-espone.
+//
+// Perche' tiene il nome `tokens`: chi importa `tokensFor`/`tokensCss`/`contrastRatio` continua a
+// funzionare, ma il valore viene da un unico posto.
 
-// Token di design unici per C:\Users\umber\Documents\MyProjects\08-mobile-apps\Testimone\cloud\admin\styles.css: sorgente deterministica per CSS e contrasto.
+import { themeVars, RADII, SPACE, SHADOW, FONT_SIZE, contrastRatio, AA_MIN, UI_MIN } from './theme.mjs';
 
-export const SPACE = Object.freeze({ 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32 });
-export const RADIUS = Object.freeze({ sm: 6, md: 10, lg: 14, pill: 999 });
-export const PLAYER_HEIGHT = Object.freeze({ mobile: 64, tablet: 72, desktop: 88 });
+export { contrastRatio, AA_MIN, UI_MIN, RADII as RADIUS, SPACE, SHADOW, FONT_SIZE };
 
-export const TOKEN_NAMES = Object.freeze([
-  '--bg',
-  '--surface',
-  '--surface-2',
-  '--text',
-  '--text-muted',
-  '--border',
-  '--accent',
-  '--accent-soft',
-  '--accent-ring',
-  '--danger',
-  '--warn',
-  '--ok',
-  '--radius-sm',
-  '--radius-md',
-  '--radius-lg',
-  '--radius-pill',
-  '--space-1',
-  '--space-2',
-  '--space-3',
-  '--space-4',
-  '--space-5',
-  '--space-6',
-  '--player-h',
-  '--content-max',
-]);
+// Token che non sono colori ma fanno parte del contratto visivo (raggio a pillola).
+export const RADIUS_PILL = 999;
 
-const PALETTES = Object.freeze({
-  light: Object.freeze({
-    '--bg': '#f8fafc',
-    '--surface': '#ffffff',
-    '--surface-2': '#f1f5f9',
-    '--text': '#0f172a',
-    '--text-muted': '#334155',
-    '--border': '#64748b',
-    '--accent': '#1d4ed8',
-    '--accent-soft': '#e0e7ff',
-    '--accent-ring': '#1e40af',
-    '--danger': '#b91c1c',
-    '--warn': '#92400e',
-    '--ok': '#166534',
-  }),
-  dark: Object.freeze({
-    '--bg': '#090d16',
-    '--surface': '#111827',
-    '--surface-2': '#1e293b',
-    '--text': '#f8fafc',
-    '--text-muted': '#cbd5e1',
-    '--border': '#8a9cb5',
-    '--accent': '#93c5fd',
-    '--accent-soft': '#172554',
-    '--accent-ring': '#bfdbfe',
-    '--danger': '#fca5a5',
-    '--warn': '#fcd34d',
-    '--ok': '#4ade80',
-  }),
-});
+// Elenco DERIVATO: se `themeVars` aggiunge un token, questo elenco lo vede senza modifiche.
+export const TOKEN_NAMES = Object.freeze(Object.keys(themeVars('light')));
 
-function normalizeTheme(theme) {
-  return theme === 'dark' ? 'dark' : 'light';
-}
-
+// Tema -> { '--var': 'valore' }. Gli input sconosciuti ricadono su `light` (in `themeVars`).
 export function tokensFor(theme = 'light') {
-  const t = normalizeTheme(theme);
-  return {
-    ...PALETTES[t],
-    '--radius-sm': `${RADIUS.sm}px`,
-    '--radius-md': `${RADIUS.md}px`,
-    '--radius-lg': `${RADIUS.lg}px`,
-    '--radius-pill': `${RADIUS.pill}px`,
-    '--space-1': `${SPACE[1]}px`,
-    '--space-2': `${SPACE[2]}px`,
-    '--space-3': `${SPACE[3]}px`,
-    '--space-4': `${SPACE[4]}px`,
-    '--space-5': `${SPACE[5]}px`,
-    '--space-6': `${SPACE[6]}px`,
-    '--player-h': `${PLAYER_HEIGHT.mobile}px`,
-    '--content-max': '1200px',
-  };
+  return themeVars(theme);
 }
 
-// Media query integrate cosi' l'altezza barra player si adatta ai 3 breakpoint senza CSS duplicato.
+// Blocco CSS pronto da scrivere in `:root[data-theme="..."]`. Insostituibile con il foglio vero?
+// Il test `theme-css.test.mjs` confronta questo output con `styles.css`: se divergono, fallisce.
 export function tokensCss(theme = 'light') {
-  const t = normalizeTheme(theme);
-  const map = tokensFor(t);
+  const map = tokensFor(theme);
   const lines = TOKEN_NAMES.map((name) => `  ${name}: ${map[name]};`).join('\n');
-  return [
-    `:root[data-theme="${t}"] {`,
-    lines,
-    '}',
-    '@media (min-width: 768px) {',
-    `  :root[data-theme="${t}"] {`,
-    `    --player-h: ${PLAYER_HEIGHT.tablet}px;`,
-    '  }',
-    '}',
-    '@media (min-width: 1024px) {',
-    `  :root[data-theme="${t}"] {`,
-    `    --player-h: ${PLAYER_HEIGHT.desktop}px;`,
-    '  }',
-    '}',
-  ].join('\n');
-}
-
-function parseHexRgb(hex) {
-  if (typeof hex !== 'string') return null;
-  const clean = hex.trim().replace(/^#/, '');
-  if (!/^[0-9a-fA-F]+$/.test(clean)) return null;
-  if (clean.length === 3 || clean.length === 4) {
-    return [
-      parseInt(clean[0] + clean[0], 16),
-      parseInt(clean[1] + clean[1], 16),
-      parseInt(clean[2] + clean[2], 16),
-    ];
-  }
-  if (clean.length === 6 || clean.length === 8) {
-    return [
-      parseInt(clean.slice(0, 2), 16),
-      parseInt(clean.slice(2, 4), 16),
-      parseInt(clean.slice(4, 6), 16),
-    ];
-  }
-  return null;
-}
-
-function relativeLuminance([r, g, b]) {
-  const linear = (c) => {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-}
-
-export function contrastRatio(hexA, hexB) {
-  const a = parseHexRgb(hexA);
-  const b = parseHexRgb(hexB);
-  if (!a || !b) return 0;
-  const lumA = relativeLuminance(a);
-  const lumB = relativeLuminance(b);
-  const hi = Math.max(lumA, lumB);
-  const lo = Math.min(lumA, lumB);
-  return Number(((hi + 0.05) / (lo + 0.05)).toFixed(2));
+  return `:root[data-theme="${theme}"] {\n${lines}\n}`;
 }
 
 // Ispeziona solo i valori delle dichiarazioni CSS per evitare falsi positivi sui selettori ID.
