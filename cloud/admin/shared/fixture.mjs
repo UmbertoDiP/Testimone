@@ -131,3 +131,43 @@ export function fixtureSnapshot(now = Date.now()) {
     ],
   };
 }
+
+/**
+ * Timeline di esempio per l'anteprima dichiarata `?demo=1`.
+ *
+ * Perche' esiste: senza righe la vetrina del pannello mostrava solo zeri ("nessuna voce in questo
+ * periodo") e non comunicava niente. Questi elementi sono dichiarati di esempio (banner "DATI DI
+ * ESEMPIO"), usano nomi finti e seguono la regola dei nomi: mai "WhatsApp" o "Sconosciuto".
+ */
+export function fixtureTimeline(now = Date.now()) {
+  const at = (minAgo) => new Date(now - minAgo * 60 * 1000).toISOString();
+  return [
+    {
+      id: 'demo-call-1', kind: 'calls', channel: 'calls', at: at(18), mediaKind: 'audio',
+      thread: 'Luca Bianchi', sender: 'Luca Bianchi', durationMs: 254_000, sizeBytes: 1_840_000,
+      mediaName: 'audio/demo-call-1.m4a', mediaMime: 'audio/mp4', hasBlob: true, body: '',
+      quality: 'OK', qualityBytesPerSecond: 7244,
+    },
+    {
+      id: 'demo-call-2', kind: 'calls', channel: 'calls', at: at(95), mediaKind: 'audio',
+      thread: 'Numero 02 8000 72754', sender: '', durationMs: 41_000, sizeBytes: 61_000,
+      mediaName: 'audio/demo-call-2.m4a', mediaMime: 'audio/mp4', hasBlob: true, body: '',
+      quality: 'LOW_SIGNAL', qualityBytesPerSecond: 1488,
+    },
+    {
+      id: 'demo-wa-1', kind: 'whatsapp', channel: 'whatsapp', at: at(12), mediaKind: 'text',
+      thread: 'DLZ2 - Gruppo driver', sender: 'Marco', body: 'Esempio: chi ha finito la rotta, ci chiami.',
+      sizeBytes: 0, mediaName: '', mediaMime: '', hasBlob: false,
+    },
+    {
+      id: 'demo-wa-2', kind: 'whatsapp', channel: 'whatsapp', at: at(80), mediaKind: 'audio',
+      thread: 'Giorgia', sender: 'Giorgia', body: '', durationMs: 12_000, sizeBytes: 96_000,
+      mediaName: 'media/demo-voice.opus', mediaMime: 'audio/ogg', hasBlob: true,
+    },
+    {
+      id: 'demo-sms-1', kind: 'sms', channel: 'sms', at: at(150), mediaKind: 'text',
+      thread: '+39 333 000 0000', sender: '', body: 'Esempio di SMS importato dal registro.',
+      sizeBytes: 0, mediaName: '', mediaMime: '', hasBlob: false,
+    },
+  ];
+}

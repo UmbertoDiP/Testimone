@@ -45,7 +45,7 @@
     "ctaPrimary": "Scarica per Android",
     "ctaSecondary": "Guarda come funziona",
     "micro": "APK firmato, nessun account. La copia cifrata nel cloud e' facoltativa: se non la attivi, l'app non contatta nessun server.",
-    "phoneAlt": "Testimone su Android: PIN del turno e avvio registrazione"
+    "phoneAlt": "Testimone su Android: il registro delle chiamate con il turno in corso"
   },
   "trust": {
     "screenOff": "Registra anche a schermo spento",
@@ -85,10 +85,10 @@
     "s2Body": "Scegli i contatti o i gruppi da registrare: l'app lavora anche a schermo spento e raccoglie chiamate, chat WhatsApp, SMS e sessioni dal vivo giorno per giorno.",
     "s3Title": "Esporta l'archivio verificabile",
     "s3Body": "Dal calendario seleziona un giorno, una settimana, un mese o un intervallo e genera uno ZIP completo di audio, CSV, JSON e impronte SHA-256.",
-    "shot1Alt": "Schermata PIN di Testimone",
-    "shot1Cap": "PIN del turno protetto dal Keystore Android",
-    "shot2Alt": "Schermata principale di Testimone",
-    "shot2Cap": "Turno, modalità e registro delle chiamate"
+    "shot1Alt": "Schermata della modalità: a turno o sempre attivo",
+    "shot1Cap": "Scegli la modalità: a turno o sempre attivo, PIN facoltativo",
+    "shot2Alt": "Registro delle chiamate e delle chat raggruppato per contatto",
+    "shot2Cap": "Chiamate e chat raggruppate per contatto, con numero"
   },
   "privacySection": {
     "kicker": "Privacy e zero-knowledge",

@@ -32,7 +32,7 @@ import { tabFromSearch, nextTabId } from './shared/tabs.mjs';
 import { pickTheme, THEME_KEY, THEME_QUERY, isTheme } from './shared/theme.mjs';
 import { chromeHtml, menuItems, menuHtml } from './shared/chrome.mjs';
 import { clockTime, humanAge } from './shared/format.mjs';
-import { fixtureSnapshot } from './shared/fixture.mjs';
+import { fixtureSnapshot, fixtureTimeline } from './shared/fixture.mjs';
 import { purchase, resumePurchase, ACTION } from './vendor/genoma-purchase/engine.js';
 
 // Il pannello e' statico su Pages; l'API vive nel Worker (CORS aperto). URL assoluto: nessun
@@ -242,7 +242,15 @@ async function refresh() {
   if (st && !st.dataset.loaded) st.textContent = 'in caricamento...';
   try {
     if (DEMO_PREVIEW) {
-      render(fixtureSnapshot(), { demo: true, reason: 'anteprima richiesta (?demo=1): dati di esempio dichiarati' });
+      // La vetrina dichiarata: snapshot di esempio + righe di esempio nel catalogo.
+      const snap = upsertMessagesHubSection(fixtureSnapshot(), {
+        id: 'messagesHub',
+        status: 'ok',
+        source: 'anteprima ?demo=1 (dati di esempio)',
+        generatedAt: new Date().toISOString(),
+        data: msgData,
+      });
+      render(snap, { demo: true, reason: 'anteprima richiesta (?demo=1): dati di esempio dichiarati' });
       return;
     }
     // Aperto dal disco: nessun backend possibile. Si mostra la fixture e lo si DICHIARA.
@@ -758,7 +766,7 @@ function mountCalendar() {
     } catch { calData = { days: [], backups: [], items: [] }; }
   }
   // Se il vault e' gia' sbloccato in questa sessione, la timeline usa i dati veri gia' in RAM.
-  if (msgVmk) calData.items = buildCalItems();
+  if (msgVmk || DEMO_PREVIEW) calData.items = buildCalItems();
   if (calState.month == null) calState.month = monthKeyOf(new Date());
 }
 
@@ -799,6 +807,21 @@ function calRerender() {
 
 // Timeline del giorno: normalizza le voci vere gia' decifrate in RAM (`msgData`) in righe con `day`
 // locale. Nessun dato inventato: una voce senza `at` valido non entra.
+// `?demo=1` mostra la fixture: senza righe la vetrina era tutta a zero. Le righe sono
+// dichiarate di esempio (banner) e passano dagli stessi campi delle voci reali.
+function seedDemoCatalog() {
+  const items = fixtureTimeline();
+  msgData = {
+    ...msgData,
+    calls: items.filter((i) => i.kind === 'calls'),
+    whatsapp: items.filter((i) => i.kind === 'whatsapp'),
+    sms: items.filter((i) => i.kind === 'sms'),
+  };
+  // In anteprima non esiste un vault cifrato da sbloccare: le righe sono di esempio e il banner
+  // lo dichiara. Senza questo il catalogo restava dietro il gate di sblocco e mostrava zero.
+  msgState = { ...msgState, unlocked: true };
+}
+
 function buildCalItems() {
   const dayOf = (at) => {
     if (at == null || at === '') return null;
@@ -2258,6 +2281,7 @@ function init() {
     startPurchaseFlow(buy.getAttribute('data-buy-plan'));
   });
   wireTabScroll();
+  if (DEMO_PREVIEW) seedDemoCatalog();
   if (session || DEMO_PREVIEW) {
     startPanel();
     if (session) tryResumePurchase();
