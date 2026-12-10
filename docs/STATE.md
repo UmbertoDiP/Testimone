@@ -573,3 +573,20 @@ Gate: design 99/100 PRONTA prima del deploy; unit pannello 201/201 (i 4 nuovi so
 Telefono: dopo la cattura il debug wireless e' caduto (device non piu' elencato in `adb devices`),
 quindi i test strumentati restano il gate dichiarato; il turno dell'owner era in corso e non va
 interrotto da un reset di test.
+
+## 2026-12-10 (privacy) — nessun contenuto reale in vetrina
+
+Il falco ha trovato che la seconda figura della landing conteneva una **chat di lavoro reale**
+(nomi, orari, testo integrale). Corretto subito:
+
+| Voce | Prima | Adesso |
+|---|---|---|
+| `screenshot-contacts.png` | chat reale leggibile | liste sfocate (blur 22px da y=560): struttura e filtri leggibili, nomi/orari/testi no |
+| Didascalia/alt | "con numero", non corrispondente | "contenuto sfocato per privacy" (combacia con l'immagine) |
+| Fixture del pannello | "Luca Bianchi", numero plausibile | "Mario Rossi", "+39 000 000 0000", "Gruppo di esempio" |
+| Favicon | 32x32 | ICO 16/32/48 |
+| Pannello | 0.1.30 | **0.1.31** |
+
+Verificato in produzione: 3 immagini decodificate 1080x2392, captions e alt allineati, favicon 200,
+`?demo=1` con righe finte e banner, 0 risorse 404 e 0 errori console. Commit: `0e23b23` (Testimone),
+`cfb4bf0` (TestimoneSite).
