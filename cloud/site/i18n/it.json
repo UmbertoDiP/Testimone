@@ -88,7 +88,7 @@
     "shot1Alt": "Schermata PIN di Testimone",
     "shot1Cap": "PIN del turno protetto dal Keystore Android",
     "shot2Alt": "Schermata principale di Testimone",
-    "shot2Cap": "Calendario, contatti e registrazioni del giorno"
+    "shot2Cap": "Turno, modalità e registro delle chiamate"
   },
   "privacySection": {
     "kicker": "Privacy e zero-knowledge",

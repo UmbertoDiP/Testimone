@@ -707,6 +707,9 @@ body[data-player="on"] .selectionbar{bottom:64px}
 .tabbar{position:relative}
 .tabbar::after{content:"";position:absolute;right:0;top:0;bottom:0;width:40px;pointer-events:none;
   background:linear-gradient(to right,transparent,var(--panel))}
+.tabbar.is-scrolled::before{content:"";position:absolute;left:0;top:0;bottom:0;width:28px;pointer-events:none;
+  background:linear-gradient(to left,transparent,var(--panel))}
+.tabbar.is-at-end::after{opacity:0}
 @media (min-width:900px){.tabbar::after{display:none}}
 
 /* Ricerca locale (T-222): campo largo, contatore a destra, nessun nuovo colore. */

@@ -19,6 +19,7 @@ import { zipBlob, crc32, safeName, buildManifest } from './shared/zip.mjs';
 import { normalizeText } from './shared/search.mjs';
 import { buildDossierPrintHtml } from './shared/dossier-print.mjs';
 import { resolveMediaDescriptor, checkBrowserMediaSupport, MEDIA_KINDS } from './shared/media-kinds.mjs';
+import { contactLabel } from './shared/contact-label.mjs';
 import { createQueue } from './shared/player-queue.mjs';
 import { createSelection } from './shared/media-selection.mjs';
 import { playerBarHtml, playerBarBind, keyToAction } from './shared/player-bar.mjs';
@@ -615,6 +616,28 @@ function waitForGsi() {
     };
     tick();
   });
+}
+
+// La barra delle tab scorre in orizzontale: senza un segnale il resto sparisce a destra.
+// Le classi sul contenitore accendono la sfumatura giusta (sinistra quando sei dentro,
+// destra finche' c'e' altro). Nessun ridisegno: solo classi.
+function wireTabScroll() {
+  const sync = (bar) => {
+    const tabs = bar && bar.querySelector('.tabs');
+    if (!tabs) return;
+    bar.classList.toggle('is-scrolled', tabs.scrollLeft > 4);
+    bar.classList.toggle('is-at-end', tabs.scrollLeft + tabs.clientWidth >= tabs.scrollWidth - 4);
+  };
+  document.addEventListener('scroll', (e) => {
+    const t = e.target;
+    if (t && t.classList && t.classList.contains('tabs')) sync(t.closest('.tabbar'));
+  }, true);
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('[data-tab]')) requestAnimationFrame(() => sync(document.querySelector('.tabbar')));
+  });
+  requestAnimationFrame(() => sync(document.querySelector('.tabbar')));
 }
 
 function showLogin(reason) {
@@ -1437,8 +1460,9 @@ async function loadMessagesFromVault(headers) {
       return {
         id: r.id,
         channel: 'calls',
-        thread: r.contactName || r.thread || 'Chiamata',
-        sender: r.contactName || '',
+        // Nome, poi numero, poi thread: mai "Chiamata" al posto di un numero che c'e'.
+        thread: contactLabel({ contactName: r.contactName, phoneNumber: r.phoneNumber, thread: r.thread }),
+        sender: contactLabel({ contactName: r.contactName, phoneNumber: r.phoneNumber, fallback: '' }),
         at: r.startedAtEpochMs || r.creato || null,
         durationMs: Number(r.durationMs) || (entry && Number(entry.durationMs)) || null,
         sizeBytes: Number(r.sizeBytes || r.bytes) || 0,
@@ -1459,8 +1483,8 @@ async function loadMessagesFromVault(headers) {
     calls.push({
       id: entry.id || entry.path,
       channel: 'calls',
-      thread: entry.contactName || entry.phoneNumber || 'Chiamata',
-      sender: entry.contactName || '',
+      thread: contactLabel({ contactName: entry.contactName, phoneNumber: entry.phoneNumber, thread: entry.path }),
+      sender: contactLabel({ contactName: entry.contactName, phoneNumber: entry.phoneNumber, fallback: '' }),
       at: entry.startedAtEpochMs || null,
       durationMs: Number(entry.durationMs) || null,
       sizeBytes: Number(entry.sizeBytes) || 0,
@@ -1518,7 +1542,7 @@ async function loadMessagesFromVault(headers) {
     return {
       id,
       channel: (m && String(m.kind || '').toUpperCase() === 'SMS') ? 'sms' : 'whatsapp',
-      thread: (m && (m.thread || m.sender)) || 'Chat',
+      thread: contactLabel({ thread: m && m.thread, sender: m && m.sender }),
       threadKey: (m && m.thread_key) || '',
       sender: (m && m.sender) || '',
       at: (m && (m.sent_at || m.at)) || null,
@@ -1554,7 +1578,7 @@ async function loadMessagesFromVault(headers) {
   const contacts = (contactsDoc && Array.isArray(contactsDoc.contacts) ? contactsDoc.contacts : []).map((c, idx) => ({
     id: 'contact-' + idx,
     channel: 'contacts',
-    thread: String((c && c.name) || (c && c.number) || 'Contatto'),
+    thread: contactLabel({ contactName: c && c.name, phoneNumber: c && c.number }),
     sender: String((c && c.number) || ''),
     body: (c && c.company) ? String(c.company) : '',
     at: null,
@@ -1591,7 +1615,7 @@ async function loadMessagesFromVault(headers) {
   const logCalls = (callLogDoc && Array.isArray(callLogDoc.calls) ? callLogDoc.calls : []).map((c, idx) => ({
     id: 'logcall-' + idx,
     channel: 'calls',
-    thread: String((c && c.name) || (c && c.number) || 'Chiamata'),
+    thread: contactLabel({ contactName: c && c.name, phoneNumber: c && c.number }),
     sender: String((c && c.number) || ''),
     body: callTypeLabel(c && c.type),
     at: (c && c.atEpochMs) ? Number(c.atEpochMs) : null,
@@ -2233,6 +2257,7 @@ function init() {
     e.preventDefault();
     startPurchaseFlow(buy.getAttribute('data-buy-plan'));
   });
+  wireTabScroll();
   if (session || DEMO_PREVIEW) {
     startPanel();
     if (session) tryResumePurchase();
