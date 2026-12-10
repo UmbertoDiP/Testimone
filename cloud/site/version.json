@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.24",
-  "builtAt": "2026-12-10T08:50:00Z",
+  "version": "0.1.25",
+  "builtAt": "2026-12-10T10:05:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Pannello allineato all'app: player persistente con coda, selezione multipla con ZIP e manifest SHA-256, verifica di autenticita' dei media, calendario sopra la piega (528 px da 1171 px a 390x844), tab in due gruppi con indizio di scorrimento, una sola palette condivisa con l'app e presidio di contrasto AA su 18 coppie per tema."
+  "notes": "Timeline oltre 200 voci con pulsante 'Mostra altre' (niente taglio muto) e ZIP in streaming: generatore pigro byte-identico al precedente e verifica incrementale CRC/dimensione voce per voce, senza buffer completo in RAM."
 }

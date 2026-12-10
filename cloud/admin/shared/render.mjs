@@ -2833,16 +2833,20 @@ function calBackupsHtml(backups, view) {
 // TIMELINE del giorno (direttiva 2026-12-04): una riga per voce reale (ora, tipo, contatto/gruppo,
 // durata/conteggio) e, per i media con blob, player inline decifrato in RAM + download singolo.
 // I pulsanti riusano i gestori del pannello: `data-msg-play` e `data-dl-media` (nessun doppione).
-function calTimelineHtml(items, view, activePlayer) {
+function calTimelineHtml(items, view, activePlayer, limit) {
   const labels = (view && view.labels) || {};
   const list = Array.isArray(items) ? items : [];
   if (!list.length) return '';
-  // Un tetto silenzioso e' una bugia: oltre il limite si dichiara quante voci restano fuori.
-  const CAP = 200;
-  const shown = list.slice(0, CAP);
-  const truncated = list.length > shown.length
-    ? `<li class="caltrow caltmore"><span class="muted small">mostrate ${shown.length} di ${list.length} voci: `
-      + `restringi il periodo o il filtro per vederle tutte</span></li>`
+  // T-205: il tetto non e' muto. Si parte da 200 righe e un pulsante dichiara quante ne restano;
+  // nessun `slice(0, 200)` che fa sparire voci senza dirlo.
+  const STEP = 200;
+  const cap = Math.max(STEP, Math.min(20000, Number(limit) || STEP));
+  const shown = list.slice(0, cap);
+  const rest = list.length - shown.length;
+  const truncated = rest > 0
+    ? `<li class="caltrow caltmore"><button type="button" class="cbtn" data-calt-more>`
+      + `${iconSvg('chevron-down')}<span>${esc(labels.showMore || 'Mostra altre')} `
+      + `${Math.min(STEP, rest)} (${shown.length} di ${list.length})</span></button></li>`
     : '';
   const rows = shown.map((it) => {
     if (!it) return '';
@@ -2919,7 +2923,7 @@ function calDialogHtml(data, model, selected, view, state) {
         <button type="button" class="iconbtn" data-cal-close aria-label="${esc(labels.closeLabel || 'Chiudi dettaglio')}"
           title="${esc(labels.closeLabel || 'Chiudi dettaglio')}">${iconSvg('x')}</button></div>
       <div class="caldialogbody">${scopeToggle}${line}${scope === 'day' ? calEntriesHtml(detail.agg, view) : ''}
-        ${calTimelineHtml(items, view, state && state.activePlayer)}
+        ${calTimelineHtml(items, view, state && state.activePlayer, state && state.timelineLimit)}
         ${calBackupsHtml(detail.backups, view)}
         <div class="muted small">${esc(labels.zeroKnowledgeNote || 'i backup sono cifrati (AES-GCM): la decifratura resta nell app con il codice di recupero')}</div>
       </div></div></div>`;

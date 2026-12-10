@@ -64,3 +64,37 @@ test('dialog giorno: il toggle Tutto mostra gli elementi di tutti i giorni', () 
   assert.match(all, /data-calt-id="w1"/);
   assert.match(all, /data-calt-id="w3"/);
 });
+
+test('timeline lunga (T-205): si vedono 200 voci e un pulsante dichiara quante restano', () => {
+  const items = Array.from({ length: 250 }, (_, i) => ({
+    id: 'x' + i,
+    kind: 'whatsapp',
+    channel: 'whatsapp',
+    day: '2026-12-04',
+    at: `2026-12-04T${String(8 + (i % 10)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:00Z`,
+    thread: 'Capo',
+    mediaKind: 'text',
+  }));
+  const data = { days: [], backups: [], items };
+  const first = calendarDynamicHtml(data, SECTIONS_MAP, { month: '2026-12', selected: '2026-12-04', dayScope: 'all' });
+  const rows = (first.match(/data-calt-id=/g) || []).length;
+  assert.equal(rows, 200, 'la prima pagina mostra 200 righe');
+  assert.match(first, /data-calt-more/, 'il resto non sparisce in silenzio: c\'e\' il pulsante');
+  assert.match(first, /200 di 250/, 'il conteggio dichiara quante voci sono mostrate');
+  assert.doesNotMatch(first, /data-calt-id="x249"/, 'la 250a voce non e\' nella prima pagina');
+
+  const second = calendarDynamicHtml(data, SECTIONS_MAP,
+    { month: '2026-12', selected: '2026-12-04', dayScope: 'all', timelineLimit: 400 });
+  assert.equal((second.match(/data-calt-id=/g) || []).length, 250, 'alzando il limite si vedono tutte');
+  assert.doesNotMatch(second, /data-calt-more/, 'senza voci residue il pulsante sparisce');
+});
+
+test('timeline con meno del limite non mostra pulsanti ne\' conteggi inutili', () => {
+  const data = {
+    days: [], backups: [],
+    items: [{ id: 'a1', kind: 'calls', day: '2026-12-04', at: '2026-12-04T09:00:00Z', thread: 'Capo', mediaKind: 'text' }],
+  };
+  const html = calendarDynamicHtml(data, SECTIONS_MAP, { month: '2026-12', selected: '2026-12-04', dayScope: 'day' });
+  assert.match(html, /data-calt-id="a1"/);
+  assert.doesNotMatch(html, /data-calt-more/);
+});

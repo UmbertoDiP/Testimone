@@ -15,7 +15,7 @@ import { renderPage, calendarDynamicHtml, calendarDataScript, messagesDynamicHtm
 import { monthKeyOf, toDayKey, shiftMonth, rangeFor, isValidDayKey, moveFocus } from './shared/calendar.mjs';
 import { unlockVmk, decryptChunk, decryptFile } from './shared/vault-decrypt.mjs';
 import { loadDecryptedMedia, MAX_MEDIA_BYTES } from './shared/vault-player.mjs';
-import { zipStore, safeName, buildManifest } from './shared/zip.mjs';
+import { zipBlob, crc32, safeName, buildManifest } from './shared/zip.mjs';
 import { buildDossierPrintHtml } from './shared/dossier-print.mjs';
 import { resolveMediaDescriptor, checkBrowserMediaSupport, MEDIA_KINDS } from './shared/media-kinds.mjs';
 import { createQueue } from './shared/player-queue.mjs';
@@ -71,7 +71,7 @@ let panelStarted = false;
 // STATO DEL CALENDARIO (persistente tra i refresh): mese visualizzato (`YYYY-MM`), giorno selezionato
 // (`YYYY-MM-DD`) e tipi attivi nei filtri. `null` = default (mese corrente, nessuna selezione, tutti).
 // I dati arrivano dallo snapshot composto (`tracking` + `backups`), mai da una seconda fonte.
-let calState = { month: null, selected: null, focusKey: null, types: null, dayScope: 'day', exportSource: 'all', exportType: 'all', zipPending: null };
+let calState = { month: null, selected: null, focusKey: null, types: null, dayScope: 'day', timelineLimit: 200, exportSource: 'all', exportType: 'all', zipPending: null };
 let calData = { days: [], backups: [] };
 
 // STATO MESSAGGI E CHIAMATE (T7-TER): chiave VMK solo in RAM (mai localStorage/IndexedDB),
@@ -805,6 +805,7 @@ function calHostsRerender() {
 function closeCalDialog() {
   const back = calState.focusKey || calState.selected;
   calState.selected = null;
+  calState.timelineLimit = 200;
   calRerender();
   const root = document.querySelector('[data-cal]');
   const el = back && root ? root.querySelector('[data-cal-day="' + back + '"]') : null;
@@ -815,6 +816,7 @@ function openCalDay(dayKey) {
   if (!dayKey) return;
   calState.selected = dayKey;
   calState.focusKey = dayKey;
+  calState.timelineLimit = 200;
   calRerender();
 }
 
@@ -829,95 +831,19 @@ function trapFocus(container, e) {
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 }
 
-function downloadBlob(blob, name) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = name; a.rel = 'noopener';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-}
-
-function parseZipStoreEntries(buf) {
-  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const dec = new TextDecoder();
-  const entries = [];
-  let offset = 0;
-  while (offset + 30 <= bytes.length) {
-    const sig = view.getUint32(offset, true);
-    if (sig !== 0x04034b50) break;
-    const method = view.getUint16(offset + 8, true);
-    const compSize = view.getUint32(offset + 18, true);
-    const nameLen = view.getUint16(offset + 26, true);
-    const extraLen = view.getUint16(offset + 28, true);
-    const nameStart = offset + 30;
-    const dataStart = nameStart + nameLen + extraLen;
-    const dataEnd = dataStart + compSize;
-    if (dataEnd > bytes.length) break;
-    const name = dec.decode(bytes.subarray(nameStart, nameStart + nameLen));
-    const data = bytes.subarray(dataStart, dataEnd);
-    entries.push({ name, method, data });
-    offset = dataEnd;
-  }
-  return entries;
-}
-
 async function sha256Hex(bytes) {
   if (!globalThis.crypto || !globalThis.crypto.subtle) return null;
   const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function verifyExportZip(arrayBuffer) {
-  const entries = parseZipStoreEntries(arrayBuffer);
-  const manifestEntry = entries.find((e) => e.name === 'manifest.json');
-  if (!manifestEntry) {
-    return { ok: false, reason: 'manifest.json assente nello ZIP' };
-  }
-  let manifest;
-  try {
-    manifest = JSON.parse(new TextDecoder().decode(manifestEntry.data));
-  } catch {
-    return { ok: false, reason: 'manifest.json non decodificabile' };
-  }
-  const declared = Array.isArray(manifest.entries) ? manifest.entries : [];
-  const dataEntries = entries.filter((e) => e.name !== 'manifest.json');
-  const byName = new Map(dataEntries.map((e) => [e.name, e.data]));
-  const present = declared.filter((d) => d && d.file);
-  const missingCount = declared.filter((d) => d && d.status === 'missing').length;
-  const skippedCount = declared.filter((d) => d && d.status === 'skipped_over_limit').length;
-
-  let verified = 0;
-  let mismatches = 0;
-  for (const item of present) {
-    const fileBytes = byName.get(item.file);
-    if (!fileBytes) {
-      mismatches++;
-      continue;
-    }
-    if (item.sha256 && /^[0-9a-f]{64}$/i.test(item.sha256)) {
-      const actual = await sha256Hex(fileBytes);
-      if (actual && actual.toLowerCase() !== String(item.sha256).toLowerCase()) {
-        mismatches++;
-        continue;
-      }
-    }
-    verified++;
-  }
-  const extraFiles = dataEntries.filter((e) => !present.some((p) => p.file === e.name)).length;
-  return {
-    ok: mismatches === 0 && extraFiles === 0 && verified === present.length,
-    declaredTotal: declared.length,
-    presentCount: present.length,
-    verifiedCount: verified,
-    missingCount,
-    skippedCount,
-    mismatches,
-    extraFiles,
-    filter: manifest.filter || { source: 'all', type: 'all' },
-  };
+function downloadBlob(blob, name) {  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
 // Legge il periodo scelto nella toolbar (giorno/settimana/mese/anno/intervallo). Ritorna
@@ -1064,12 +990,15 @@ async function executeZip() {
       bytes: new TextEncoder().encode(JSON.stringify(manifest, null, 2)),
       mtime: Date.now(),
     });
-    const zip = zipStore(files);
-    const check = await verifyExportZip(zip.buffer);
+    // T-220: lo ZIP si scrive in streaming e si verifica pezzo per pezzo (niente terza copia in RAM).
+    const declared = files
+      .filter((f) => f.name !== 'manifest.json')
+      .map((f) => ({ file: f.name, bytes: f.bytes.length, crc: crc32(f.bytes) }));
+    const { out: blob, bytes: zipBytes, check } = await zipBlob(files, { declared });
     const suffix = (pending.source === 'all' && pending.type === 'all') ? '' : ('-' + pending.source + '-' + pending.type);
     const name = 'testimone-backup-' + pending.range.from + '_' + pending.range.to + suffix + '.zip';
-    downloadBlob(new Blob([zip], { type: 'application/zip' }), name);
-    const kb = Math.max(1, Math.round(zip.length / 1024));
+    downloadBlob(blob, name);
+    const kb = Math.max(1, Math.round(zipBytes / 1024));
     if (check.ok) {
       setCalOut('ZIP pronto e verificato: ' + files.length + ' file, ' + kb + ' KB, '
         + check.verifiedCount + '/' + check.declaredTotal + ' SHA-256 ok');
@@ -1160,6 +1089,7 @@ function wireCalendar() {
       const k = day.getAttribute('data-cal-day');
       calState.focusKey = k;
       calState.selected = calState.selected === k ? null : k;
+      calState.timelineLimit = 200;
       calRerender();
       return;
     }
@@ -1989,8 +1919,16 @@ async function selectionZip() {
     }
     const manifest = buildManifest({ from: null, to: null, filter: { source: 'selection', type: 'all' }, entries });
     files.unshift({ name: 'manifest.json', bytes: new TextEncoder().encode(JSON.stringify(manifest, null, 2)), mtime: Date.now() });
-    const zip = zipStore(files);
-    downloadBlob(new Blob([zip], { type: 'application/zip' }), 'testimone-selezione-' + Date.now() + '.zip');
+    const declared = files
+      .filter((f) => f.name !== 'manifest.json')
+      .map((f) => ({ file: f.name, bytes: f.bytes.length, crc: crc32(f.bytes) }));
+    const { out: blob, check } = await zipBlob(files, { declared });
+    downloadBlob(blob, 'testimone-selezione-' + Date.now() + '.zip');
+    if (countEl) {
+      countEl.textContent = check.ok
+        ? `${labels.selectionReady || 'ZIP pronto'}: ${check.verifiedCount}/${check.declaredTotal}`
+        : `${labels.selectionWarn || 'ZIP con avviso'}: ${check.reason || 'verifica parziale'}`;
+    }
   } catch (e) {
     if (countEl) countEl.textContent = (labels.selectionError || 'ZIP non riuscito') + ': ' + String((e && e.message) || e);
   } finally {
@@ -2064,6 +2002,13 @@ function wireMessages() {
     const scopeBtn = t.closest('[data-cal-scope]');
     if (scopeBtn) {
       calState.dayScope = scopeBtn.getAttribute('data-cal-scope') === 'all' ? 'all' : 'day';
+      calState.timelineLimit = 200;
+      calRerender();
+      return;
+    }
+    const caltMore = t.closest('[data-calt-more]');
+    if (caltMore) {
+      calState.timelineLimit = (Number(calState.timelineLimit) || 200) + 200;
       calRerender();
       return;
     }

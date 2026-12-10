@@ -15,7 +15,7 @@ Regola di lettura: un ticket e' chiuso solo quando il criterio di accettazione e
 | T-202 | Selezione multipla + download massivo (ZIP della selezione) | `cloud/admin/shared/media-selection.mjs`, `app.js`, `render.mjs` | in corso | stesso check: `2 selezionati`, ZIP con manifest >= 2 file |
 | T-203 | Calendario sopra la piega + fonte/stato su una riga | `shared/chrome.mjs`, `shared/render.mjs`, `styles.css` | **fatto** | misurato: griglia calendario da **1171 px a 528 px** a 390x844, header 189 -> 147 px, KPI sotto la griglia |
 | T-204 | Due gruppi di tab (I miei dati / Piattaforma) | `shared/layout.mjs`, `shared/tabs.mjs`, `app.js` | **fatto** | le 3 tab admin non sono piu' nascoste senza indizio; `tabsForRole('user')` senza voci admin |
-| T-205 | Timeline oltre 200 voci non piu' troncata in silenzio | `shared/render.mjs` | todo | 250 voci -> 250 righe (o "mostra tutte" esplicito), mai `slice(0,200)` muto |
+| T-205 | Timeline oltre 200 voci non piu' troncata in silenzio | `shared/render.mjs`, `app.js` | **fatto** | misurato: 250 voci -> 200 righe + pulsante "Mostra altre 50 (200 di 250)"; alzando il limite si vedono 250 e il pulsante sparisce |
 | T-206 | Un solo sistema di token (theme.mjs) e presidio AA | `shared/theme.mjs`, `shared/tokens.mjs`, `styles.css`, `Theme.kt`, test | **fatto** | `theme-css.test.mjs` fallisce se `styles.css` diverge da `CSS_VARS` (3 blocchi letti e confrontati); 18 coppie AA + 6 coppie 3:1 x 2 temi; `palette-parity.test.mjs` tiene app e pannello sulla stessa palette (30 costanti Kotlin) |
 
 ## Onda 2 — app Android (stessa funzione, stesso nome)
@@ -34,7 +34,7 @@ dal traduttore; aggiungerle solo in italiano romperebbe la parita' dichiarata.
 
 | id | titolo | fonte (licenza) | perche' |
 |---|---|---|---|
-| T-220 | ZIP in streaming oltre 200 MB | `Touffy/client-zip` (MIT, 6,2 KB) | oggi `zip.mjs` materializza tutto in RAM: 5.000 voci ~ 1 GB |
+| T-220 | ZIP in streaming oltre 200 MB | scritto in casa (`zipStream` + `createZipVerifier`) | **fatto**: generatore pigro (un file alla volta, byte identici a `zipStore`) + verifica incrementale CRC/size senza buffer completo; resta dichiarato che il `Blob` finale e' ancora in RAM (T-220b: `showSaveFilePicker`) |
 | T-221 | Liste virtualizzate | algoritmo `NeXTs/Clusterize.js` (MIT) | la timeline tronca a 200: la virtualizzazione sostituisce un bug |
 | T-222 | Ricerca full-text client | `lucaong/minisearch` (MIT, 76 KB ESM) | ricerca su migliaia di metadati decifrati in RAM |
 | T-223 | Controlli accessibili del player | `muxinc/media-chrome` (MIT, 174 KB) | solo se i controlli scritti a mano non passano l'audit a11y |
