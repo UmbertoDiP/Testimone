@@ -557,3 +557,19 @@ bottone Google 40 px (widget ufficiale), `?demo=1` a zero (deontologico, poco co
 storiche <= v0.14.6 ancora 'Shift Recorder' (debito, non toccate).
 
 Test: `:data:vault` 195/195, `:app` 77/77, pannello 197/197, i18n 462x35, design gate 99/100.
+
+## 2026-12-10 (chiusura) — screenshot veri, vetrina demo, favicon
+
+| Voce | Prima | Adesso |
+|---|---|---|
+| Immagini landing | vecchie, brand "Shift Recorder" e schermata errore permessi | catturate dall'app 0.18.1: registro, scelta A turno/Sempre attivo, catalogo per contatto (nomi e numero) |
+| Didascalie/alt | una non corrispondeva all'immagine | allineati a cio' che l'immagine mostra; `screenshot-pin` rimossa |
+| `?demo=1` | tutto a zero | `fixtureTimeline`: 5 righe di esempio (chiamate con verdetto qualita', chat di gruppo, SMS), vetrina sbloccata solo in anteprima, banner "DATI DI ESEMPIO" presente; 4 test sulla regola dei nomi |
+| `/favicon.ico` | 404 | ICO 32x32 servita |
+| Pannello | 0.1.29 | **0.1.30** |
+| TestimoneSite | screenshot vecchi | commit `2aceb61` con i tre asset nuovi |
+
+Gate: design 99/100 PRONTA prima del deploy; unit pannello 201/201 (i 4 nuovi sono `fixture-timeline`).
+Telefono: dopo la cattura il debug wireless e' caduto (device non piu' elencato in `adb devices`),
+quindi i test strumentati restano il gate dichiarato; il turno dell'owner era in corso e non va
+interrotto da un reset di test.
