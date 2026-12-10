@@ -1,0 +1,498 @@
+# Stato del progetto — 2026-12-03
+
+## Aggiornamento 2026-12-04 sera — media e playback
+
+- **T5 applicato** (commit `ff243d7`): `MessageEntity.mediaKind`/`mediaMime`, `MediaKinds.kt` (mappa unica estensione→tipo/MIME), migrazione Room **8→9 additiva**, import WhatsApp e `messages.json` con tipo/MIME originali. Test: `data:vault` **132/132**, `app` **21/21**, `:app:assembleDebug` verde.
+- **T6-BIS #1614** e **T7-BIS #1615** accodati al fabbro con bundle completo (app + pannello + T5 applicato): separazione Chiamate/WhatsApp × Testo/Audio/Video/Immagini, player **Media3 ExoPlayer** con codec nativi nell'app, playback browser in memoria nel pannello, zero conversioni.
+- **APK v0.11.4** pubblicata (commit `c784d0f`, tag `v0.11.4`), sha256 `8e8c2ca9…f8e6`: contiene il wiring gruppi/dispositivi/cleaner, non ancora T5. Install pulita sul Nothing bloccata da ADB non connesso (telefono assente/solo audio).
+- Secret GitHub `TESTIMONE_ADMIN_TOKEN` impostato: lo step CI di registrazione versione D1 non fallirà più per secret mancante.
+- Gate umani invariati: chiamata in ENTRATA sul Nothing; Stripe account dedicato/KYC (Worker senza `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET`).
+
+## Stato attuale (2026-12-04)
+
+| Voce | Stato misurato |
+|---|---|
+| Produzione web | **v0.1.6** (build 106) su `https://testimone.pages.dev/` (landing) e `/app/` (pannello), Worker `testimone-api` 0.1.6 |
+| Sito unificato | Sorgente `cloud/site` + build `scripts/build-site.mjs`; `_headers` con CSP unica (GSI + Worker + inline theme), `robots.txt`/`sitemap.xml`, `version.json` a root e `/app/version.json` |
+| T1 sync | Push/pull metadati owner-scoped (`/api/sync/push`, `/api/sync/pull`), tombstone + LWW, `serverSeq`; devices max 3 con revoca, `/api/my/state`, `/api/my/export`; test worker 80/80 |
+| T3 gruppi/cleaner | Gruppi Lavoro/Famiglia/Amici con nomi sensati e rinomina, tab Utenti admin-only, cleaner telefono al 20% solo su dati esportati, retention cloud 7gg prova -> 30gg sola lettura -> oldest-first, delete account soft-delete da app e pannello |
+| T4 copy | Landing allineata a trial 7 giorni, Premium 50 GB / 3 dispositivi, monete, gruppi, retention/cancellazione; i18n `cloud/site/i18n/it.json` |
+| Test | Worker 80/80, pannello 31/31, Gradle `:data:vault:testDataDebugUnitTest` + `:app:testDebugUnitTest` + `:app:assembleDebug` verdi; sonda produzione 8/8 (360/390/768/1440 x light/dark), smoke admin 7 tab, 0 errori console |
+| Deploy | Worker `testimone-api` 0.1.6 (Version ID `2963663a-9919-4194-bac1-dd66051f2511`); Pages produzione deploy su branch `master`; versione 0.1.6 registrata in D1 (HTTP 201, duplicate=false) e verificata in `/api/versions` |
+| Gate aperti | Chiamata in ENTRATA reale sul Nothing (gate umano, regola 191) e KYC Stripe account dedicato per il live premium |
+
+## Dispositivo di collaudo (2026-12-01)
+
+| Campo | Valore |
+|---|---|
+| Modello | Nothing Phone (3a) — `A059` (`AsteroidsEEA`) |
+| Serial ADB | `0014515BE000241` |
+| Android | 17 (SDK 37) |
+| Risoluzione | 1080 x 2392, densità 420 dpi |
+| Shizuku | non installato (Engine B non attivo: l'app usa Engine A) |
+
+## Gate
+
+| # | Gate | Comando | Esito | Evidenza |
+|---|---|---|---|---|
+| 1 | Build debug | `./gradlew :app:assembleDebug` | PASS | `BUILD SUCCESSFUL` — `app-debug.apk` |
+| 2 | Test unitari | `./gradlew testDebugUnitTest` | PASS | 8 test (WAV, naming, SHA-256, CSV) |
+| 3 | Build release | `./gradlew :app:assembleRelease` | PASS | `app-release.apk` 41 MB |
+| 4 | Installazione reale | `adb install -r` | PASS | `Success` |
+| 5 | Permessi runtime | `pm grant` x5 | PASS | `dumpsys package` granted=true |
+| 6 | Accessibilità | `settings put secure enabled_accessibility_services` | PASS | lettura di verifica |
+| 7 | Accesso notifiche | `cmd notification allow_listener` | PASS | `enabled_notification_listeners` |
+| 8 | E2E strumentato | `./gradlew connectedDebugAndroidTest` | PASS | `Starting 1 tests on A059 - 17` → `BUILD SUCCESSFUL` |
+| 9 | Avvio UI | `am start` + screenshot | PASS | `docs/audit/01-pin.png`, nessun crash in logcat |
+| 10 | CI release | `.github/workflows/release.yml` | PASS | run `46745320497`: test, APK firmato, verifica firma, release pubblicata |
+| 11 | Artefatto da GitHub | `gh release download` + `sha256sum` | PASS | hash identico a `SHA256SUMS.txt` (`2d60a7d0…`) |
+| 12 | Installazione della release | `adb install` dell'APK scaricato | PASS | `docs/audit/02-release.png` |
+| 13 | Scelta contatti (E2E) | test `contattiDaRegistrareEPolicy` | PASS | 2 test sul dispositivo con Orchestrator |
+| 14 | Sito web | `https://shiftrecorder.pages.dev` | PASS | HTTP 200, layout mobile senza overflow (390 px) |
+| 15 | Release v0.2.0 | `gh release download` + `adb install` | PASS | versionCode 8, hash `0e7e241d…` |
+
+Evidenza E2E reale (logcat):
+
+```
+ShiftCoordinator: begin kind=AMBIENT ... engine=STANDALONE
+ShiftStandalone: stop: file=...m4a exists=true length=34597
+ShiftCoordinator: finish ... segments=1 STANDALONE:...m4a:34597
+```
+
+Il test verifica: PIN, avvio turno, registrazione ambientale (~4 s), riga nel vault,
+coincidenza SHA-256 tra DB e file, export ZIP con `recordings.csv`, `recordings.json`,
+`manifest.json`.
+
+## Distribuzione
+
+- Repository: `https://github.com/UmbertoDiP/Testimone` (**pubblico**)
+- Sito: `https://shiftrecorder.pages.dev` (sorgente `UmbertoDiP/TestimoneSite`)
+- Release **v0.2.0** (versionCode 8): scelta dei contatti da registrare (WhatsApp, rubrica, numero manuale),
+  auto-import all'avvio, policy "selezionati + sconosciuti" attiva per default. Hash APK
+  `0e7e241dc679d4bea2984c3a745fdad3801323d93659bf11b90f1cda5ce97e69`
+- Release **v0.1.0** (versionCode 7): primo APK firmato, hash verificato
+- Post LinkedIn (bozza, non pubblicata): `docs/marketing/linkedin-post.md` (799 e 1.446 caratteri)
+- Obtainium: repository pubblico, nessun token necessario
+- Secret configurati: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+  Keystore nel vault Genoma: `.secrets/shiftrecorder-release.jks` (mai nel repo).
+
+## Regressioni chiuse
+
+| ID | Sintomo | Causa | Presidio |
+|---|---|---|---|
+| R1 | Vault vuoto dopo la registrazione | lo Standalone restituiva il path base senza `.m4a` | E2E `pinTurnoRegistrazioneVaultExport` |
+| R2 | Build fallita su AIDL | id di transazione solo su `destroy` | compilazione del modulo |
+| R3 | `Cannot access RoomDatabase` in `:service:shift` | Room in `implementation` invece di `api` | build del modulo |
+| R4 | Harness ADB si fermava | stderr di adb trattato come errore fatale | `scripts/device-e2e.ps1` |
+
+## Debito noto
+
+- Playback capture del downlink VoIP: implementata nel processo shell con gate API 33 e test;
+  non collaudabile su questo dispositivo senza Shizuku installato.
+- `isMinifyEnabled = false`: R8 va riabilitato dopo la stabilizzazione (con regole per Room/Shizuku).
+- Firma release: la pipeline usa i secret; in locale l'APK è firmato con la chiave di debug.
+- i18n: testi UI in italiano hardcoded; da spostare in risorse per le 36 lingue.
+- Repository GitHub e tag `v0.1.0`: gate umano (pubblicazione + eventuale consenso legale
+  alla registrazione delle chiamate). Il keystore si genera con `scripts/create-release-keystore.ps1`.
+
+## Release v0.6.0 / v0.6.1 — calendario, archivio, etichette (2026-12-02)
+
+La schermata iniziale e' **Il registro** (calendario). Toccando un giorno si apre **La giornata**
+con le voci raggruppate per contatto, selezione multipla, riproduzione, export a quattro modalita'
+(giorno, contatto, selezione; solo audio oppure CSV+JSON+manifest) e condivisione via share sheet.
+La sezione **Archivio** mostra anno per anno quante voci, quanto spazio e quanto durano; verifica
+gli SHA-256 e libera spazio solo su conferma esplicita, proponendo prima l'export. Le **etichette**
+libere si assegnano per voce e filtrano calendario ed export.
+
+| Gate | Comando | Esito | Evidenza |
+|---|---|---|---|
+| Migrazione Room 2->3 | apertura vault nei test | PASS | colonna `labels` default vuoto, nessuna riga persa |
+| Unit data/vault | `./gradlew :data:vault:testDebugUnitTest` | PASS | `RecordingGroupingTest` 12, `LabelsTest` 5, `RecordingPolicyTest` 9 |
+| Unit engine | `./gradlew :engine:audio:testDebugUnitTest` | PASS | naming dei segmenti incluso |
+| Strumentati | `./gradlew connectedDebugAndroidTest` | PASS | **18/18** (calendario, PIN, archivio, regressioni) |
+| Harness dispositivo | `scripts/device-e2e.ps1` | PASS | 18 avviati / 18 dichiarati, primo avvio senza permessi verde |
+| Landing Lighthouse | `npx lighthouse` | PASS | performance 100, accessibilita' 100, best practices 100, SEO 100 |
+| Responsive | Playwright 360/390/768/1440 | PASS | overflow di documento 0, 0 errori console, 0 richieste fallite |
+
+Debito dichiarato: le stringhe nuove dell'interfaccia sono in italiano (le 35 lingue coprono le 68
+stringhe originarie); Shizuku e la chiamata reale restano da provare su hardware con il motore Enhanced.
+
+## Installazione di collaudo (regola 163)
+
+| Passo | Esito |
+|---|---|
+| Download dal rilascio ufficiale (GitHub) | `ShiftRecorder-0.6.1.apk` |
+| SHA-256 confrontato con `SHA256SUMS.txt` | `4832e230957cb53252f1620b6d24b3ea50055b67722b725aabafcc7587dbb507` (identico) |
+| Disinstallazione della versione precedente | fatta prima dell'installazione |
+| Installazione pulita | `Success` |
+| Versione a runtime | `versionName=0.6.1`, `versionCode=12`, minSdk 31, targetSdk 35 |
+| Schermata iniziale | "Il registro" con Dicembre 2026, nessun crash in logcat |
+| Archivio | apre e mostra spazio libero reale (91.472 MB) e le azioni |
+
+## Release v0.7.0 — messaggi, media e metadati (2026-12-02)
+
+| Gate | Comando | Esito | Evidenza |
+|---|---|---|---|
+| Room v4 | installazione sopra la 0.6.1 | PASS | nessun crash, calendario e archivio leggibili |
+| Unit data/vault | `./gradlew :data:vault:testDebugUnitTest` | PASS | 44 test, 9 del parser WhatsApp |
+| Strumentati | `./gradlew connectedDebugAndroidTest` | PASS | **18/18** |
+| Release ufficiale | `gh release download v0.7.0` | PASS | sha256 `64cdb50c3da2b489442416d63aa16b7dbacf28a41e1e731fe0faa964f2ef849e` = `SHA256SUMS.txt` |
+| Installazione | `adb install -r` | PASS | versionName 0.7.0, versionCode 14 |
+| Schermata Messaggi | tap sull'icona in testata | PASS | titolo, "Importa WhatsApp", "Importa SMS", stato vuoto; ritorno con indietro |
+
+## Release v0.7.1 — guida iniziale (2026-12-02)
+
+| Gate | Comando | Esito | Evidenza |
+|---|---|---|---|
+| i18n | `node scripts/check-i18n.cjs` | PASS | 35 locale, 198 chiavi, parita' e segnaposto OK |
+| Release ufficiale | `gh release download v0.7.1` | PASS | sha256 `8433cfb5f1207cf571c200c723ce5a31349e29ecfa565131f81ec8c75d80d73b` = `SHA256SUMS.txt` |
+| Installazione | `adb install -r` | PASS | versionName 0.7.1 |
+| Guida al primo avvio | tap sul telefono | PASS | Passo 1 di 5 fino a Passo 5 di 5, poi "Inizia" riporta a "Il registro" |
+| Riapertura guida | icona "?" in testata | PASS | riparte da Passo 1 di 5 |
+| Tasto indietro nella guida | `adb shell input keyevent 4` | FAIL -> corretto | prima chiudeva l'app (launcher); ora torna di un passo e poi al registro |
+
+## Tema chiaro e scuro (2026-12-02)
+
+| Gate | Comando | Esito | Evidenza |
+|---|---|---|---|
+| Due schemi | `ShiftPalette` + `ShiftRecorderTheme(mode)` | PASS | chiaro `#F8FAFC`, scuro `#0B0F14`, scelta Automatico/Chiaro/Scuro nel turno |
+| Contrasto WCAG | `./gradlew :app:testDebugUnitTest` | PASS | 5 test, tutte le coppie testo/sfondo >= 4.5:1, grafica >= 3:1 |
+| Cambio a runtime | tap su "Chiaro" e "Scuro" | PASS | pixel di sfondo misurati (248,250,252) e (11,15,20) |
+| Segue il sistema | `adb shell cmd uimode night yes/no` con "Automatico" | PASS | vedi docs/audit/theme-auto-*.png |
+
+## Release v0.8.1 — guida che cita il registratore (2026-12-02)
+
+| Gate | Comando | Esito | Evidenza |
+|---|---|---|---|
+| Guida aggiornata | `guide_two_body` in 35 lingue | **FAIL (v0.8.1)** | le traduzioni citavano il registratore, la sorgente italiana no: corretto in v0.8.2 (R16) |
+| i18n | `node scripts/check-i18n.cjs` | PASS | 35 locale, 218 chiavi |
+| Build | `./gradlew :app:assembleDebug` | PASS | - |
+
+## Release v0.8.0 — registratore libero e continuo (2026-12-02)
+
+| Gate | Comando | Esito | Evidenza |
+|---|---|---|---|
+| Migrazione Room v5 | installazione sopra la v0.7.1 | PASS | `pragma user_version = 5`, nessun crash, archivio intatto |
+| Sessioni raggruppate | `LiveSessionGrouperTest` | PASS | 4 test: parti unite, chiamate escluse, ordine, titolo di riserva |
+| Registrazione reale | telefono, 18 s | PASS | riga `liveGroupId=fefbb91d...`, `liveTitle=Sessione libera`, 151.845 byte, hash `e262b70a` |
+| Catalogo nel calendario | giorno 2 dicembre | PASS | "Sessione libera — 1 voci, 0:18" alle 03:15, con "Porta con te" |
+| Microfono negato | avvio senza RECORD_AUDIO | FAIL -> corretto | prima mostrava "in corso" con 0 parti; ora la sessione non parte e lo dichiara |
+| Export | CSV + JSON | PASS | colonne `gruppo_sessione`/`titolo_sessione` e campi `liveGroupId`/`liveTitle` |
+| i18n | `node scripts/check-i18n.cjs` | PASS | 35 locale, 218 chiavi |
+
+## Collaudo release v0.8.0 sul telefono (2026-12-02)
+
+| Gate | Esito | Evidenza |
+|---|---|---|
+| Hash | PASS | `538c5e31d23350f4f636ccd8f78fb5c97c54e5bacb258ff4ae5fa5317f935864` = `SHA256SUMS.txt` |
+| Installazione sopra la 0.7.x | PASS | versionName 0.8.0, app avviata senza crash, registro e archivio leggibili (la v5 e' verificata sul database del build debug, dove `run-as` e' permesso) |
+| Registratore | PASS | sessione 0:15 salvata, "Parti salvate: 1", riga nel registro |
+| Test strumentati | PASS | 18/18 avviati, build verde |
+
+## Release v0.8.3 — leggibilita' e header (2026-12-02)
+
+| Gate | Comando | Esito | Evidenza |
+|---|---|---|---|
+| Testo nero su scuro | audit pixel su 8 schermate | FAIL -> corretto | la `Surface` radice mancava: ogni `Text` fuori da una Surface ereditava il nero. Aggiunta in `ShiftRecorderTheme` |
+| Contrasto schermate | `scripts/screen-contrast-audit.py` | PASS | scuro: calendar/day/contact/archive/messages/live/turno/guida senza testi sotto 4.5:1 (restano solo i giorni di altri mesi, ora a 0.78 di alpha) |
+| Header mobile | misure uiautomator | PASS | "Il registro" 308x84 px (una riga) contro 208x286 px (tre righe); azioni in una seconda riga |
+| Tema chiaro | audit pixel | PASS | nessun testo sotto soglia (falso positivo solo sulle iniziali dei giorni per crop) |
+| Wireframe | `docs/wireframes/header-registro-mobile.md` | PASS | PRIMA/DOPO con pixel |
+
+## Release v0.8.4 — tema a switch e gate dei permessi (2026-12-02)
+
+| Gate | Comando | Esito | Evidenza |
+|---|---|---|---|
+| Tema | un solo switch chiaro/scuro | PASS | prima apertura = tema del sistema, poi resta l'ultima scelta; icona in testata al posto della card |
+| Spazio in home | card Tema rimossa | PASS | il turno non contiene piu' la sezione Tema |
+| Permessi obbligatori | revoca RECORD_AUDIO + avvio | PASS | schermata "Prima di iniziare" con i 3 motivi; l'app non si apre finche' mancano |
+| Permessi opzionali | banner "Mancano 3 permessi opzionali" | PASS | dialogo con dettagli, "Concedi opzionali" e banner che sparisce |
+| i18n | `node scripts/check-i18n.cjs` | PASS | 35 locale, 241 chiavi |
+| Strumentati | `connectedDebugAndroidTest` | PASS | 18/18 |
+| Contrasto | audit schermate 360 dp | PASS | chiaro #F8FAFC e scuro #0B0F14, nessun testo sotto 4.5:1 |
+
+## Release v0.8.5 — modello insets e wizard di completezza (2026-12-02)
+
+| Gate | Comando | Esito | Evidenza |
+|---|---|---|---|
+| Parte alta del telefono | `python scripts/screen-insets-audit.py` | PASS | calendario 168px, registratore 168px, messaggi 173px, guida 205px; il padding vive solo in AppFrame |
+| Icone di sistema | tema chiaro/scuro | PASS | `SystemBarsAppearance`: icone scure su tema chiaro, chiare su tema scuro |
+| Avviso di incompletezza | banner in home e nel turno | PASS | "Il Testimone non e' al completo" + elenco voci; errore se manca un flusso essenziale, ambra se manca un miglioramento |
+| Wizard | 7 passi con stato e azione | PASS | permessi, opzionali, accessibilita', notifiche, batteria, Shizuku, PIN; progresso "3 di 7 completati" |
+| i18n | `node scripts/check-i18n.cjs` | PASS | 35 locale, 270 chiavi |
+
+Il modello: `ui/AppFrame.kt` e' l'unico punto che riserva status bar, notch e barra di navigazione.
+Le schermate non chiamano piu' `safeDrawingPadding` per conto loro (era la causa del contenuto
+attaccato agli indicatori). `ui/Completeness.kt` e' l'unica fonte di verita' di cosa manca.
+
+## OAuth e cloud (2026-12-02)
+
+- Client OAuth del progetto `testimone-516509`: web per il pannello, Android release
+  (`com.genoma.shiftrecorder`, SHA-1 EF:BD:…215E) e Android debug (`com.genoma.shiftrecorder.debug`,
+  SHA-1 3C:77:…4197). Valori nel vault `RMY_GENOME/.secrets/testimone-oauth.json`.
+- Gli ID sono cablati in `app/build.gradle.kts` per variante (`GOOGLE_ANDROID_CLIENT_ID`,
+  `GOOGLE_WEB_CLIENT_ID`): il codice di login legge da `BuildConfig`, mai da costanti sparse.
+- Il login in-app (Credential Manager) e il backup cifrato restano da implementare: dipendono dal
+  design del pannello cloud (#1543).
+
+## Scarico ZIP per periodo (2026-12-02)
+
+| Gate | Comando | Esito | Evidenza |
+|---|---|---|---|
+| Intervallo corretto | `:app:testDebugUnitTest` (CalendarExportRangeTest) | PASS | 9 casi: giorno, settimana a cavallo d'anno, febbraio bisestile, anno, invertito, personalizzato, oltre 5 anni, 5 anni esatti, cambio ora legale |
+| Foglio di scarico | `CalendarExportUiTest` | PASS | apre dal calendario, mostra i 5 preset, "Personalizzato" mostra Dal/Al |
+| Strumentati | `connectedDebugAndroidTest` | PASS | 20/20 (aggiunto lo ZIP sul database vero: audio + media + manifest) |
+| i18n | `node scripts/check-i18n.cjs` | PASS | 35 locale, 292 chiavi |
+| Parte alta | `python scripts/screen-insets-audit.py` | PASS | 5/5 (calendario 168px, archivio 173, messaggi 173, registratore 168, turno 205) |
+
+Misure del foglio (A059, 1080x2392): titolo a 1431px, chips a 1649px, riepilogo a 1954px,
+Crea ZIP a 2208px. Il bottone e' un'icona di download nella riga azioni (6a icona, 48 dp): a
+360 dp due bottoni con etichetta accanto al titolo lo spezzavano.
+
+## Fascicoli per committente (2026-12-02, v0.9.0)
+
+| Gate | Comando | Esito | Evidenza |
+|---|---|---|---|
+| Repository fascicoli | `:data:vault:testDebugUnitTest` (FoldersRepositoryTest) | PASS | 10 casi: crea, rinomina, archivia predefinito (rifiutata), archivia altro, ensureDefault una volta, assegna, riassegna senza duplicati, scollega, chiave vuota |
+| UI strumentata | `FoldersUiTest` | PASS | Archivio -> Fascicoli -> "+" -> crea "Cantiere Nord" e lo ritrova in lista |
+| i18n | `node scripts/check-i18n.cjs` | PASS | 35 locale, 345 chiavi, segnaposto OK |
+| Landing | `fleet-quality run --product testimone` | PASS | health 99, 0 rilievi (responsive, console, seo, lighthouse, claims, browsers, identity, contrast) |
+
+Decisioni:
+- Il fascicolo predefinito non si archivia e raccoglie i contatti non assegnati; il nome del
+  predefinito arriva dalla risorsa `folders_default_name`, non da una costante italiana.
+- Il conteggio contatti e' in forma etichetta (`Contatti: N`): grammatica corretta per ogni numero
+  in tutte le lingue, senza 35 tabelle di plurali.
+- L'assegnazione scollega prima di collegare: un contatto vive in un fascicolo solo.
+
+## Backup cifrato opzionale nel cloud (2026-12-02, v0.10.0)
+
+| Gate | Comando | Esito | Evidenza |
+|---|---|---|---|
+| Motore backup | `:data:vault:testDebugUnitTest` (CloudBackupEngineTest) | PASS | 7 casi: roundtrip SRB1, byte e impronte dei chunk, hash mismatch che non carica nulla, chiave apribile con e senza trattini, uploadRaw, selezione con dedupe, indice che ricostruisce i contatti |
+| Parita' i18n | `node scripts/check-i18n.cjs` | PASS | 35 locale, 373 chiavi, segnaposto OK |
+| Consenso | flusso reale sul Nothing | PASS | checkbox obbligatoria, "Continua con Google", codice di recupero mostrato una volta, attivazione solo dopo "Ho salvato il codice" |
+| Login | Credential Manager, account del titolare | PASS | account scelto senza digitare nulla; errore di login distinto da quello di rete |
+| Upload | `POST /api/backups` + `PUT /api/backups/{id}/blob` | PASS | 3 file: chiave 98 B grezza, manifest 1230 B, metadati; tutti `verified` in D1/R2 |
+| Manifest | decifrato da fuori con la sola passphrase | PASS | `metadata/recordings.json`, `metadata/messages.json`, `metadata/folders.json`: 3 percorsi, 0 duplicati |
+| Chiave | file chiave aperto con il codice senza trattini | PASS | PBKDF2-HMAC-SHA256 600.000 iterazioni -> VMK 32 B, poi AES-256-GCM sui blocchi |
+| Disattivazione | dialogo con spiegazione | PASS | "le copie gia' caricate restano nel cloud", il codice resta valido, nessun backup nuovo parte |
+| Ripetizione | WorkManager ogni 6 ore, solo con rete | PASS | il lavoro resta inerte senza consenso (nessuna richiesta di rete) |
+
+Decisioni:
+- Il file chiave si carica grezzo (`uploadRaw`): dentro SRB1 servirebbe la VMK per scaricarlo,
+  cioe' la chiave per aprire la chiave.
+- La passphrase si normalizza (maiuscole, niente trattini ne' spazi) in `BackupKeyFile.derive`:
+  il codice mostrato resta formattato, ma la chiave derivata e' la stessa in ogni lingua di input.
+- I metadati cloud sono deterministici (`recordings.json` senza `exported_at`) e lo stesso `path`
+  sostituisce la voce precedente: senza, ogni giro creava un duplicato nel manifest.
+- Il ripristino lato app non e' ancora implementato: oggi esistono chiave, manifest e codice di
+  recupero, e `/api/backups` resta una rotta admin.
+
+## Gate della v0.10.0 sul telefono (2026-12-02)
+
+| Gate | Comando | Esito | Evidenza |
+|---|---|---|---|
+| Suite strumentata | `:app:connectedDebugAndroidTest` | PASS | 26/26 (aggiunto `CloudCardUiTest`), 1m43s, 0 failure |
+| APK release firmato | `apksigner verify --print-certs` | PASS | SHA-1 `efbd1789...215e` = client OAuth di release, `versionName 0.10.0`, `versionCode 100` |
+| Installazione in-place | `adb install -r` sopra la 0.9.0 | PASS | `dumpsys package` -> `versionName=0.10.0`; dati e PIN conservati |
+| Fascicolo completo | wizard, banner | PASS | "6 di 7" -> abilita' accessibilita' riallineata dopo l'upgrade -> banner assente (7/7) |
+| Motore Enhanced | schermata Turno | PASS | "Enhanced (Shizuku, UID 2000)", shell disponibile |
+| PIN | sblocco del turno | PASS | 2525 accettato, il turno si apre |
+| Cloud della release | Archivio -> Attiva -> Google -> codice | PASS | "Backup attivo", "Ultimo backup 2 dic 16:40", "File nel cloud: 3" |
+| Verifica esterna | chiave aperta con il codice della release | PASS | chiave 98 B, VMK 32 B, manifest 3 file, 0 duplicati |
+| Landing in produzione | Playwright su `https://shiftrecorder.pages.dev` | PASS | 10/10 (tema, 36 lingue, menu, overflow 360/390/768/1440, legali, zero errori JS) |
+
+Il codice di recupero della release e' nel vault (`RMY_GENOME/.secrets/testimone-recovery-code.txt`),
+mai nel repository: senza quel codice i backup caricati non si riaprono.
+
+## Release v0.10.1 — installata dal sito ufficiale (2026-12-02)
+
+| Gate | Comando | Esito | Evidenza |
+|---|---|---|---|
+| CI della release | GitHub Actions run `46918891857` | PASS | tag `v0.10.1`, APK firmato, release pubblicata |
+| Codice di versione | `aapt2 dump badging` | PASS | `versionCode 1001`, `versionName 0.10.1` (derivato dalla versione: 0.10.1 -> 1001) |
+| Integrita' dell'artefatto | `sha256sum -c SHA256SUMS.txt` | PASS | `ShiftRecorder-0.10.1.apk: OK` |
+| Installazione sopra la build locale | `adb install -r` dell'APK della release | PASS | nessun `VERSION_DOWNGRADE`: i dati restano, il fascicolo resta 7/7 |
+| Fascicolo | banner in home | PASS | assente (7/7): permessi, opzionali, accessibilita', notifiche, batteria, Shizuku, PIN |
+| PIN | sblocco del turno | PASS | 2525 |
+| Cloud | card dell'Archivio | PASS | "Backup attivo", ultimo backup 16:54, 3 file; chiave apribile con il codice del vault |
+
+Difetto chiuso (R1 nella watchlist): la 0.10.0 ufficiale aveva `versionCode 24` dal numero di run e una
+build locale 100, quindi Android rifiutava l'aggiornamento ufficiale. Ora il codice nasce dalla versione
+in CI e in Gradle, quindi coincide sempre e cresce a ogni release.
+
+## Ripristino da codice (2026-12-02)
+
+Il cloud non era piu' un deposito a senso unico: con il codice di recupero si riscarica tutto
+su un telefono nuovo e le voci tornano nel registro.
+
+| Pezzo | Dove | Cosa fa |
+|---|---|---|
+| Lista dei propri blob | Worker `GET /api/my/backups` | solo i backup del proprietario della sessione (l'admin continua a vedere tutto dal pannello) |
+| Apertura | `CloudRestoreEngine.open` | scarica il file chiave piu' recente, lo apre con il codice (PBKDF2 600.000) e decifra il manifest piu' recente |
+| Discesa | `CloudRestoreEngine.restore` | scarica ogni file dichiarato dal manifest, lo decifra e **verifica lo SHA-256**: un file diverso da quello dichiarato non viene scritto |
+| Ritorno nel vault | `VaultRestore.apply` | rimette le voci audio (con i loro metadati), i messaggi e i fascicoli; chi ha gia' la stessa impronta si salta |
+| Interfaccia | `CloudCard` -> "Ripristina da codice" | codice, progresso `n/m`, esito con quante voci/messaggi/fascicoli sono tornati |
+
+Regole che il codice fa rispettare: un codice errato non apre nulla; un blob manomesso ferma il
+ripristino (tag GCM) invece di produrre un file falso; un percorso del manifest con `..` viene
+rifiutato; ripetere il ripristino non duplica le voci.
+
+Test: `CloudRestoreEngineTest` (6 casi JVM: giro completo, codice errato, blob manomesso, percorso
+ostile, nessun backup, lettura del manifest) e `CloudRestoreInstrumentedTest` (giro completo su
+database vero con doppio ripristino).
+
+## Release v0.11.3 — chiamata in entrata con turno fermo (R-888, 2026-12-03)
+
+| Verifica | Esito | Evidenza |
+|---|---|---|
+| Causa radice | confermata | `RecordingCoordinator.canAutoRecord()` pretendeva `shiftRunning`: con il turno non avviato una chiamata in ENTRATA (21:07) non innestava la cattura (nessun `begin` in logcat, registro fermo a 1 voce delle 15:33) |
+| Fix | fatto | decisione pura `CallCapturePolicy.canStart(engineIdle, pinUnlocked, hasActiveSession)` in `:service:shift` senza ingresso turno; `canAutoRecord()` delega; `onSimPhase` logga il motivo quando non innesta |
+| Test unit (JVM) | PASS | `CallCapturePolicyTest` 5/5 (`:service:shift:testDebugUnitTest`); guardia sul sorgente verificata RED reintroducendo `shiftRunning`, poi GREEN |
+| Suite + build | PASS | suite intera `testDebugUnitTest` 28 suite / **162 test, 0 falliti** (di cui `:service:shift` 5 nuovi); `:app:assembleDebug` e `:app:assembleRelease` BUILD SUCCESSFUL |
+| Release ufficiale | installata | `versionName=0.11.3`, `versionCode=1103`, firmata SHA-1 `efbd…215e`, sha256 `39aace7e47de0e49eab6714bbc744b67741431ed948db31e3105526149d0da10`, `adb -s 0014515BE000241 install -r` -> `Success` |
+| Prova E2E (gate umano) | da fare dall'owner | app aperta sulla home ("Sessione libera"), PIN sbloccato, turno NON avviato; l'owner chiama il Nothing da un altro telefono (mai chiamate in uscita, regola 191): atteso `ShiftCoordinator: begin kind=SIM ... start=Started(engine=SHIZUKU_SHELL)` e una voce nel registro |
+
+Nota di comportamento: la cattura con turno fermo richiede comunque PIN sbloccato (finestra di 30
+minuti). Per la prova, sbloccare l'app poco prima della chiamata. Il VoIP (WhatsApp/Telegram via
+notifica) eredita lo stesso gate; l'import dei MESSAGGI resta il flusso di export dalla UI e non
+dipende dal turno.
+
+## 2026-12-09 — "una sola app": pannello speculare all'app (misurato)
+
+Direttiva owner: *"pannello di controllo e app siano un'unica app coerente con le stesse funzionalita';
+massimizziamo le funzionalita' richieste, tipo audio e media riproducibili, scaricabili sia
+singolarmente e non; wireframe ascii, poi ladro, poi fabbro; cura temi, responsive, frontend refactoring"*.
+
+| Voce | Prima (misurato con Playwright) | Dopo |
+|---|---|---|
+| Header a 390x844 | **189 px** | **147 px** |
+| Griglia calendario (y) a 390x844 | **1171 px** (1,4 schermate sotto la piega) | **528 px** (visibile subito) |
+| Card KPI | sopra il calendario, 257 px | **sotto** la griglia (`body[data-tab="calendario"] #kpis{order:9}`) |
+| Fonte/stato di ogni card | 3 righe (57+36+17 px) | **una riga** in `<details>` (32 px) |
+| Timeline oltre 200 voci | troncata **in silenzio** | dichiarata ("mostrate 200 di N") |
+| Player persistente con coda | assente | in corso (T-201) |
+| Selezione multipla + ZIP della selezione | assente | in corso (T-202) |
+
+Documenti nuovi: `docs/wireframes/unificata-pannello-app-2026-12-09.md`,
+`docs/loot/LOOT-PLAYER-2026-12-09.md`, `docs/TICKETS-UNA-SOLA-APP-2026-12-09.md`,
+verifica `cloud/admin/test/player-check.mjs`.
+
+Debito dichiarato: le stringhe nuove del pannello sono in italiano (mappa `sections.mjs`), e l'app
+Android non ha ancora "Salva in Download" (T-210/T-211) ne' le 35 traduzioni (T-212).
+
+## 2026-12-10 — T-206 chiuso: una sola palette per pannello e app
+
+Difetto curato: la palette era scritta a mano in tre posti e due valori divergevano davvero
+(`--muted` chiaro: `#4C5A74` nel foglio, `#55647F` nel tema; `--na`: `#B91C1C` nel foglio,
+`#DC2626` nel tema). Nessun test se ne accorgeva.
+
+| Voce | Prima | Dopo |
+|---|---|---|
+| Sorgente dei colori | 3 copie (theme.mjs, tokens.mjs, Theme.kt) | **1**: `shared/theme.mjs`; `tokens.mjs` e' una vista derivata (zero colori) |
+| Guardia sulla divergenza | assente | `shared/theme-css.test.mjs` legge i **3 blocchi** `:root` di `styles.css` e fallisce se un valore diverge |
+| Presidio AA | `CONTRAST_PAIRS` esportato e **mai usato** | **18 coppie 4,5:1 + 6 coppie 3:1** verificate su entrambi i temi |
+| App Android | palette verde `#047857`, estranea al pannello | palette del pannello (`#0A69D0`), **30 costanti** allineate da `shared/palette-parity.test.mjs` |
+| Colori fuori dal tema nel foglio | velo modale `rgba(4,10,24,.45)` a mano | token `--scrim`; il test vieta colori letterali fuori dai blocchi |
+| `--banner*` | solo nel foglio | ruoli del tema (`bannerBg/Line/Fg`), con AA 5,7:1 chiaro e 12,9:1 scuro |
+
+Misure: `node --test cloud/admin/shared/*.test.mjs` -> **137/137**; `player-check.mjs` -> **27/27**;
+`:app:assembleDebug` -> BUILD SUCCESSFUL, APK 73 MB ricostruito con la nuova palette.
+Verifica visiva sull'app **non riuscita**: il Nothing era in "Prevenzione tocco accidentale"
+(sensore di prossimita' coperto) e nessun tap arrivava all'activity — dichiarato, non aggirato.
+
+## 2026-12-10 — T-205 e T-220: timeline lunga e ZIP in streaming
+
+| Voce | Prima | Dopo |
+|---|---|---|
+| Timeline del giorno oltre 200 voci | taglio muto con nota statica (nessun modo di vederle) | **200 righe + pulsante** "Mostra altre 50 (200 di 250)"; il limite si alza di 200 per clic e si azzera cambiando giorno |
+| ZIP: memoria | 3 copie dell'archivio (sorgenti + `concat` intero + copia del `Blob`) | **2** (sorgenti + `Blob`); il `concat` intero non esiste piu' |
+| ZIP: verifica | parsava l'archivio completo in RAM (serviva il buffer intero) | **incrementale**: header per header, CRC-32 e dimensione, memoria O(1); si accorge di un byte alterato, di una voce mancante, di un file non dichiarato e del manifest assente |
+| ZIP: formato | `zipStore` | `zipStream` produce **byte identici** (testato) e legge un file alla volta; `f.bytes` puo' essere una funzione anche async |
+
+Misure: unit pannello **149/149** (7 nuovi su `zip-stream.test.mjs`, 2 su timeline);
+`player-check.mjs` **27/27** x2. Resta dichiarato **T-220b**: senza `showSaveFilePicker` il `Blob`
+finale vive ancora in RAM, quindi oltre ~500 MB serve lo streaming su disco.
+
+## 2026-12-10 — T-222: ricerca locale su messaggi e timeline
+
+| Voce | Prima | Dopo |
+|---|---|---|
+| Cercare in un giorno con 400 voci | solo scorrere (o alzare il limite a 200 per volta) | **campo di ricerca**: filtra subito, contatore "N risultati", nota "nessuna voce corrisponde" |
+| Accenti | n/d | "citta" trova "Città", "perche" trova "Perché" (normalizzazione NFD) |
+| Costo | n/d | filtro sul DOM gia' decifrato: **nessun ri-render, nessuna rete**, cursore che non salta |
+| Dipendenze | previsto `minisearch` (76 KB) | **zero**: `shared/search.mjs` (token AND, `hitRanges` pronto per l'evidenziazione) |
+
+Misure: unit pannello **159/159** (10 nuovi), E2E **35/35** (8 nuove asserzioni su ricerca messaggi e
+ricerca nel giorno, con caso "3 -> 1 riga", "0 risultati dichiarati", "svuotando torna tutto").
+
+## 2026-12-10 — app: Salva in Download, verdetto di qualita', release 0.17.0
+
+| Voce | Prima | Dopo |
+|---|---|---|
+| "Salva in Download" (T-210/211) | assente | `DeviceExport` scrive in `Download/Testimone` con MediaStore (zero permessi di storage), decifrando nel flusso di copia; due punti di ingresso: ZIP del periodo e media singolo |
+| Copia interrotta | n/d | la voce parziale viene cancellata: in Download non resta un file che sembra buono |
+| i18n (T-212) | 447 chiavi | **451** chiavi x 35 locale, `check-i18n.cjs` verde |
+| Verdetto di qualita' (T-213) | mai misurato | `RecordingQuality` in `data/vault`, misurato a ogni `insert`, salvato (migrazione **11 -> 12** additiva) e mostrato nel registro con i B/s quando non e' OK |
+| Test vault | 166/169 (3 rossi per un bug del finto server: confrontava il path con `?limit=2000`) | **169/169** |
+
+Build: `:app:assembleDebug` e `:app:assembleRelease -PVERSION_NAME=0.17.0` verdi (APK release 56,3 MB).
+Nota: la release locale e' firmata con la chiave di debug (nessun keystore nel repo): si installa solo
+dopo disinstallazione, che cancellerebbe il vault del telefono. Per l'aggiornamento serve la chiave
+di release (secret GitHub).
+
+## 2026-12-10 — PIN opzionale, release 0.17.0 in place, suite strumentata verde
+
+Direttiva owner: *"disabilita la richiesta di PIN ... metti uno switch off e gestiamo tutto senza
+pin ... disinstalla tutto, tieni sempre e sola un'unica versione aggiornata ... datti da solo i
+massimi permessi e configura in automatico il testimone ... evolvi e memorizza il genoma loop goal"*.
+
+| Voce | Prima | Dopo |
+|---|---|---|
+| PIN del turno | obbligatorio dopo l'onboarding | **interruttore "PIN del turno" spento di default**: turno, ambient e sessione libera senza codici (`isRequired`/`isActive`/`isOpen`) |
+| Schermata iniziale con PIN spento | chiedeva di creare il PIN | mostra il turno (il PIN si chiede solo se acceso; `Completeness` non lo conta piu' come mancante) |
+| Versioni sul telefono | `com.genoma.shiftrecorder` 0.16.1 + `.debug` | **una sola**: release **0.17.0** (versionCode 1700) firmata con il keystore reale, installata in place; il `.debug` e' stato rimosso |
+| Dati dell'utente | 9 registrazioni | **conservati** (aggiornamento in place, 13 voci audio e 586 messaggi ancora presenti) |
+| Permessi | parziali | tutti i runtime concessi + notification listener + accessibilita' + batteria senza restrizioni |
+| Scheda Segnalazioni | "Impossibile caricare le segnalazioni" | `caseDao` collegato (mancava) e cancellazione dei job che non vengono piu' mostrata come errore |
+| Suite strumentata | non compilava (7 errori) e 17 rossi | **36/36 eseguiti, 0 rossi, 3 saltati con causa scritta** |
+
+Difetti veri trovati e chiusi in questo giro (con test che li coprono):
+1. `caseDao` non passato al `VaultRepository` di produzione: la scheda Segnalazioni falliva.
+2. `runCatching` trasformava la cancellazione di un job in errore utente ("StandaloneCoroutine was
+   cancelled"): ora `onFailureUnlessCancelled` rilancia la cancellazione.
+3. Migrazioni `8->9` e `11->12` non idempotenti: su un database con la colonna gia' presente l'app
+   non apriva piu' il vault ("duplicate column name"). Ora `addColumnIfMissing` legge
+   `PRAGMA table_info`.
+4. Tabelle del sync dichiarate ma **non registrate** nel database (nessun `syncDao`): aggiunte con
+   migrazione `12->13`.
+5. Finto server del test di ripristino che confrontava il path con `?limit=2000`: 3 test rossi.
+6. Test strumentati scritti su API vecchie (`RecordingEntity` invece di `RecordingDraft`,
+   `MessageEntity` invece di `ImportedMessage`, tag UI obsoleti) e nessun isolamento fra classi:
+   ora `TestIsolation.reset` riporta turno/PIN/motori a fermo.
+
+Loop contract: `RMY_GENOME\.genome\loops\testimone-una-sola-app.md`.
+
+## 2026-12-10 (sera) — verdetto qualita' nel pannello, ZIP su disco, timeline che scorre
+
+Tre ticket chiusi nello stesso giro, pannello 0.1.27 in produzione e app 0.17.1 installata in place.
+
+| Voce | Prima | Adesso |
+|---|---|---|
+| Qualita' del media nel pannello (T-213b) | solo sull'app; nel pannello un audio silenzioso sembrava valido | `durationMs` + `quality` + `qualityBytesPerSecond` scritti nel manifest cifrato (`BackupManifest`/`CloudIndex`) e letti dal pannello: chip in **Chiamate** e **timeline**, con i B/s nel tooltip. File mai misurato dice "non misurato", mai "verificato" |
+| Durata delle chiamate nel pannello | sempre vuota: il dato non viaggiava | arriva dal manifest (prima il pannello leggeva solo il campo della riga backup, che in produzione non c'e') |
+| ZIP grande (T-220b) | `Blob` intero in RAM + `createObjectURL` | `showSaveFilePicker` aperto **dentro il gesto** (prima di decifrare), scrittura a blocchi da 4 MB sul file scelto; `NotAllowedError` e webdriver tornano al download classico |
+| Timeline oltre 200 voci (T-205b/T-221) | pulsante "Mostra altre" da premere | sentinella IntersectionObserver (600 px di anticipo) che carica il blocco successivo mentre scorri + `content-visibility:auto` sulle righe fuori schermo; il pulsante resta per tastiera e browser senza observer |
+| Versione pannello | 0.1.26 | **0.1.27** (`testimone.pages.dev/app/version.json` verificato) |
+| Versione app | 0.17.0 | **0.17.1** (versionCode 1701), installata in place, una sola versione; 13 audio e 587 messaggi conservati |
+
+Test misurati dopo le modifiche:
+- pannello unit: **185/185** (`node --test cloud/admin/shared/*.test.mjs`; +6 `media-quality`, +2 render, +10 `save-file`, +8 `auto-more`)
+- pannello E2E: **35/35** (`PANEL_URL=http://127.0.0.1:8814 node cloud/admin/test/player-check.mjs`)
+- Android unit: `:data:vault` + `:app` verdi (incluso `CloudQualityManifestTest`, 4 casi)
+- i18n: 35 locale, 453 chiavi, parita' OK
+
+Backfill dichiarato: i file caricati prima di questa versione non hanno il campo qualita'. Il primo
+backup dopo l'aggiornamento completa il metadato dall'indice locale **senza ricaricare un byte**
+(`candidateByPath` in `CloudBackupCoordinator`), poi il manifest viene riscritto.

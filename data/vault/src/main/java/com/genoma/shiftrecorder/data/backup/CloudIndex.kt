@@ -19,6 +19,11 @@ data class CloudIndexEntry(
     val phoneNumber: String? = null,
     val labels: List<String> = emptyList(),
     val importBatchSha256: String? = null,
+    // T-213b: il verdetto sul contenuto viaggia col file, cosi' il pannello puo' dire
+    // "silenzio" o "troppo corto" senza riscaricare l'audio.
+    val durationMs: Long? = null,
+    val quality: String? = null,
+    val qualityBytesPerSecond: Int? = null,
 )
 
 object CloudIndex {
@@ -41,6 +46,9 @@ object CloudIndex {
                     "phoneNumber" to entry.phoneNumber,
                     "labels" to entry.labels,
                     "importBatchSha256" to entry.importBatchSha256,
+                    "durationMs" to entry.durationMs,
+                    "quality" to entry.quality,
+                    "qualityBytesPerSecond" to entry.qualityBytesPerSecond,
                 ),
             )
         },
@@ -72,6 +80,9 @@ object CloudIndex {
                         ?.mapNotNull { it as? String }
                         .orEmpty(),
                     importBatchSha256 = row["importBatchSha256"] as? String,
+                    durationMs = (row["durationMs"] as? Number)?.toLong(),
+                    quality = row["quality"] as? String,
+                    qualityBytesPerSecond = (row["qualityBytesPerSecond"] as? Number)?.toInt(),
                 )
             }
         } catch (_: Exception) {
@@ -105,6 +116,9 @@ object CloudIndex {
                 phoneNumber = entry.phoneNumber,
                 labels = entry.labels,
                 importBatchSha256 = entry.importBatchSha256,
+                durationMs = entry.durationMs,
+                quality = entry.quality,
+                qualityBytesPerSecond = entry.qualityBytesPerSecond,
             )
         },
         batches = batches,

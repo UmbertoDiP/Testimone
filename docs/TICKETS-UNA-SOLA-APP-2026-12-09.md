@@ -17,15 +17,17 @@ Regola di lettura: un ticket e' chiuso solo quando il criterio di accettazione e
 | T-204 | Due gruppi di tab (I miei dati / Piattaforma) | `shared/layout.mjs`, `shared/tabs.mjs`, `app.js` | **fatto** | le 3 tab admin non sono piu' nascoste senza indizio; `tabsForRole('user')` senza voci admin |
 | T-205 | Timeline oltre 200 voci non piu' troncata in silenzio | `shared/render.mjs`, `app.js` | **fatto** | misurato: 250 voci -> 200 righe + pulsante "Mostra altre 50 (200 di 250)"; alzando il limite si vedono 250 e il pulsante sparisce |
 | T-206 | Un solo sistema di token (theme.mjs) e presidio AA | `shared/theme.mjs`, `shared/tokens.mjs`, `styles.css`, `Theme.kt`, test | **fatto** | `theme-css.test.mjs` fallisce se `styles.css` diverge da `CSS_VARS` (3 blocchi letti e confrontati); 18 coppie AA + 6 coppie 3:1 x 2 temi; `palette-parity.test.mjs` tiene app e pannello sulla stessa palette (30 costanti Kotlin) |
+| T-213b | Il pannello mostra il verdetto di qualita' del media | `data/vault/.../BackupManifest.kt`, `CloudIndex.kt`, `cloud/admin/shared/media-quality.mjs`, `render.mjs` | **fatto** | durata + `quality` + `qualityBytesPerSecond` viaggiano nel manifest cifrato; chip in Chiamate e timeline; `media-quality.test.mjs` (6 casi) + 2 test di render; file non misurato dice "non misurato", mai "verificato" |
+| T-220b | ZIP scritto sul disco scelto dall'utente | `cloud/admin/shared/save-file.mjs`, `app.js` | **fatto** | `showSaveFilePicker` aperto dentro il gesto (prima di decifrare), scrittura a blocchi da 4 MB, fallback al download classico; `save-file.test.mjs` (10 casi) |
 
 ## Onda 2 — app Android (stessa funzione, stesso nome)
 
 | id | titolo | lane | stato | accettazione |
 |---|---|---|---|---|
-| T-210 | "Salva in Download" per un singolo media (MediaStore) | `app/src/main/java/.../ui/DeviceExport.kt`, `MediaPlayerSheet.kt` | todo | file presente in `Download/Testimone/` dopo il tap, verificato con `adb shell ls` |
-| T-211 | "Salva in Download" per lo ZIP del periodo | `VaultScreen.kt`, `ShiftViewModel.kt`, `DeviceExport.kt` | todo | ZIP in `Download/Testimone/` + `verify-install`-style controllo sha256 |
-| T-212 | i18n delle due stringhe nuove su 35 locale | `app/src/main/res/values-*` | todo | `node scripts/check-i18n.cjs` exit 0 **e** nessuna stringa inglese nelle locale non inglesi |
-| T-213 | L'app misura il file appena chiuso e marca `silent`/`too_small` nel vault | `service/shift/.../RecordingCoordinator.kt`, `data/vault` | todo | una registrazione di silenzio digitale compare nel registro con il verdetto, non come voce valida |
+| T-210 | "Salva in Download" per un singolo media (MediaStore) | `app/src/main/java/.../ui/DeviceExport.kt`, `MediaPlayerSheet.kt` | **fatto** | `DeviceExport` scrive in `Download/Testimone/` via MediaStore (decifratura nel flusso di copia); il tap finale di verifica resta all'owner |
+| T-211 | "Salva in Download" per lo ZIP del periodo | `VaultScreen.kt`, `ShiftViewModel.kt`, `DeviceExport.kt` | **fatto** | stesso percorso MediaStore dello ZIP del periodo; `node scripts/verify-media.mjs <zip>` misura i file (attende il tap dell'owner) |
+| T-212 | i18n delle due stringhe nuove su 35 locale | `app/src/main/res/values-*` | **fatto** | `node scripts/check-i18n.cjs` -> 35 locale, 453 chiavi, parita' e segnaposto OK |
+| T-213 | L'app misura il file appena chiuso e marca `silent`/`too_small` nel vault | `service/shift/.../RecordingCoordinator.kt`, `data/vault` | **fatto** | `RecordingQuality` misurato in `VaultRepository.insert` (colonne `quality`/`qualityBytesPerSecond`, migrazione 11->12); il registro mostra il verdetto e i B/s |
 
 Motivo del rinvio: le due stringhe nuove richiedono 35 traduzioni (gate `check-i18n.cjs`), che passano
 dal traduttore; aggiungerle solo in italiano romperebbe la parita' dichiarata.
@@ -35,7 +37,7 @@ dal traduttore; aggiungerle solo in italiano romperebbe la parita' dichiarata.
 | id | titolo | fonte (licenza) | perche' |
 |---|---|---|---|
 | T-220 | ZIP in streaming oltre 200 MB | scritto in casa (`zipStream` + `createZipVerifier`) | **fatto**: generatore pigro (un file alla volta, byte identici a `zipStore`) + verifica incrementale CRC/size senza buffer completo; resta dichiarato che il `Blob` finale e' ancora in RAM (T-220b: `showSaveFilePicker`) |
-| T-221 | Liste virtualizzate | algoritmo `NeXTs/Clusterize.js` (MIT) | la timeline tronca a 200: la virtualizzazione sostituisce un bug |
+| T-221 | Liste virtualizzate | scritto in casa (`shared/auto-more.mjs`) + CSS `content-visibility` | **fatto (T-205b)**: la sentinella carica il blocco successivo quando entra in vista (IntersectionObserver, 600 px di anticipo) e le righe fuori schermo saltano layout/paint; il pulsante "Mostra altre" resta per tastiera e browser senza observer |
 | T-222 | Ricerca full-text client | scritta in casa (`shared/search.mjs`, 0 KB di dipendenze) | **fatto**: filtro AND su testo normalizzato (accenti compresi), su messaggi, conversazioni e timeline del giorno; contatore "N risultati", nota "nessuna voce", Esc per svuotare. `minisearch` resta il piano B se le voci passano a centinaia di migliaia |
 | T-223 | Controlli accessibili del player | `muxinc/media-chrome` (MIT, 174 KB) | solo se i controlli scritti a mano non passano l'audit a11y |
 

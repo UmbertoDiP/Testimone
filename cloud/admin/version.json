@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.26",
-  "builtAt": "2026-12-10T10:50:00Z",
+  "version": "0.1.27",
+  "builtAt": "2026-12-10T14:20:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Ricerca locale su messaggi, conversazioni e dettaglio giorno (accenti compresi, contatore risultati, Esc per svuotare), oltre a timeline con 'Mostra altre' e ZIP in streaming verificato."
+  "notes": "Verdetto di qualita' sul media anche nel pannello (chip in Chiamate e timeline, con durata dal manifest), ZIP scritto sul disco scelto dall'utente (a blocchi, fallback al download classico) e timeline che carica le voci mentre scorri con content-visibility sulle righe fuori schermo."
 }

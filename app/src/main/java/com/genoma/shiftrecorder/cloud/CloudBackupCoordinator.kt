@@ -504,6 +504,21 @@ class CloudBackupCoordinator(
 
         android.util.Log.i("ShiftCloud", "candidati=${candidates.size}")
         val entries = CloudIndex.parse(prefs.indexFile.takeIf { it.exists() }?.readText()).toMutableList()
+        // T-213b: i file caricati prima che esistesse il verdetto non venivano piu' toccati.
+        // Qui il metadato mancante si completa dal vault attuale, senza ricaricare un byte.
+        val candidateByPath = candidates.associateBy { it.path }
+        for (i in entries.indices) {
+            val entry = entries[i]
+            if (entry.quality != null && entry.durationMs != null) continue
+            val candidate = candidateByPath[entry.path] ?: continue
+            if (candidate.quality == null && candidate.durationMs == null) continue
+            entries[i] = entry.copy(
+                durationMs = entry.durationMs ?: candidate.durationMs,
+                quality = entry.quality ?: candidate.quality,
+                qualityBytesPerSecond = entry.qualityBytesPerSecond
+                    ?: candidate.qualityBytesPerSecond,
+            )
+        }
         // La verita' e' il cloud, non l'indice locale: se un blob non c'e' (indice stantio
         // dopo un giro interrotto) va ricaricato, altrimenti il pannello resta indietro.
         val remote = runCatching { apiClient.myBackups(token) }.getOrNull()
@@ -547,6 +562,9 @@ class CloudBackupCoordinator(
                 phoneNumber = candidate.phoneNumber,
                 labels = candidate.labels,
                 importBatchSha256 = candidate.importBatchSha256,
+                durationMs = candidate.durationMs,
+                quality = candidate.quality,
+                qualityBytesPerSecond = candidate.qualityBytesPerSecond,
             )
             prefs.indexFile.writeText(CloudIndex.toJson(entries))
             files += 1
@@ -615,6 +633,9 @@ class CloudBackupCoordinator(
                 contactName = record.contactName,
                 phoneNumber = record.phoneNumber,
                 labels = record.labelList,
+                durationMs = record.durationMs.takeIf { it > 0 },
+                quality = record.quality.takeIf { it.isNotBlank() },
+                qualityBytesPerSecond = record.qualityBytesPerSecond.takeIf { it > 0 },
             )
             totalAddedBytes += size
         }

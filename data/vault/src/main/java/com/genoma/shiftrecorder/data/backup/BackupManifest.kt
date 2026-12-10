@@ -69,6 +69,9 @@ data class BackupFileEntry(
     val phoneNumber: String? = null,
     val labels: List<String> = emptyList(),
     val importBatchSha256: String? = null,
+    val durationMs: Long? = null,
+    val quality: String? = null,
+    val qualityBytesPerSecond: Int? = null,
 )
 
 /** Batch di import (esportazione WhatsApp) con la prova del file consegnato all'app. */
@@ -118,6 +121,9 @@ object BackupManifest {
             file.phoneNumber?.let { fields += "phoneNumber" to it }
             if (file.labels.isNotEmpty()) fields += "labels" to file.labels
             file.importBatchSha256?.let { fields += "importBatchSha256" to it }
+            file.durationMs?.let { fields += "durationMs" to it }
+            file.quality?.let { fields += "quality" to it }
+            file.qualityBytesPerSecond?.let { fields += "qualityBytesPerSecond" to it }
             MiniJson.Raw(MiniJson.obj(fields))
         },
         "importBatches" to snapshot.batches.map { batch ->

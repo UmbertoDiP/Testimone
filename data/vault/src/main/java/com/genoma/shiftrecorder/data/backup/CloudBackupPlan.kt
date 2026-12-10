@@ -16,6 +16,9 @@ data class CloudCandidate(
     val phoneNumber: String? = null,
     val labels: List<String> = emptyList(),
     val importBatchSha256: String? = null,
+    val durationMs: Long? = null,
+    val quality: String? = null,
+    val qualityBytesPerSecond: Int? = null,
 )
 
 /**

@@ -168,6 +168,12 @@ main{padding:var(--s4)}
 .chip.sev-critical{color:var(--na-text);border-color:color-mix(in srgb, var(--na) 60%, transparent)}
 .chip.sev-high{color:var(--warn);border-color:color-mix(in srgb, var(--warn) 55%, transparent)}
 .chip.stop{color:var(--na-text);border-color:color-mix(in srgb, var(--na) 60%, transparent)}
+/* T-213b: verdetto sul contenuto audio. Colore E parola: il colore da solo non e' un'informazione. */
+.qchip{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;
+  border:1px solid var(--line);color:var(--muted);margin-left:2px}
+.qchip-ok{color:var(--ok);border-color:color-mix(in srgb, var(--ok) 55%, transparent)}
+.qchip-warn{color:var(--warn);border-color:color-mix(in srgb, var(--warn) 55%, transparent)}
+.qchip-bad{color:var(--na-text);border-color:color-mix(in srgb, var(--na) 60%, transparent)}
 
 /* ---- TESTI, KPI IN LINEA, AVVISI ---- */
 .nablock{color:var(--na-text);background:var(--nabg);border:1px solid var(--naline);
@@ -551,6 +557,9 @@ th[data-sort].sorted[data-dir="desc"]::after{content:" \25BC"}
 .calconf .btn{min-height:44px}
 .calprogress{width:100%;height:8px;margin:var(--s2) 0 0;accent-color:var(--accent)}
 .caltimeline{list-style:none;margin:var(--s2) 0;padding:0;display:grid;gap:var(--s2);min-width:0}
+/* T-205b: le righe fuori schermo non si impaginano ne' si dipingono; l'altezza stimata evita i salti
+   di scrollbar. Il DOM resta completo (nessuna voce inventata o mancante). */
+.caltrow{content-visibility:auto;contain-intrinsic-size:auto 84px}
 .caltrow{display:grid;grid-template-columns:52px auto minmax(0,1fr);gap:var(--s2) var(--s3);
   align-items:center;min-height:44px;padding:var(--s2) var(--s3);border:1px solid var(--line);
   border-radius:var(--r-sm);background:var(--panel2);min-width:0;overflow-wrap:anywhere}

@@ -175,6 +175,9 @@ internal object RestoreManifest {
                     ?.mapNotNull { it as? String }
                     .orEmpty(),
                 importBatchSha256 = row["importBatchSha256"] as? String,
+                durationMs = (row["durationMs"] as? Number)?.toLong(),
+                quality = row["quality"] as? String,
+                qualityBytesPerSecond = (row["qualityBytesPerSecond"] as? Number)?.toInt(),
             )
         }
     }

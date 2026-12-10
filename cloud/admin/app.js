@@ -24,6 +24,8 @@ import { createSelection } from './shared/media-selection.mjs';
 import { playerBarHtml, playerBarBind, keyToAction } from './shared/player-bar.mjs';
 import { classifyMedia, MEDIA_VERDICTS, describeVerdict, summarizeVerdicts } from './shared/media-authenticity.mjs';
 import { probeMediaBlob } from './shared/media-probe.mjs';
+import { pickSaveTarget, saveBlob } from './shared/save-file.mjs';
+import { attachAutoMore, nextTimelineLimit } from './shared/auto-more.mjs';
 
 import { tabFromSearch, nextTabId } from './shared/tabs.mjs';
 import { pickTheme, THEME_KEY, THEME_QUERY, isTheme } from './shared/theme.mjs';
@@ -729,12 +731,31 @@ function mountCalendar() {
   if (calState.month == null) calState.month = monthKeyOf(new Date());
 }
 
+let calAutoMore = null;
+
+/** Quante voci ha davvero la vista corrente: il tetto si ferma li', mai oltre. */
+function timelineTotal() {
+  const items = Array.isArray(calData && calData.items) ? calData.items : [];
+  const scope = calState.dayScope === 'all' ? 'all' : 'day';
+  return scope === 'all' ? items.length : items.filter((it) => it && it.day === calState.selected).length;
+}
+
 function calRerender() {
   const root = document.querySelector('[data-cal]');
   if (!root) return;
   root.innerHTML = calendarDynamicHtml(calData, SECTIONS_MAP, { ...calState, activePlayer: msgState.activePlayer }, Date.now())
     + calendarDataScript(calData);
   reapplySearches();
+  // T-205b: le voci successive arrivano quando la sentinella entra in vista. Il pulsante resta
+  // per chi non ha IntersectionObserver o naviga da tastiera.
+  if (calAutoMore) { try { calAutoMore.disconnect(); } catch { /* gia' chiuso */ } calAutoMore = null; }
+  calAutoMore = attachAutoMore({
+    root,
+    onMore: () => {
+      calState.timelineLimit = nextTimelineLimit(calState.timelineLimit, timelineTotal());
+      calRerender();
+    },
+  });
   if (calState.selected) {
     const close = root.querySelector('[data-cal-close]');
     if (close && close.focus) close.focus();
@@ -768,6 +789,9 @@ function buildCalItems() {
     sizeBytes: it.sizeBytes,
     hasBlob: !!it.hasBlob,
     body: it.body,
+    // T-213b: il verdetto qualita' segue la riga anche nella timeline.
+    quality: it.quality || null,
+    qualityBytesPerSecond: it.qualityBytesPerSecond || null,
     backupRow: it.backupRow || null,
     manifestEntry: it.manifestEntry || null,
   } : null);
@@ -837,6 +861,11 @@ async function sha256Hex(bytes) {
   if (!globalThis.crypto || !globalThis.crypto.subtle) return null;
   const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function savedNote(saved) {
+  if (!saved) return '';
+  return saved.mode === 'disk' ? ' · salvato sul disco' : ' · scaricato dal browser';
 }
 
 function downloadBlob(blob, name) {  const url = URL.createObjectURL(blob);
@@ -949,6 +978,14 @@ async function executeZip() {
   calState.zipPending = null;
   const prog = document.querySelector('[data-cal-progress]');
   const btn = document.querySelector('[data-cal-export]');
+  const suffix = (pending.source === 'all' && pending.type === 'all') ? '' : ('-' + pending.source + '-' + pending.type);
+  const name = 'testimone-backup-' + pending.range.from + '_' + pending.range.to + suffix + '.zip';
+  // T-220b: la destinazione si sceglie ADESSO (il gesto e' ancora valido); si scrive alla fine.
+  const target = await pickSaveTarget(name);
+  if (target.cancelled) {
+    setCalOut('salvataggio annullato: nessun file creato');
+    return;
+  }
   if (btn) btn.disabled = true;
   if (prog) { prog.hidden = false; prog.value = 0; }
   setCalOut('preparo lo ZIP... 0%');
@@ -997,16 +1034,14 @@ async function executeZip() {
       .filter((f) => f.name !== 'manifest.json')
       .map((f) => ({ file: f.name, bytes: f.bytes.length, crc: crc32(f.bytes) }));
     const { out: blob, bytes: zipBytes, check } = await zipBlob(files, { declared });
-    const suffix = (pending.source === 'all' && pending.type === 'all') ? '' : ('-' + pending.source + '-' + pending.type);
-    const name = 'testimone-backup-' + pending.range.from + '_' + pending.range.to + suffix + '.zip';
-    downloadBlob(blob, name);
+    const saved = await saveBlob(blob, name, target);
     const kb = Math.max(1, Math.round(zipBytes / 1024));
     if (check.ok) {
       setCalOut('ZIP pronto e verificato: ' + files.length + ' file, ' + kb + ' KB, '
-        + check.verifiedCount + '/' + check.declaredTotal + ' SHA-256 ok');
+        + check.verifiedCount + '/' + check.declaredTotal + ' SHA-256 ok' + savedNote(saved));
     } else {
       setCalOut('ZIP pronto (' + kb + ' KB) con avviso verifica: '
-        + (check.reason || ('mismatch=' + check.mismatches + ', extra=' + check.extraFiles)));
+        + (check.reason || ('mismatch=' + check.mismatches + ', extra=' + check.extraFiles)) + savedNote(saved));
     }
   } catch (e) {
     setCalOut('ZIP non riuscito: ' + String((e && e.message) || e));
@@ -1021,6 +1056,11 @@ async function downloadMediaItem(id, btn) {
   if (!msgVmk || !id) return;
   const item = [...msgData.calls, ...msgData.whatsapp, ...msgData.sms].find((x) => x && x.id === id);
   if (!item) return;
+  const mediaName = safeName(item.mediaName || (item.id + '.bin'));
+  const target = await pickSaveTarget(mediaName, {
+    types: [{ description: 'Media originale', accept: { [item.mediaMime || 'application/octet-stream']: ['.' + (mediaName.split('.').pop() || 'bin')] } }],
+  });
+  if (target.cancelled) { setCalOut('salvataggio annullato'); return; }
   if (btn) btn.disabled = true;
   try {
     const entry = mediaEntryFor(item);
@@ -1032,9 +1072,10 @@ async function downloadMediaItem(id, btn) {
       entry,
       fetchChunkBytes: (cid) => fetchMyBlobBytes(cid, authHeaders({ accept: 'application/octet-stream' })),
     });
-    const name = safeName(item.mediaName || (item.id + '.bin'));
-    downloadBlob(new Blob([bytes], { type: item.mediaMime || 'application/octet-stream' }), name);
-    setCalOut('scaricato: ' + name);
+    const saved = await saveBlob(
+      new Blob([bytes], { type: item.mediaMime || 'application/octet-stream' }), mediaName, target,
+    );
+    setCalOut('scaricato: ' + mediaName + savedNote(saved));
   } catch (e) {
     setCalOut('download non riuscito: ' + String((e && e.message) || e));
   } finally {
@@ -1044,6 +1085,11 @@ async function downloadMediaItem(id, btn) {
 
 async function downloadBackup(id, btn) {
   if (!id) return;
+  const backupName = 'testimone-backup-' + id + '.bin';
+  const target = await pickSaveTarget(backupName, {
+    types: [{ description: 'Backup cifrato', accept: { 'application/octet-stream': ['.bin'] } }],
+  });
+  if (target.cancelled) return;
   if (btn) btn.disabled = true;
   try {
     const blobEndpoint = (sessionRole !== 'admin' || Boolean(activeAccountScope))
@@ -1061,7 +1107,7 @@ async function downloadBackup(id, btn) {
       return;
     }
     const blob = await res.blob();
-    downloadBlob(blob, 'testimone-backup-' + id + '.bin');
+    await saveBlob(blob, backupName, target);
   } catch (e) {
     const out = document.querySelector('[data-cal-out]');
     if (out) out.textContent = 'rete: ' + String((e && e.message) || e);
@@ -1386,11 +1432,13 @@ async function loadMessagesFromVault(headers) {
         thread: r.contactName || r.thread || 'Chiamata',
         sender: r.contactName || '',
         at: r.startedAtEpochMs || r.creato || null,
-        durationMs: Number(r.durationMs) || null,
+        durationMs: Number(r.durationMs) || (entry && Number(entry.durationMs)) || null,
         sizeBytes: Number(r.sizeBytes || r.bytes) || 0,
         mediaKind: desc.kind,
         mediaMime: desc.mime,
         mediaName: r.path || r.id,
+        quality: (entry && entry.quality) || r.quality || null,
+        qualityBytesPerSecond: Number((entry && entry.qualityBytesPerSecond) || r.qualityBytesPerSecond) || null,
         hasBlob: true,
         backupRow: r,
         manifestEntry: entry,
@@ -1406,11 +1454,14 @@ async function loadMessagesFromVault(headers) {
       thread: entry.contactName || entry.phoneNumber || 'Chiamata',
       sender: entry.contactName || '',
       at: entry.startedAtEpochMs || null,
-      durationMs: null,
+      durationMs: Number(entry.durationMs) || null,
       sizeBytes: Number(entry.sizeBytes) || 0,
       mediaKind: MEDIA_KINDS.AUDIO,
       mediaMime: entry.mediaMime || null,
       mediaName: entry.path,
+      // T-213b: verdetto misurato sul contenuto, quando l'app lo ha dichiarato nel manifest.
+      quality: entry.quality || null,
+      qualityBytesPerSecond: Number(entry.qualityBytesPerSecond) || null,
       hasBlob: true,
       backupRow: null,
       manifestEntry: entry,
@@ -1939,6 +1990,12 @@ async function selectionZip() {
   const labels = (SECTIONS_MAP.calendarView && SECTIONS_MAP.calendarView.labels) || {};
   const countEl = bar && bar.querySelector('[data-selection-count]');
   const btn = bar && bar.querySelector('[data-selection-zip]');
+  const zipName = 'testimone-selezione-' + Date.now() + '.zip';
+  const target = await pickSaveTarget(zipName);
+  if (target.cancelled) {
+    if (countEl) countEl.textContent = 'salvataggio annullato';
+    return;
+  }
   if (btn) btn.disabled = true;
   const headers = authHeaders({ accept: 'application/octet-stream' });
   try {
@@ -1967,11 +2024,11 @@ async function selectionZip() {
       .filter((f) => f.name !== 'manifest.json')
       .map((f) => ({ file: f.name, bytes: f.bytes.length, crc: crc32(f.bytes) }));
     const { out: blob, check } = await zipBlob(files, { declared });
-    downloadBlob(blob, 'testimone-selezione-' + Date.now() + '.zip');
+    const saved = await saveBlob(blob, zipName, target);
     if (countEl) {
-      countEl.textContent = check.ok
+      countEl.textContent = (check.ok
         ? `${labels.selectionReady || 'ZIP pronto'}: ${check.verifiedCount}/${check.declaredTotal}`
-        : `${labels.selectionWarn || 'ZIP con avviso'}: ${check.reason || 'verifica parziale'}`;
+        : `${labels.selectionWarn || 'ZIP con avviso'}: ${check.reason || 'verifica parziale'}`) + savedNote(saved);
     }
   } catch (e) {
     if (countEl) countEl.textContent = (labels.selectionError || 'ZIP non riuscito') + ': ' + String((e && e.message) || e);
@@ -2052,7 +2109,7 @@ function wireMessages() {
     }
     const caltMore = t.closest('[data-calt-more]');
     if (caltMore) {
-      calState.timelineLimit = (Number(calState.timelineLimit) || 200) + 200;
+      calState.timelineLimit = nextTimelineLimit(calState.timelineLimit, timelineTotal());
       calRerender();
       return;
     }

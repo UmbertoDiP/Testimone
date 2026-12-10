@@ -10,6 +10,8 @@ import { staleInfo, humanAge, clockTime, fmtNum, THRESHOLDS } from './format.mjs
 import { sectionStatus, kpiLevel, pageHealth } from './health.mjs';
 import { iconSvg } from './icons.mjs';
 import { haystackOf } from './search.mjs';
+// T-213b: stesso verdetto dell'app davanti allo stesso file (silenzio, troncato, non misurato).
+import { mediaQualityOf } from './media-quality.mjs';
 import { SECTIONS_MAP, orderedSections, tabDef } from './sections.mjs';
 import { defaultTabId, normalizeTab, tabEntries, tabCounts, renderTabNav, visibleTabIds } from './tabs.mjs';
 // Motore dei filtri/KPI del Bug Monitor e normalizzatore del registro di governance: PURI e condivisi
@@ -2860,6 +2862,7 @@ function calTimelineHtml(items, view, activePlayer, limit) {
       it.sizeBytes ? fmtMediaSize(it.sizeBytes) : null,
       it.mediaMime || null,
     ].filter(Boolean).join(' · ');
+    const quality = it.kind === 'calls' && it.mediaKind === MEDIA_KINDS.AUDIO ? qualityChipHtml(it) : '';
     let acts = '';
     if (isMedia && it.hasBlob) {
       acts = `<button type="button" class="cbtn" data-msg-play="${esc(it.id)}" data-media-play="${esc(it.id)}"`
@@ -2883,7 +2886,7 @@ function calTimelineHtml(items, view, activePlayer, limit) {
       + `<span class="calttype"><span class="chip">${esc(kindLabel)}</span></span>`
       + `<span class="caltwho"><b>${esc(it.thread || 'Sconosciuto')}</b>`
       + `${it.sender && it.sender !== it.thread ? ` <span class="muted small">(${esc(it.sender)})</span>` : ''}</span>`
-      + `<span class="caltmeta muted small">${esc(meta)}</span>`
+      + `<span class="caltmeta muted small">${esc(meta)}${quality ? ' ' + quality : ''}</span>`
       + `${acts ? `<span class="caltacts">${acts}</span>` : ''}`
       + `${it.body ? `<div class="msg-body">${esc(it.body)}</div>` : ''}`
       + `${player}</li>`;
@@ -3060,6 +3063,8 @@ export function calendarDataScript(data) {
     id: it.id, day: it.day, at: it.at, kind: it.kind, mediaKind: it.mediaKind,
     thread: it.thread, sender: it.sender, durationMs: it.durationMs, sizeBytes: it.sizeBytes,
     mediaName: it.mediaName, mediaMime: it.mediaMime, hasBlob: !!it.hasBlob, body: it.body,
+    // T-213b: senza questi due il verdetto spariva al primo re-render del calendario.
+    quality: it.quality, qualityBytesPerSecond: it.qualityBytesPerSecond,
   } : null)).filter(Boolean);
   const json = JSON.stringify({ days: d.days || [], backups: d.backups || [], items })
     .replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
@@ -3131,6 +3136,14 @@ function fmtMediaSize(bytes) {
   if (n < 1024) return fmtNum(n, 0) + ' B';
   if (n < 1024 * 1024) return fmtNum(n / 1024, 1) + ' KB';
   return fmtNum(n / (1024 * 1024), 1) + ' MB';
+}
+
+/** Chip del verdetto qualita': nessun allarme inventato, nessun verde senza misura. */
+function qualityChipHtml(item) {
+  if (!item) return '';
+  const q = mediaQualityOf(item);
+  const title = q.detail ? ` title="${esc(q.detail)}"` : '';
+  return `<span class="qchip qchip-${q.tone}" data-quality="${esc(q.key)}"${title}>${esc(q.label)}</span>`;
 }
 
 function fmtCallDuration(ms) {
@@ -3241,7 +3254,8 @@ function bodyMessagesChannel(channelDef, items, state, labels) {
       + `<div class="msg-row-head">`
       + `<div><b>${esc(it.thread || 'Sconosciuto')}</b>`
       + `${it.sender && it.sender !== it.thread ? ` <span class="muted small">(${esc(it.sender)})</span>` : ''}`
-      + `<div class="muted small">${esc(metaParts.join(' · '))}</div></div>`
+      + `<div class="muted small">${esc(metaParts.join(' · '))}`
+      + `${chId === 'calls' && it.mediaKind === MEDIA_KINDS.AUDIO ? ' ' + qualityChipHtml(it) : ''}</div></div>`
       + `<div class="msg-row-act">${actionHtml}</div></div>`
       + `${it.body ? `<div class="msg-body">${esc(it.body)}</div>` : ''}`
       + `${playerHtml}</article>`;
