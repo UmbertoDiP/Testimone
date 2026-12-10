@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">האיכות דורשת בדיקה (%1$s)</string>
     <string name="pin_required_title">PIN למשמרת</string>
     <string name="pin_required_body">כבוי: האפליקציה פועלת בלי קוד. פועל: נדרש PIN להתחלה ולסיום המשמרת.</string>
+    <string name="mode_section_title">מצב</string>
+    <string name="mode_shift_title">במשמרת</string>
+    <string name="mode_shift_body">מתחילים ומסיימים את המשמרת בכפתור. שיחות נכנסות מוקלטות בכל מקרה.</string>
+    <string name="mode_always_title">תמיד פעיל</string>
+    <string name="mode_always_body">השירות נשאר בחזית ומקליט שיחות בלי לפתוח משמרת. אפשר להשהות אותו בכל רגע.</string>
+    <string name="mode_boot_hint">מופעל מחדש לבד אחרי הפעלה מחדש, עד שמשהים אותו.</string>
+    <string name="mode_paused">תמיד פעיל, מושהה</string>
+    <string name="mode_pause">השהה</string>
+    <string name="mode_resume">המשך</string>
     <string name="export_ready">מוכן: %1$s (%2$s)</string>
     <string name="export_empty">בחר לפחות רשומה אחת.</string>
     <string name="export_cancel">ביטול</string>

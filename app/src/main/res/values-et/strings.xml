@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Kvaliteet vajab kontrolli (%1$s)</string>
     <string name="pin_required_title">Vahetuse PIN</string>
     <string name="pin_required_body">Väljas: rakendus töötab ilma koodita. Sees: vahetuse alustamiseks ja lõpetamiseks on PIN vajalik.</string>
+    <string name="mode_section_title">Režiim</string>
+    <string name="mode_shift_title">Vahetuses</string>
+    <string name="mode_shift_body">Alustad ja lõpetad vahetuse nupuga. Sissetulevad kõned salvestatakse ikkagi.</string>
+    <string name="mode_always_title">Alati sees</string>
+    <string name="mode_always_body">Teenus püsib esiplaanil ja salvestab kõnesid vahetust avamata. Saad selle igal ajal pausile panna.</string>
+    <string name="mode_boot_hint">Käivitub pärast taaskäivitust ise uuesti, kuni paned selle pausile.</string>
+    <string name="mode_paused">Alati sees, pausil</string>
+    <string name="mode_pause">Pane pausile</string>
+    <string name="mode_resume">Jätka</string>
     <string name="export_ready">Valmis: %1$s (%2$s)</string>
     <string name="export_empty">Vali vähemalt üks salvestis.</string>
     <string name="export_cancel">Tühista</string>

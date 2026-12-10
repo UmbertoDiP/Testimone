@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Chất lượng cần kiểm tra (%1$s)</string>
     <string name="pin_required_title">PIN ca làm việc</string>
     <string name="pin_required_body">Tắt: ứng dụng chạy không cần mã. Bật: cần PIN để bắt đầu và dừng ca.</string>
+    <string name="mode_section_title">Chế độ</string>
+    <string name="mode_shift_title">Theo ca</string>
+    <string name="mode_shift_body">Bạn bắt đầu và kết thúc ca bằng nút. Cuộc gọi đến vẫn được ghi.</string>
+    <string name="mode_always_title">Luôn bật</string>
+    <string name="mode_always_body">Dịch vụ vẫn ở nền trước và ghi cuộc gọi mà không cần mở ca. Bạn có thể tạm dừng bất cứ lúc nào.</string>
+    <string name="mode_boot_hint">Tự khởi động lại sau khi khởi động máy, cho đến khi bạn tạm dừng.</string>
+    <string name="mode_paused">Luôn bật, đã tạm dừng</string>
+    <string name="mode_pause">Tạm dừng</string>
+    <string name="mode_resume">Tiếp tục</string>
     <string name="export_ready">Sẵn sàng: %1$s (%2$s)</string>
     <string name="export_empty">Chọn ít nhất một mục.</string>
     <string name="export_cancel">Hủy</string>

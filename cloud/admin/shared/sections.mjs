@@ -311,6 +311,12 @@ export const SECTIONS_MAP = {
       labels: {
         state: 'stato', worker: 'servizio', versione: 'versione', d1: 'D1', r2: 'R2',
         authState: 'verifica login', nota: 'nota', generatedAt: 'letto',
+        // La modalita' del telefono (a turno / sempre attivo) compare solo se la fonte la espone.
+        mode: 'modalità', shiftMode: 'modalità',
+      },
+      values: {
+        mode: { SHIFT: 'a turno', ALWAYS_ON: 'sempre attivo' },
+        shiftMode: { SHIFT: 'a turno', ALWAYS_ON: 'sempre attivo' },
       },
       health: {
         critical: [{ path: 'state', op: '!=', value: 'operativo' }],

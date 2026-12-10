@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Kakovost je treba preveriti (%1$s)</string>
     <string name="pin_required_title">PIN izmene</string>
     <string name="pin_required_body">Izklopljeno: aplikacija deluje brez kode. Vklopljeno: za začetek in konec izmene je potreben PIN.</string>
+    <string name="mode_section_title">Način</string>
+    <string name="mode_shift_title">Na izmeni</string>
+    <string name="mode_shift_body">Izmeno začneš in končaš z gumbom. Dohodni klici se posnamejo vseeno.</string>
+    <string name="mode_always_title">Vedno vklopljeno</string>
+    <string name="mode_always_body">Storitev ostane v ospredju in snema klice, ne da bi odprla izmeno. Lahko jo kadar koli začasno ustaviš.</string>
+    <string name="mode_boot_hint">Po ponovnem zagonu se zažene sama, dokler je ne ustaviš.</string>
+    <string name="mode_paused">Vedno vklopljeno, ustavljeno</string>
+    <string name="mode_pause">Začasno ustavi</string>
+    <string name="mode_resume">Nadaljuj</string>
     <string name="export_ready">Pripravljeno: %1$s (%2$s)</string>
     <string name="export_empty">Izberi vsaj en vnos.</string>
     <string name="export_cancel">Prekliči</string>

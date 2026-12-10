@@ -391,6 +391,15 @@
     <string name="recording_quality_warning">质量需要检查（%1$s）</string>
     <string name="pin_required_title">班次 PIN</string>
     <string name="pin_required_body">关闭：应用无需验证码即可使用。开启：开始和结束班次需要 PIN。</string>
+    <string name="mode_section_title">模式</string>
+    <string name="mode_shift_title">按班次</string>
+    <string name="mode_shift_body">用按钮开始和结束班次。来电仍会被录音。</string>
+    <string name="mode_always_title">始终开启</string>
+    <string name="mode_always_body">服务保持在前台，无需开启班次即可录制通话。你可以随时暂停。</string>
+    <string name="mode_boot_hint">重启后会自动恢复，直到你暂停它。</string>
+    <string name="mode_paused">始终开启，已暂停</string>
+    <string name="mode_pause">暂停</string>
+    <string name="mode_resume">继续</string>
     <string name="export_ready">已就绪：%1$s（%2$s）</string>
     <string name="export_empty">请至少选择一条记录。</string>
     <string name="export_cancel">取消</string>

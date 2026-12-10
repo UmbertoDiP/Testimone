@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">คุณภาพต้องตรวจสอบ (%1$s)</string>
     <string name="pin_required_title">PIN ของกะ</string>
     <string name="pin_required_body">ปิด: แอปทำงานได้โดยไม่ต้องใช้รหัส เปิด: ต้องใช้ PIN เพื่อเริ่มและหยุดกะ</string>
+    <string name="mode_section_title">โหมด</string>
+    <string name="mode_shift_title">ตามกะ</string>
+    <string name="mode_shift_body">คุณเริ่มและจบกะด้วยปุ่ม สายเรียกเข้าจะถูกบันทึกอยู่ดี</string>
+    <string name="mode_always_title">เปิดตลอด</string>
+    <string name="mode_always_body">บริการอยู่ในเบื้องหน้าและบันทึกสายโดยไม่ต้องเปิดกะ หยุดชั่วคราวได้ทุกเมื่อ</string>
+    <string name="mode_boot_hint">เริ่มเองอีกครั้งหลังรีสตาร์ท จนกว่าคุณจะหยุดชั่วคราว</string>
+    <string name="mode_paused">เปิดตลอด หยุดชั่วคราว</string>
+    <string name="mode_pause">หยุดชั่วคราว</string>
+    <string name="mode_resume">ทำต่อ</string>
     <string name="export_ready">พร้อมแล้ว: %1$s (%2$s)</string>
     <string name="export_empty">เลือกอย่างน้อยหนึ่งรายการ</string>
     <string name="export_cancel">ยกเลิก</string>

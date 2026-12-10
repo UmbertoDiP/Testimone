@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Qualidade a verificar (%1$s)</string>
     <string name="pin_required_title">PIN do turno</string>
     <string name="pin_required_body">Desligado: a app funciona sem códigos. Ligado: é preciso um PIN para iniciar e parar o turno.</string>
+    <string name="mode_section_title">Modo</string>
+    <string name="mode_shift_title">Por turno</string>
+    <string name="mode_shift_body">Inicias e paras o turno com o botão. As chamadas recebidas são registadas na mesma.</string>
+    <string name="mode_always_title">Sempre ativo</string>
+    <string name="mode_always_body">O serviço fica em primeiro plano e registra chamadas sem abrir um turno. Podes pausá-lo quando quiseres.</string>
+    <string name="mode_boot_hint">Volta a arrancar sozinho após um reinício, até o colocares em pausa.</string>
+    <string name="mode_paused">Sempre ativo, em pausa</string>
+    <string name="mode_pause">Pausar</string>
+    <string name="mode_resume">Retomar</string>
     <string name="export_ready">Pronto: %1$s (%2$s)</string>
     <string name="export_empty">Selecione pelo menos uma entrada.</string>
     <string name="export_cancel">Cancelar</string>

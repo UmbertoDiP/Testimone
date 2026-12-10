@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Качеството иска проверка (%1$s)</string>
     <string name="pin_required_title">PIN на смяната</string>
     <string name="pin_required_body">Изключено: приложението работи без код. Включено: нужен е PIN за старт и стоп на смяната.</string>
+    <string name="mode_section_title">Режим</string>
+    <string name="mode_shift_title">На смяна</string>
+    <string name="mode_shift_body">Стартираш и спираш смяната с бутона. Входящите обаждания се записват въпреки това.</string>
+    <string name="mode_always_title">Винаги включено</string>
+    <string name="mode_always_body">Услугата остава на преден план и записва обаждания, без да отваря смяна. Можеш да я поставиш на пауза по всяко време.</string>
+    <string name="mode_boot_hint">След рестарт стартира сама, докато не я поставиш на пауза.</string>
+    <string name="mode_paused">Винаги включено, на пауза</string>
+    <string name="mode_pause">Пауза</string>
+    <string name="mode_resume">Продължи</string>
     <string name="export_ready">Готово: %1$s (%2$s)</string>
     <string name="export_empty">Избери поне един запис.</string>
     <string name="export_cancel">Отказ</string>

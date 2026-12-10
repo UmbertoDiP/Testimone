@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Qualité à vérifier (%1$s)</string>
     <string name="pin_required_title">PIN du service</string>
     <string name="pin_required_body">Désactivé : l’app fonctionne sans code. Activé : un PIN est nécessaire pour démarrer et arrêter le service.</string>
+    <string name="mode_section_title">Mode</string>
+    <string name="mode_shift_title">Par service</string>
+    <string name="mode_shift_body">Tu démarres et arrêtes le service avec le bouton. Les appels entrants sont enregistrés quand même.</string>
+    <string name="mode_always_title">Toujours actif</string>
+    <string name="mode_always_body">Le service reste au premier plan et enregistre les appels sans démarrer de service. Tu peux le mettre en pause quand tu veux.</string>
+    <string name="mode_boot_hint">Il redémarre tout seul après un redémarrage du téléphone, jusqu’à ce que tu le mettes en pause.</string>
+    <string name="mode_paused">Toujours actif, en pause</string>
+    <string name="mode_pause">Mettre en pause</string>
+    <string name="mode_resume">Reprendre</string>
     <string name="export_ready">Prêt : %1$s (%2$s)</string>
     <string name="export_empty">Sélectionner au moins une entrée.</string>
     <string name="export_cancel">Annuler</string>

@@ -51,7 +51,7 @@ export const SPACE = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32 };
 // Ombra: l'unico valore che cambia fra i temi e non e' un colore.
 export const SHADOW = {
   light: 'none',
-  dark: '0 1px 2px rgba(0,0,0,.35),0 8px 24px rgba(2,8,23,.28)',
+  dark: '0 1px 2px rgba(0,0,0,.30),0 6px 14px rgba(0,0,0,.22)',
 };
 
 // Corpo del testo: 13px e' la misura con cui il pannello e' stato misurato (density desktop).

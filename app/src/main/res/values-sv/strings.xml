@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Kvaliteten bör kontrolleras (%1$s)</string>
     <string name="pin_required_title">PIN för passet</string>
     <string name="pin_required_body">Av: appen fungerar utan kod. På: en PIN krävs för att starta och stoppa passet.</string>
+    <string name="mode_section_title">Läge</string>
+    <string name="mode_shift_title">Per pass</string>
+    <string name="mode_shift_body">Du startar och stoppar passet med knappen. Inkommande samtal spelas in ändå.</string>
+    <string name="mode_always_title">Alltid på</string>
+    <string name="mode_always_body">Tjänsten ligger kvar i förgrunden och spelar in samtal utan att starta ett pass. Du kan pausa den när du vill.</string>
+    <string name="mode_boot_hint">Startar av sig själv efter en omstart, tills du pausar den.</string>
+    <string name="mode_paused">Alltid på, pausad</string>
+    <string name="mode_pause">Pausa</string>
+    <string name="mode_resume">Återuppta</string>
     <string name="export_ready">Klart: %1$s (%2$s)</string>
     <string name="export_empty">Markera minst en post.</string>
     <string name="export_cancel">Avbryt</string>

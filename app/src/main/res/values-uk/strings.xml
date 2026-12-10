@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Якість потребує перевірки (%1$s)</string>
     <string name="pin_required_title">PIN зміни</string>
     <string name="pin_required_body">Вимк.: застосунок працює без коду. Увімк.: для старту й зупинки зміни потрібен PIN.</string>
+    <string name="mode_section_title">Режим</string>
+    <string name="mode_shift_title">У зміні</string>
+    <string name="mode_shift_body">Зміну запускаєш і зупиняєш кнопкою. Вхідні дзвінки записуються все одно.</string>
+    <string name="mode_always_title">Завжди увімкнено</string>
+    <string name="mode_always_body">Служба залишається на передньому плані й записує дзвінки, не відкриваючи зміну. Її можна поставити на паузу будь-коли.</string>
+    <string name="mode_boot_hint">Після перезавантаження запускається сама, доки її не поставиш на паузу.</string>
+    <string name="mode_paused">Завжди увімкнено, на паузі</string>
+    <string name="mode_pause">Пауза</string>
+    <string name="mode_resume">Продовжити</string>
     <string name="export_ready">Готово: %1$s (%2$s)</string>
     <string name="export_empty">Виберіть хоча б один запис.</string>
     <string name="export_cancel">Скасувати</string>

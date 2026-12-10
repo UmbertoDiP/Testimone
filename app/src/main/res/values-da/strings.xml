@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Kvaliteten skal tjekkes (%1$s)</string>
     <string name="pin_required_title">PIN til vagten</string>
     <string name="pin_required_body">Fra: appen virker uden kode. Til: der kræves PIN for at starte og stoppe vagten.</string>
+    <string name="mode_section_title">Tilstand</string>
+    <string name="mode_shift_title">Efter vagt</string>
+    <string name="mode_shift_body">Du starter og stopper vagten med knappen. Indgående opkald optages alligevel.</string>
+    <string name="mode_always_title">Altid aktiv</string>
+    <string name="mode_always_body">Tjenesten bliver i forgrunden og optager opkald uden at starte en vagt. Du kan sætte den på pause når som helst.</string>
+    <string name="mode_boot_hint">Starter af sig selv efter en genstart, indtil du sætter den på pause.</string>
+    <string name="mode_paused">Altid aktiv, på pause</string>
+    <string name="mode_pause">Sæt på pause</string>
+    <string name="mode_resume">Fortsæt</string>
     <string name="export_ready">Klar: %1$s (%2$s)</string>
     <string name="export_empty">Vælg mindst én post.</string>
     <string name="export_cancel">Annuller</string>

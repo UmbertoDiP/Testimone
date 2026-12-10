@@ -391,6 +391,15 @@
     <string name="recording_quality_warning">Kvaliteten må sjekkes (%1$s)</string>
     <string name="pin_required_title">PIN for vakten</string>
     <string name="pin_required_body">Av: appen virker uten kode. På: PIN kreves for å starte og stoppe vakten.</string>
+    <string name="mode_section_title">Modus</string>
+    <string name="mode_shift_title">Per vakt</string>
+    <string name="mode_shift_body">Du starter og stopper vakten med knappen. Innkommende anrop tas opp likevel.</string>
+    <string name="mode_always_title">Alltid på</string>
+    <string name="mode_always_body">Tjenesten blir i forgrunnen og tar opp anrop uten å starte en vakt. Du kan sette den på pause når du vil.</string>
+    <string name="mode_boot_hint">Starter av seg selv etter en omstart, til du setter den på pause.</string>
+    <string name="mode_paused">Alltid på, pauset</string>
+    <string name="mode_pause">Sett på pause</string>
+    <string name="mode_resume">Fortsett</string>
     <string name="export_ready">Klar: %1$s (%2$s)</string>
     <string name="export_empty">Velg minst én oppføring.</string>
     <string name="export_cancel">Avbryt</string>

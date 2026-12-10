@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Квалитет треба проверити (%1$s)</string>
     <string name="pin_required_title">PIN смене</string>
     <string name="pin_required_body">Искључено: апликација ради без кода. Укључено: PIN је потребан за почетак и крај смене.</string>
+    <string name="mode_section_title">Режим</string>
+    <string name="mode_shift_title">У смени</string>
+    <string name="mode_shift_body">Смену покрећеш и заустављаш дугметом. Долазни позиви се снимају свеједно.</string>
+    <string name="mode_always_title">Увек укључено</string>
+    <string name="mode_always_body">Услуга остаје у првом плану и снима позиве без отварања смене. Можеш је паузирати кад год желиш.</string>
+    <string name="mode_boot_hint">После поновног покретања сама се покреће док је не паузираш.</string>
+    <string name="mode_paused">Увек укључено, паузирано</string>
+    <string name="mode_pause">Паузирај</string>
+    <string name="mode_resume">Настави</string>
     <string name="export_ready">Spremno: %1$s (%2$s)</string>
     <string name="export_empty">Izaberi barem jedan unos.</string>
     <string name="export_cancel">Otkaži</string>

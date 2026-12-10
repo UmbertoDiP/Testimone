@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Laatu tarkistettava (%1$s)</string>
     <string name="pin_required_title">Vuoron PIN</string>
     <string name="pin_required_body">Pois: sovellus toimii ilman koodia. Päällä: vuoron aloitus ja lopetus vaativat PINin.</string>
+    <string name="mode_section_title">Tila</string>
+    <string name="mode_shift_title">Vuorossa</string>
+    <string name="mode_shift_body">Aloitat ja lopetat vuoron painikkeella. Saapuvat puhelut tallennetaan silti.</string>
+    <string name="mode_always_title">Aina päällä</string>
+    <string name="mode_always_body">Palvelu pysyy etualalla ja tallentaa puhelut aloittamatta vuoroa. Voit pysäyttää sen milloin haluat.</string>
+    <string name="mode_boot_hint">Käynnistyy itsestään uudelleenkäynnistyksen jälkeen, kunnes pysäytät sen.</string>
+    <string name="mode_paused">Aina päällä, tauolla</string>
+    <string name="mode_pause">Keskeytä</string>
+    <string name="mode_resume">Jatka</string>
     <string name="export_ready">Valmis: %1$s (%2$s)</string>
     <string name="export_empty">Valitse vähintään yksi merkintä.</string>
     <string name="export_cancel">Peruuta</string>

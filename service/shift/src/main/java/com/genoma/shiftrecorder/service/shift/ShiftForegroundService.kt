@@ -28,6 +28,8 @@ class ShiftForegroundService : Service() {
         const val ACTION_START = "com.genoma.shiftrecorder.action.START"
         const val ACTION_RESTORE = "com.genoma.shiftrecorder.action.RESTORE"
         const val ACTION_STOP = "com.genoma.shiftrecorder.action.STOP"
+        const val ACTION_ALWAYS_ON = "com.genoma.shiftrecorder.action.ALWAYS_ON"
+        const val ACTION_ALWAYS_PAUSE = "com.genoma.shiftrecorder.action.ALWAYS_PAUSE"
         const val ACTION_AMBIENT = "com.genoma.shiftrecorder.action.AMBIENT"
         const val ACTION_STOP_RECORDING = "com.genoma.shiftrecorder.action.STOP_RECORDING"
         const val ACTION_LIVE_START = "com.genoma.shiftrecorder.action.LIVE_START"
@@ -47,25 +49,49 @@ class ShiftForegroundService : Service() {
         }
 
         /**
-         * Al boot o dopo un aggiornamento: se il turno/l'ambiente erano attivi, ripartono
-         * senza UI e senza PIN (l'utente li aveva gia' avviati).
+         * Al boot o dopo un aggiornamento la modalita' decide da sola:
+         *  - "sempre attivo" riparte (salvo pausa) senza aprire l'interfaccia;
+         *  - "a turno" riparte solo se il turno era rimasto in corso.
+         * Nessun default implicito: un telefono nuovo NON registra da solo.
          */
         fun restoreIfNeeded(context: Context) {
             if (instance != null) return
             val prefs = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
             val app = context.applicationContext
-            if (!prefs.contains(KEY_TURNO)) {
-                // Prima configurazione: il telefono nasce con turno e ambiente sempre attivi.
-                prefs.edit().putBoolean(KEY_TURNO, true).putBoolean(KEY_AMBIENT, true).apply()
-            }
-            if (prefs.getBoolean(KEY_TURNO, false)) {
-                ContextCompat.startForegroundService(
-                    app,
-                    Intent(app, ShiftForegroundService::class.java).setAction(ACTION_RESTORE),
-                )
+            val settings = ShiftSettings(app)
+            val mode = settings.mode()
+            val turnWasRunning = prefs.getBoolean(KEY_TURNO, false)
+            if (ShiftModePolicy.bootStartsService(mode, settings.alwaysOnPaused(), turnWasRunning)) {
+                val action = if (mode == ShiftMode.ALWAYS_ON) ACTION_ALWAYS_ON else ACTION_RESTORE
+                // Android 12+ puo' negare l'avvio in primo piano da background: si dichiara nel log,
+                // non si fa crashare il boot receiver (il watchdog ritenta).
+                runCatching {
+                    ContextCompat.startForegroundService(
+                        app,
+                        Intent(app, ShiftForegroundService::class.java).setAction(action),
+                    )
+                }.onFailure {
+                    android.util.Log.w("ShiftService", "ripristino rifiutato da Android: ${it.message}")
+                }
             }
             if (prefs.getBoolean(KEY_AMBIENT, false)) {
                 ambient(app)
+            }
+        }
+
+        fun startAlwaysOn(context: Context) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, ShiftForegroundService::class.java).setAction(ACTION_ALWAYS_ON),
+            )
+        }
+
+        /** Pausa: ferma servizio e cattura, la modalita' resta "sempre attivo" (riprendibile). */
+        fun pauseAlwaysOn(context: Context) {
+            runCatching {
+                context.startService(
+                    Intent(context, ShiftForegroundService::class.java).setAction(ACTION_ALWAYS_PAUSE),
+                )
             }
         }
 
@@ -123,10 +149,36 @@ class ShiftForegroundService : Service() {
         }
 
         when (intent?.action) {
+            ACTION_ALWAYS_ON -> {
+                val settings = ShiftSettings(this)
+                settings.setAlwaysOnPaused(false)
+                remember(this, KEY_TURNO, false)
+                startInForeground(includeMicrophone = false, text = getString(R.string.shift_mode_always))
+                ShiftRuntime.coordinator.refresh()
+            }
+
+            ACTION_ALWAYS_PAUSE -> {
+                val settings = ShiftSettings(this)
+                // La pausa vale solo dentro "sempre attivo": non deve spegnere il ripristino del turno.
+                if (settings.mode() == ShiftMode.ALWAYS_ON) settings.setAlwaysOnPaused(true)
+                remember(this, KEY_TURNO, false)
+                ShiftRuntime.coordinator.stopActive()
+                ShiftRuntime.coordinator.refresh()
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+
             ACTION_STOP -> {
+                // In "sempre attivo" il comando della notifica mette in pausa (la modalita' resta);
+                // in "a turno" termina davvero il turno, come prima.
+                if (ShiftSettings(this).mode() == ShiftMode.ALWAYS_ON) {
+                    ShiftSettings(this).setAlwaysOnPaused(true)
+                }
                 remember(this, KEY_TURNO, false)
                 remember(this, KEY_AMBIENT, false)
                 ShiftRuntime.coordinator.stopShift()
+                ShiftRuntime.coordinator.refresh()
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
@@ -156,29 +208,38 @@ class ShiftForegroundService : Service() {
                 startInForeground(includeMicrophone = true, text = "Sessione libera")
                 val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
                 if (!ShiftRuntime.coordinator.startLive(title)) {
-                    if (!ShiftRuntime.coordinator.state.value.shiftRunning) {
+                    if (!ShiftRuntime.coordinator.state.value.shiftRunning && !alwaysOnMode()) {
                         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                         stopSelf()
                         return START_NOT_STICKY
                     }
-                    postNotification("Turno attivo")
+                    postNotification(if (alwaysOnMode()) getString(R.string.shift_mode_always) else "Turno attivo")
                 }
             }
 
             ACTION_LIVE_STOP -> {
                 ShiftRuntime.coordinator.stopActive()
-                if (!ShiftRuntime.coordinator.state.value.shiftRunning) {
+                // In "sempre attivo" la fine di una sessione libera non deve spegnere il servizio.
+                if (!ShiftRuntime.coordinator.state.value.shiftRunning && !alwaysOnMode()) {
                     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                postNotification("Turno attivo")
+                postNotification(if (alwaysOnMode()) getString(R.string.shift_mode_always) else "Turno attivo")
             }
 
             else -> {
                 // startForegroundService impone una notifica entro pochi secondi: la si
                 // pubblica e la si toglie subito se il turno non puo' partire (PIN scaduto),
                 // altrimenti l'utente vedrebbe "Turno attivo" senza alcun turno.
+                if (ShiftSettings(this).mode() == ShiftMode.ALWAYS_ON) {
+                    // In "sempre attivo" avviare significa riprendere, non aprire un turno.
+                    ShiftSettings(this).setAlwaysOnPaused(false)
+                    remember(this, KEY_TURNO, false)
+                    startInForeground(includeMicrophone = false, text = getString(R.string.shift_mode_always))
+                    ShiftRuntime.coordinator.refresh()
+                    return START_STICKY
+                }
                 remember(this, KEY_TURNO, true)
                 if (!ShiftRuntime.coordinator.startShift()) {
                     startInForeground(includeMicrophone = false, text = "Turno non avviato")
@@ -194,6 +255,8 @@ class ShiftForegroundService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun alwaysOnMode(): Boolean = ShiftSettings(this).mode() == ShiftMode.ALWAYS_ON
 
     override fun onDestroy() {
         instance = null
@@ -225,9 +288,12 @@ class ShiftForegroundService : Service() {
     }
 
     private fun buildNotification(text: String): Notification {
+        val alwaysOn = ShiftSettings(this).mode() == ShiftMode.ALWAYS_ON
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_shift)
-            .setContentTitle(getString(R.string.shift_notification_title))
+            .setContentTitle(
+                getString(if (alwaysOn) R.string.shift_mode_always else R.string.shift_notification_title),
+            )
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -254,7 +320,7 @@ class ShiftForegroundService : Service() {
         )
         builder.addAction(
             0,
-            getString(R.string.shift_action_stop),
+            getString(if (alwaysOn) R.string.shift_action_pause else R.string.shift_action_stop),
             serviceIntent(ACTION_STOP, 4),
         )
 

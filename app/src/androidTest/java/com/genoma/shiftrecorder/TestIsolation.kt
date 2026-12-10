@@ -2,6 +2,7 @@ package com.genoma.shiftrecorder
 
 import android.content.Context
 import com.genoma.shiftrecorder.service.shift.ShiftForegroundService
+import com.genoma.shiftrecorder.service.shift.ShiftMode
 import com.genoma.shiftrecorder.service.shift.ShiftRuntime
 
 /**
@@ -22,6 +23,12 @@ object TestIsolation {
         runCatching {
             ShiftRuntime.pinGate.setRequired(false)
             ShiftRuntime.pinGate.lock()
+        }
+        // La modalita' e' stato condiviso come il PIN: una classe che accende il "sempre attivo"
+        // non deve lasciare il servizio acceso alle successive.
+        runCatching {
+            ShiftRuntime.settings.setMode(ShiftMode.SHIFT)
+            ShiftRuntime.settings.setAlwaysOnPaused(false)
         }
         runCatching { ShiftRuntime.coordinator.refresh() }
         // I motori chiudono il file in modo asincrono: si aspetta, senza inventare un'attesa infinita.

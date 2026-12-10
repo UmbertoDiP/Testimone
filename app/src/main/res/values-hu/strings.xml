@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">A minőséget ellenőrizni kell (%1$s)</string>
     <string name="pin_required_title">Műszak PIN</string>
     <string name="pin_required_body">Ki: az app kód nélkül működik. Be: a műszak indításához és leállításához PIN kell.</string>
+    <string name="mode_section_title">Mód</string>
+    <string name="mode_shift_title">Műszakban</string>
+    <string name="mode_shift_body">A gombbal indítod és állítod le a műszakot. A bejövő hívások ettől még rögzítésre kerülnek.</string>
+    <string name="mode_always_title">Mindig be</string>
+    <string name="mode_always_body">A szolgáltatás az előtérben marad, és műszak indítása nélkül rögzíti a hívásokat. Bármikor szüneteltetheted.</string>
+    <string name="mode_boot_hint">Újraindítás után magától elindul, amíg szünetelteted.</string>
+    <string name="mode_paused">Mindig be, szüneteltetve</string>
+    <string name="mode_pause">Szüneteltetés</string>
+    <string name="mode_resume">Folytatás</string>
     <string name="export_ready">Kész: %1$s (%2$s)</string>
     <string name="export_empty">Jelölj ki legalább egy bejegyzést.</string>
     <string name="export_cancel">Mégse</string>

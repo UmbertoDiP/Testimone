@@ -147,7 +147,7 @@
       </span>
       <h1 data-i18n="hero.title">Il registro verificabile delle tue chiamate di lavoro</h1>
       <p class="lead" data-i18n="hero.lead">
-        Testimone registra le chiamate di lavoro e le tiene sul telefono, in ordine giorno per giorno. A fine giornata esporti quello che serve: audio, messaggi e un codice che dimostra che i file non sono cambiati dopo la registrazione.
+        Testimone registra le chiamate di lavoro e le tiene sul telefono, in ordine giorno per giorno. Scegli se lavorare a turno o con il servizio sempre attivo, con PIN facoltativo. A fine giornata esporti quello che serve: audio, messaggi e un codice che dimostra che i file non sono cambiati dopo la registrazione.
       </p>
       <div class="actions">
         <a class="btn btn-primary" href="/download/" data-i18n="hero.ctaPrimary">Scarica per Android</a>
@@ -175,7 +175,11 @@
         </li>
         <li>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-          <span data-i18n="trust.pin">PIN per proteggere il turno</span>
+          <span data-i18n="trust.pin">PIN a scelta per proteggere il turno</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>
+          <span data-i18n="trust.mode">Sempre attivo o a turno, con pausa</span>
         </li>
         <li>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
@@ -205,6 +209,11 @@
           <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12a8 8 0 0 1 16 0"/><path d="M4 12v5a2 2 0 0 0 2 2h2v-7H6"/><path d="M20 12v5a2 2 0 0 1-2 2h-2v-7h2"/></svg></div>
           <h3 data-i18n="features.f1Title">Chiamate in entrata e uscita senza interruzioni</h3>
           <p data-i18n="features.f1Body">Puoi usare subito il microfono del telefono oppure collegare Shizuku per registrare lo stream interno della chiamata. Se Shizuku si scollega, la registrazione prosegue senza interrompere il turno.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></div>
+          <h3 data-i18n="features.f7Title">Sempre attivo o a turno, decidi tu</h3>
+          <p data-i18n="features.f7Body">Con il servizio sempre attivo le chiamate in entrata vengono registrate senza aprire un turno e il servizio riparte da solo dopo un riavvio; puoi metterlo in pausa quando vuoi. Se preferisci, lavori a turno come prima.</p>
         </article>
         <article class="card">
           <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.6 9.6 0 0 1-2.6-.4L3 21l1.4-4.6A8.2 8.2 0 0 1 3 11.5 8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/></svg></div>
@@ -245,14 +254,14 @@
           <div class="step">
             <div class="step-num">1</div>
             <div>
-              <h3 data-i18n="how.s1Title">Installa e scegli il PIN</h3>
-              <p data-i18n="how.s1Body">Scarica l'APK firmato, apri Testimone e imposta un PIN di 4-8 cifre protetto dal Keystore Android per avviare e fermare il turno.</p>
+              <h3 data-i18n="how.s1Title">Installa e scegli la modalità</h3>
+              <p data-i18n="how.s1Body">Scarica l'APK firmato e apri Testimone: scegli se lavorare a turno o sempre attivo. Il PIN di 4-8 cifre è facoltativo e, se lo accendi, vale in entrambe le modalità.</p>
             </div>
           </div>
           <div class="step">
             <div class="step-num">2</div>
             <div>
-              <h3 data-i18n="how.s2Title">Avvia il turno e registra</h3>
+              <h3 data-i18n="how.s2Title">Registra le chiamate</h3>
               <p data-i18n="how.s2Body">Scegli i contatti o i gruppi da registrare: l'app lavora anche a schermo spento e raccoglie chiamate, chat WhatsApp, SMS e sessioni dal vivo giorno per giorno.</p>
             </div>
           </div>
@@ -380,7 +389,7 @@
         </details>
         <details class="faq-item">
           <summary data-i18n="faq.items.pin.q">Cosa succede se dimentico il PIN?</summary>
-          <p data-i18n="faq.items.pin.a">Puoi reimpostarlo senza perdere niente: il PIN protegge l'accesso al turno, non cifra i file. Per il cloud fa invece fede il codice di recupero: se lo perdi, nessuno può decifrare i backup online.</p>
+          <p data-i18n="faq.items.pin.a">Puoi reimpostarlo senza perdere niente: il PIN è facoltativo e protegge l'accesso al turno, non cifra i file. Per il cloud fa invece fede il codice di recupero: se lo perdi, nessuno può decifrare i backup online.</p>
         </details>
         <details class="faq-item">
           <summary data-i18n="faq.items.evidence.q">Le registrazioni valgono come prova?</summary>
@@ -396,7 +405,7 @@
         <div>
           <p class="kicker" data-i18n="ctaBand.tag">Gratis, senza account</p>
           <h2 data-i18n="ctaBand.title">Scarica Testimone e registra la prima giornata</h2>
-          <p data-i18n="ctaBand.body">Installi l'APK firmato, imposti il PIN e tieni in ordine chiamate, messaggi ed export verificabili.</p>
+          <p data-i18n="ctaBand.body">Installi l'APK firmato, scegli la modalità e tieni in ordine chiamate, messaggi ed export verificabili.</p>
         </div>
         <div class="cta-actions">
           <a class="btn btn-primary" href="/download/" data-i18n="ctaBand.primary">Scarica per Android</a>

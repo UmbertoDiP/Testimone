@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Η ποιότητα χρειάζεται έλεγχο (%1$s)</string>
     <string name="pin_required_title">PIN βάρδιας</string>
     <string name="pin_required_body">Ανενεργό: η εφαρμογή λειτουργεί χωρίς κωδικό. Ενεργό: χρειάζεται PIN για έναρξη και λήξη βάρδιας.</string>
+    <string name="mode_section_title">Λειτουργία</string>
+    <string name="mode_shift_title">Σε βάρδια</string>
+    <string name="mode_shift_body">Ξεκινάς και σταματάς τη βάρδια με το κουμπί. Οι εισερχόμενες κλήσεις καταγράφονται ούτως ή άλλως.</string>
+    <string name="mode_always_title">Πάντα ενεργό</string>
+    <string name="mode_always_body">Η υπηρεσία μένει στο προσκήνιο και καταγράφει κλήσεις χωρίς να ανοίξει βάρδια. Μπορείς να την παγώσεις όποτε θέλεις.</string>
+    <string name="mode_boot_hint">Επανεκκινεί μόνη της μετά από επανεκκίνηση, μέχρι να την παγώσεις.</string>
+    <string name="mode_paused">Πάντα ενεργό, σε παύση</string>
+    <string name="mode_pause">Παύση</string>
+    <string name="mode_resume">Συνέχεια</string>
     <string name="export_ready">Έτοιμο: %1$s (%2$s)</string>
     <string name="export_empty">Διάλεξε τουλάχιστον μία καταχώριση.</string>
     <string name="export_cancel">Ακύρωση</string>

@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Kwaliteit controleren (%1$s)</string>
     <string name="pin_required_title">PIN van de dienst</string>
     <string name="pin_required_body">Uit: de app werkt zonder code. Aan: een PIN is nodig om de dienst te starten en te stoppen.</string>
+    <string name="mode_section_title">Modus</string>
+    <string name="mode_shift_title">Per dienst</string>
+    <string name="mode_shift_body">Je start en stopt de dienst met de knop. Inkomende gesprekken worden toch opgenomen.</string>
+    <string name="mode_always_title">Altijd aan</string>
+    <string name="mode_always_body">De dienst blijft op de voorgrond en neemt gesprekken op zonder een dienst te starten. Je kunt hem pauzeren wanneer je wilt.</string>
+    <string name="mode_boot_hint">Start na een herstart vanzelf opnieuw, tot je hem pauzeert.</string>
+    <string name="mode_paused">Altijd aan, gepauzeerd</string>
+    <string name="mode_pause">Pauzeren</string>
+    <string name="mode_resume">Hervatten</string>
     <string name="export_ready">Klaar: %1$s (%2$s)</string>
     <string name="export_empty">Selecteer minstens één vermelding.</string>
     <string name="export_cancel">Annuleren</string>

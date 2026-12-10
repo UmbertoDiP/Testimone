@@ -622,6 +622,9 @@ class RecordingCoordinator(
             liveStartedAtEpochMs = live.startedAtEpochMs,
             liveTitle = live.title,
             liveParts = live.parts,
+            mode = settings.mode().key,
+            alwaysOnActive = ShiftModePolicy.serviceShouldRun(settings.mode(), settings.alwaysOnPaused()),
+            alwaysOnPaused = settings.alwaysOnPaused(),
         )
     }
 

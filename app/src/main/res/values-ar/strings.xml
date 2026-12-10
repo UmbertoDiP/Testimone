@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">الجودة تحتاج مراجعة (%1$s)</string>
     <string name="pin_required_title">رمز PIN للوردية</string>
     <string name="pin_required_body">مطفأ: يعمل التطبيق بدون رموز. مشتعل: يلزم رمز PIN لبدء وإيقاف الوردية.</string>
+    <string name="mode_section_title">الوضع</string>
+    <string name="mode_shift_title">بالوردية</string>
+    <string name="mode_shift_body">تبدأ الوردية وتنهيها بالزر. المكالمات الواردة تُسجَّل على أي حال.</string>
+    <string name="mode_always_title">دائم التشغيل</string>
+    <string name="mode_always_body">تبقى الخدمة في المقدمة وتسجّل المكالمات دون فتح وردية. يمكنك إيقافها مؤقتًا وقتما تشاء.</string>
+    <string name="mode_boot_hint">تعود للعمل تلقائيًا بعد إعادة التشغيل حتى توقفها مؤقتًا.</string>
+    <string name="mode_paused">دائم التشغيل، موقوف مؤقتًا</string>
+    <string name="mode_pause">إيقاف مؤقت</string>
+    <string name="mode_resume">متابعة</string>
     <string name="export_ready">جاهز: %1$s (%2$s)</string>
     <string name="export_empty">حدّد مدخلًا واحدًا على الأقل.</string>
     <string name="export_cancel">إلغاء</string>

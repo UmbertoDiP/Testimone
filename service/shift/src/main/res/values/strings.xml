@@ -7,8 +7,10 @@
     <string name="shift_channel_name">Turno attivo</string>
     <string name="shift_channel_description">Notifica persistente del turno lavorativo</string>
     <string name="shift_notification_title">Turno in corso</string>
+    <string name="shift_mode_always">Sempre attivo</string>
     <string name="shift_notification_idle">In attesa di chiamate</string>
     <string name="shift_action_stop">Termina turno</string>
+    <string name="shift_action_pause">Metti in pausa</string>
     <string name="shift_action_ambient">Ambientale</string>
     <string name="shift_action_stop_recording">Ferma</string>
 </resources>

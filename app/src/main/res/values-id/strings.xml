@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Kualitas perlu diperiksa (%1$s)</string>
     <string name="pin_required_title">PIN shift</string>
     <string name="pin_required_body">Mati: aplikasi berjalan tanpa kode. Nyala: PIN diperlukan untuk memulai dan menghentikan shift.</string>
+    <string name="mode_section_title">Mode</string>
+    <string name="mode_shift_title">Per shift</string>
+    <string name="mode_shift_body">Kamu memulai dan menghentikan shift dengan tombol. Panggilan masuk tetap direkam.</string>
+    <string name="mode_always_title">Selalu aktif</string>
+    <string name="mode_always_body">Layanan tetap di latar depan dan merekam panggilan tanpa membuka shift. Kamu bisa menjedanya kapan saja.</string>
+    <string name="mode_boot_hint">Mulai sendiri setelah ponsel dinyalakan ulang, sampai kamu menjedanya.</string>
+    <string name="mode_paused">Selalu aktif, dijeda</string>
+    <string name="mode_pause">Jeda</string>
+    <string name="mode_resume">Lanjutkan</string>
     <string name="export_ready">Siap: %1$s (%2$s)</string>
     <string name="export_empty">Pilih setidaknya satu entri.</string>
     <string name="export_cancel">Batal</string>

@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Kvalita vyžaduje kontrolu (%1$s)</string>
     <string name="pin_required_title">PIN směny</string>
     <string name="pin_required_body">Vypnuto: aplikace funguje bez kódu. Zapnuto: PIN je potřeba ke spuštění a zastavení směny.</string>
+    <string name="mode_section_title">Režim</string>
+    <string name="mode_shift_title">Na směně</string>
+    <string name="mode_shift_body">Směnu spustíš a ukončíš tlačítkem. Příchozí hovory se nahrávají i tak.</string>
+    <string name="mode_always_title">Vždy zapnuto</string>
+    <string name="mode_always_body">Služba zůstává v popředí a nahrává hovory, aniž by otevírala směnu. Můžeš ji kdykoli pozastavit.</string>
+    <string name="mode_boot_hint">Po restartu se spustí sama, dokud ji nepozastavíš.</string>
+    <string name="mode_paused">Vždy zapnuto, pozastaveno</string>
+    <string name="mode_pause">Pozastavit</string>
+    <string name="mode_resume">Pokračovat</string>
     <string name="export_ready">Hotovo: %1$s (%2$s)</string>
     <string name="export_empty">Vyberte alespoň jeden záznam.</string>
     <string name="export_cancel">Zrušit</string>

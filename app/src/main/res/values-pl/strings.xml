@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Jakość do sprawdzenia (%1$s)</string>
     <string name="pin_required_title">PIN zmiany</string>
     <string name="pin_required_body">Wyłączone: aplikacja działa bez kodu. Włączone: PIN jest potrzebny do rozpoczęcia i zakończenia zmiany.</string>
+    <string name="mode_section_title">Tryb</string>
+    <string name="mode_shift_title">Na zmianie</string>
+    <string name="mode_shift_body">Uruchamiasz i kończysz zmianę przyciskiem. Połączenia przychodzące i tak są nagrywane.</string>
+    <string name="mode_always_title">Zawsze włączone</string>
+    <string name="mode_always_body">Usługa pozostaje na pierwszym planie i nagrywa połączenia bez otwierania zmiany. Możesz ją wstrzymać, kiedy chcesz.</string>
+    <string name="mode_boot_hint">Po restarcie uruchamia się sama, dopóki jej nie wstrzymasz.</string>
+    <string name="mode_paused">Zawsze włączone, wstrzymane</string>
+    <string name="mode_pause">Wstrzymaj</string>
+    <string name="mode_resume">Wznów</string>
     <string name="export_ready">Gotowe: %1$s (%2$s)</string>
     <string name="export_empty">Wybierz co najmniej jeden wpis.</string>
     <string name="export_cancel">Anuluj</string>

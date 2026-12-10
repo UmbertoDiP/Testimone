@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Kvalitāte jāpārbauda (%1$s)</string>
     <string name="pin_required_title">Maiņas PIN</string>
     <string name="pin_required_body">Izslēgts: lietotne darbojas bez koda. Ieslēgts: lai sāktu un beigtu maiņu, nepieciešams PIN.</string>
+    <string name="mode_section_title">Režīms</string>
+    <string name="mode_shift_title">Maiņā</string>
+    <string name="mode_shift_body">Jūs sākat un beidzat maiņu ar pogu. Ienākošie zvani tiek ierakstīti jebkurā gadījumā.</string>
+    <string name="mode_always_title">Vienmēr ieslēgts</string>
+    <string name="mode_always_body">Pakalpojums paliek priekšplānā un ieraksta zvanus, neatverot maiņu. Varat to apturēt jebkurā laikā.</string>
+    <string name="mode_boot_hint">Pēc pārstartēšanas tas sākas pats, līdz jūs to apturat.</string>
+    <string name="mode_paused">Vienmēr ieslēgts, apturēts</string>
+    <string name="mode_pause">Apturēt</string>
+    <string name="mode_resume">Atsākt</string>
     <string name="export_ready">Gatavs: %1$s (%2$s)</string>
     <string name="export_empty">Atlasīt vismaz vienu ierakstu.</string>
     <string name="export_cancel">Atcelt</string>

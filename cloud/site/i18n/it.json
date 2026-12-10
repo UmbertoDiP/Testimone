@@ -41,7 +41,7 @@
   "hero": {
     "badge": "Gratis e open source su Android 12+",
     "title": "Il registro verificabile delle tue chiamate di lavoro",
-    "lead": "Testimone registra le chiamate di lavoro e le tiene sul telefono, in ordine giorno per giorno. A fine giornata esporti quello che serve: audio, messaggi e un codice che dimostra che i file non sono cambiati dopo la registrazione.",
+    "lead": "Testimone registra le chiamate di lavoro e le tiene sul telefono, in ordine giorno per giorno. Scegli se lavorare a turno o con il servizio sempre attivo, con PIN facoltativo. A fine giornata esporti quello che serve: audio, messaggi e un codice che dimostra che i file non sono cambiati dopo la registrazione.",
     "ctaPrimary": "Scarica per Android",
     "ctaSecondary": "Guarda come funziona",
     "micro": "APK firmato, nessun account. La copia cifrata nel cloud e' facoltativa: se non la attivi, l'app non contatta nessun server.",
@@ -50,7 +50,8 @@
   "trust": {
     "screenOff": "Registra anche a schermo spento",
     "sha256": "Codice di verifica SHA-256 per file",
-    "pin": "PIN per proteggere il turno",
+    "pin": "PIN a scelta per proteggere il turno",
+    "mode": "Sempre attivo o a turno, con pausa",
     "export": "Esporta in ZIP, CSV e JSON",
     "messages": "WhatsApp e SMS nella stessa giornata",
     "live": "Registrazioni dal vivo"
@@ -70,15 +71,17 @@
     "f5Title": "Registratore dal vivo a schermo spento",
     "f5Body": "Avvia una sessione libera per riunioni o colloqui dal vivo con segmentazione periodica contro le interruzioni improvvise.",
     "f6Title": "Controllo di integrita' nel tempo",
-    "f6Body": "Conserva lo storico anno per anno senza cancellazioni automatiche e verifica in qualsiasi momento che ogni file corrisponda ancora al suo SHA-256."
+    "f6Body": "Conserva lo storico anno per anno senza cancellazioni automatiche e verifica in qualsiasi momento che ogni file corrisponda ancora al suo SHA-256.",
+    "f7Title": "Sempre attivo o a turno, decidi tu",
+    "f7Body": "Con il servizio sempre attivo le chiamate in entrata vengono registrate senza aprire un turno e il servizio riparte da solo dopo un riavvio; puoi metterlo in pausa quando vuoi. Se preferisci, lavori a turno come prima."
   },
   "how": {
     "kicker": "Come funziona",
     "title": "Come si usa, in tre passi",
     "lead": "Nessuna registrazione obbligatoria: installi l'app sul telefono Android e inizi subito; il cloud e' opzionale.",
-    "s1Title": "Installa e scegli il PIN",
-    "s1Body": "Scarica l'APK firmato, apri Testimone e imposta un PIN di 4-8 cifre protetto dal Keystore Android per avviare e fermare il turno.",
-    "s2Title": "Avvia il turno e registra",
+    "s1Title": "Installa e scegli la modalità",
+    "s1Body": "Scarica l'APK firmato e apri Testimone: scegli se lavorare a turno o sempre attivo. Il PIN di 4-8 cifre è facoltativo e, se lo accendi, vale in entrambe le modalità.",
+    "s2Title": "Registra le chiamate",
     "s2Body": "Scegli i contatti o i gruppi da registrare: l'app lavora anche a schermo spento e raccoglie chiamate, chat WhatsApp, SMS e sessioni dal vivo giorno per giorno.",
     "s3Title": "Esporta l'archivio verificabile",
     "s3Body": "Dal calendario seleziona un giorno, una settimana, un mese o un intervallo e genera uno ZIP completo di audio, CSV, JSON e impronte SHA-256.",
@@ -188,7 +191,7 @@
       },
       "pin": {
         "q": "Cosa succede se dimentico il PIN?",
-        "a": "Puoi reimpostarlo senza perdere niente: il PIN protegge l'accesso al turno, non cifra i file. Per il cloud fa invece fede il codice di recupero: se lo perdi, nessuno può decifrare i backup online."
+        "a": "Puoi reimpostarlo senza perdere niente: il PIN è facoltativo e protegge l'accesso al turno, non cifra i file. Per il cloud fa invece fede il codice di recupero: se lo perdi, nessuno può decifrare i backup online."
       },
       "evidence": {
         "q": "Le registrazioni valgono come prova?",
@@ -199,7 +202,7 @@
   "ctaBand": {
     "tag": "Gratis, senza account",
     "title": "Scarica Testimone e registra la prima giornata",
-    "body": "Installi l'APK firmato, imposti il PIN e tieni in ordine chiamate, messaggi ed export verificabili.",
+    "body": "Installi l'APK firmato, scegli la modalità e tieni in ordine chiamate, messaggi ed export verificabili.",
     "primary": "Scarica per Android",
     "secondary": "Vedi le release"
   },

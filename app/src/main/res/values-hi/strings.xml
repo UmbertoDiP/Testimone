@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">गुणवत्ता जाँचें (%1$s)</string>
     <string name="pin_required_title">शिफ्ट पिन</string>
     <string name="pin_required_body">बंद: ऐप बिना कोड काम करता है। चालू: शिफ्ट शुरू और बंद करने के लिए पिन चाहिए।</string>
+    <string name="mode_section_title">मोड</string>
+    <string name="mode_shift_title">शिफ्ट में</string>
+    <string name="mode_shift_body">बटन से शिफ्ट शुरू और बंद करते हैं। आने वाली कॉल फिर भी रिकॉर्ड होती हैं।</string>
+    <string name="mode_always_title">हमेशा चालू</string>
+    <string name="mode_always_body">सेवा फ़ोरग्राउंड में रहती है और शिफ्ट खोले बिना कॉल रिकॉर्ड करती है। आप इसे कभी भी रोक सकते हैं।</string>
+    <string name="mode_boot_hint">फ़ोन रीस्टार्ट होने पर यह अपने आप फिर शुरू हो जाती है, जब तक आप इसे रोक न दें।</string>
+    <string name="mode_paused">हमेशा चालू, रुका हुआ</string>
+    <string name="mode_pause">रोकें</string>
+    <string name="mode_resume">जारी रखें</string>
     <string name="export_ready">तैयार: %1$s (%2$s)</string>
     <string name="export_empty">कम से कम एक प्रविष्टि चुनें।</string>
     <string name="export_cancel">रद्द करें</string>

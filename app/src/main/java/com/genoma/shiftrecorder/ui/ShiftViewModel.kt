@@ -45,6 +45,7 @@ import com.genoma.shiftrecorder.engine.audio.shizuku.ShizukuGuide
 import com.genoma.shiftrecorder.importer.SmsImporter
 import com.genoma.shiftrecorder.service.shift.ContactEntry
 import com.genoma.shiftrecorder.service.shift.ShiftForegroundService
+import com.genoma.shiftrecorder.service.shift.ShiftMode
 import com.genoma.shiftrecorder.service.shift.ShiftRuntime
 import com.genoma.shiftrecorder.service.shift.ShiftState
 import kotlinx.coroutines.flow.Flow
@@ -773,7 +774,10 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
 
     fun lock() {
         val snapshot = runtime.coordinator.state.value
-        if (snapshot.shiftRunning || snapshot.engineActive) {
+        // In "sempre attivo" bloccare l'interfaccia non deve spegnere il servizio ne' una cattura.
+        if (ShiftMode.fromKey(snapshot.mode) == ShiftMode.SHIFT &&
+            (snapshot.shiftRunning || snapshot.engineActive)
+        ) {
             ShiftForegroundService.stop(appContext)
         }
         runtime.pinGate.lock()
@@ -781,9 +785,49 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
         lockAppNow()
     }
 
-    fun startShift() = ShiftForegroundService.start(appContext)
+    fun startShift() {
+        if (ShiftMode.fromKey(state.value.mode) == ShiftMode.ALWAYS_ON) {
+            resumeAlwaysOn()
+        } else {
+            ShiftForegroundService.start(appContext)
+        }
+    }
 
-    fun stopShift() = ShiftForegroundService.stop(appContext)
+    fun stopShift() {
+        if (ShiftMode.fromKey(state.value.mode) == ShiftMode.ALWAYS_ON) {
+            pauseAlwaysOn()
+        } else {
+            ShiftForegroundService.stop(appContext)
+        }
+    }
+
+    /**
+     * Cambio modalita' persistente. Attivare "sempre attivo" accende subito il servizio
+     * (niente passaggio in piu'); tornare "a turno" mette in pausa il servizio e lascia
+     * il turno manuale com'era: il vault e le registrazioni non vengono toccati.
+     */
+    fun setMode(mode: ShiftMode) {
+        runtime.settings.setMode(mode)
+        when (mode) {
+            ShiftMode.ALWAYS_ON -> ShiftForegroundService.startAlwaysOn(appContext)
+            // Uscire da "sempre attivo" ferma il servizio; il turno resta manuale, il vault intatto.
+            ShiftMode.SHIFT -> ShiftForegroundService.stop(appContext)
+        }
+        runtime.coordinator.refresh()
+        _message.value = null
+    }
+
+    fun pauseAlwaysOn() {
+        runtime.settings.setAlwaysOnPaused(true)
+        ShiftForegroundService.pauseAlwaysOn(appContext)
+        runtime.coordinator.refresh()
+    }
+
+    fun resumeAlwaysOn() {
+        runtime.settings.setAlwaysOnPaused(false)
+        ShiftForegroundService.startAlwaysOn(appContext)
+        runtime.coordinator.refresh()
+    }
 
     fun ambient() = ShiftForegroundService.ambient(appContext)
 

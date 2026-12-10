@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Qualität prüfen (%1$s)</string>
     <string name="pin_required_title">PIN der Schicht</string>
     <string name="pin_required_body">Aus: die App läuft ohne Code. An: zum Starten und Beenden der Schicht ist ein PIN nötig.</string>
+    <string name="mode_section_title">Modus</string>
+    <string name="mode_shift_title">Im Dienst</string>
+    <string name="mode_shift_body">Du startest und beendest die Schicht mit der Taste. Eingehende Anrufe werden trotzdem aufgezeichnet.</string>
+    <string name="mode_always_title">Immer aktiv</string>
+    <string name="mode_always_body">Der Dienst bleibt im Vordergrund und zeichnet Anrufe auf, ohne eine Schicht zu starten. Du kannst ihn jederzeit pausieren.</string>
+    <string name="mode_boot_hint">Startet nach einem Neustart von selbst neu, bis du ihn pausierst.</string>
+    <string name="mode_paused">Immer aktiv, pausiert</string>
+    <string name="mode_pause">Pausieren</string>
+    <string name="mode_resume">Fortsetzen</string>
     <string name="export_ready">Fertig: %1$s (%2$s)</string>
     <string name="export_empty">Wähle mindestens einen Eintrag aus.</string>
     <string name="export_cancel">Abbrechen</string>

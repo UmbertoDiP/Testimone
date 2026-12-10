@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Check the recording (%1$s)</string>
     <string name="pin_required_title">Shift PIN</string>
     <string name="pin_required_body">Off: the app works without codes. On: a PIN is required to start and stop the shift.</string>
+    <string name="mode_section_title">Mode</string>
+    <string name="mode_shift_title">On shift</string>
+    <string name="mode_shift_body">You start and stop the shift with the button. Incoming calls are recorded anyway.</string>
+    <string name="mode_always_title">Always on</string>
+    <string name="mode_always_body">The service stays in the foreground and records calls without starting a shift. You can pause it whenever you want.</string>
+    <string name="mode_boot_hint">It restarts by itself after a reboot until you pause it.</string>
+    <string name="mode_paused">Always on, paused</string>
+    <string name="mode_pause">Pause</string>
+    <string name="mode_resume">Resume</string>
     <string name="export_ready">Ready: %1$s (%2$s)</string>
     <string name="export_empty">Select at least one entry.</string>
     <string name="export_cancel">Cancel</string>

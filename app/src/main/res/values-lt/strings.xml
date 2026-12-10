@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Kokybę reikia patikrinti (%1$s)</string>
     <string name="pin_required_title">Pamainos PIN</string>
     <string name="pin_required_body">Išjungta: programa veikia be kodo. Įjungta: norint pradėti ir baigti pamainą reikia PIN.</string>
+    <string name="mode_section_title">Režimas</string>
+    <string name="mode_shift_title">Pamainoje</string>
+    <string name="mode_shift_body">Pamainą pradedate ir baigiate mygtuku. Įeinančius skambučius vis tiek įrašo.</string>
+    <string name="mode_always_title">Visada įjungta</string>
+    <string name="mode_always_body">Paslauga lieka priekiniame plane ir įrašo skambučius neatidariusi pamainos. Galite pristabdyti bet kada.</string>
+    <string name="mode_boot_hint">Po perkrovimo vėl paleidžiama pati, kol jos nesustabdysite.</string>
+    <string name="mode_paused">Visada įjungta, pristabdyta</string>
+    <string name="mode_pause">Pristabdyti</string>
+    <string name="mode_resume">Tęsti</string>
     <string name="export_ready">Paruošta: %1$s (%2$s)</string>
     <string name="export_empty">Pasirink bent vieną įrašą.</string>
     <string name="export_cancel">Atšaukti</string>

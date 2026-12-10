@@ -25,4 +25,9 @@ data class ShiftState(
     val liveStartedAtEpochMs: Long? = null,
     val liveTitle: String? = null,
     val liveParts: Int = 0,
+    /** "SHIFT" (turno a mano) oppure "ALWAYS_ON" (servizio sempre acceso). */
+    val mode: String = "SHIFT",
+    /** Vero solo in "sempre attivo" e fuori pausa: il servizio in primo piano deve restare acceso. */
+    val alwaysOnActive: Boolean = false,
+    val alwaysOnPaused: Boolean = false,
 )

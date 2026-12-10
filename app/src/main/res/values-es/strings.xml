@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Calidad por revisar (%1$s)</string>
     <string name="pin_required_title">PIN del turno</string>
     <string name="pin_required_body">Apagado: la app funciona sin códigos. Encendido: hace falta un PIN para iniciar y detener el turno.</string>
+    <string name="mode_section_title">Modo</string>
+    <string name="mode_shift_title">Por turno</string>
+    <string name="mode_shift_body">Inicias y detienes el turno con el botón. Las llamadas entrantes se registran igual.</string>
+    <string name="mode_always_title">Siempre activo</string>
+    <string name="mode_always_body">El servicio permanece en primer plano y registra las llamadas sin abrir un turno. Puedes pausarlo cuando quieras.</string>
+    <string name="mode_boot_hint">Se reinicia solo tras reiniciar el teléfono, hasta que lo pongas en pausa.</string>
+    <string name="mode_paused">Siempre activo, en pausa</string>
+    <string name="mode_pause">Pausar</string>
+    <string name="mode_resume">Reanudar</string>
     <string name="export_ready">Listo: %1$s (%2$s)</string>
     <string name="export_empty">Selecciona al menos una entrada.</string>
     <string name="export_cancel">Cancelar</string>

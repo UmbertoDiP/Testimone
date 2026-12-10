@@ -84,6 +84,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.genoma.shiftrecorder.R
 import com.genoma.shiftrecorder.data.vault.RecordingEntity
 import com.genoma.shiftrecorder.data.vault.RecordingPolicy
+import com.genoma.shiftrecorder.service.shift.ShiftMode
 import com.genoma.shiftrecorder.service.shift.ShiftState
 import java.io.File
 
@@ -447,6 +448,7 @@ private fun ShiftRootContent(
             }
 
             else -> {
+                item { ModeCard(state, viewModel) }
                 item { ShiftCard(state, viewModel) }
                 // Dopo i comandi vitali: l'avviso non deve mai spingere PIN e turno fuori schermo.
                 item { CompletenessBanner(completeness) { screen = "complete" } }
@@ -554,15 +556,17 @@ private fun Header(state: ShiftState) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusDot(active = state.shiftRunning)
+            StatusDot(active = state.shiftRunning || state.alwaysOnActive)
             Spacer(Modifier.width(8.dp))
             Text(
-                text = if (state.shiftRunning) {
-                    stringResource(R.string.shift_running)
-                } else {
-                    stringResource(R.string.shift_idle)
+                text = when {
+                    state.alwaysOnActive -> stringResource(R.string.mode_always_title)
+                    state.alwaysOnPaused -> stringResource(R.string.mode_paused)
+                    state.shiftRunning -> stringResource(R.string.shift_running)
+                    else -> stringResource(R.string.shift_idle)
                 },
                 style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.testTag("shift_status_label"),
             )
         }
     }
@@ -654,7 +658,48 @@ private fun PinUnlockCard(onUnlock: (String) -> Boolean) {
 }
 
 @Composable
+private fun ModeCard(state: ShiftState, viewModel: ShiftViewModel) {
+    val alwaysOn = state.mode == ShiftMode.ALWAYS_ON.key
+    SectionCard(title = stringResource(R.string.mode_section_title)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = !alwaysOn,
+                onClick = { if (alwaysOn) viewModel.setMode(ShiftMode.SHIFT) },
+                label = { Text(stringResource(R.string.mode_shift_title), maxLines = 1) },
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("mode_shift"),
+            )
+            FilterChip(
+                selected = alwaysOn,
+                onClick = { if (!alwaysOn) viewModel.setMode(ShiftMode.ALWAYS_ON) },
+                label = { Text(stringResource(R.string.mode_always_title), maxLines = 1) },
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("mode_always_on"),
+            )
+        }
+        Text(
+            text = stringResource(
+                if (alwaysOn) R.string.mode_always_body else R.string.mode_shift_body,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("mode_body"),
+        )
+        if (alwaysOn) {
+            Text(
+                text = stringResource(R.string.mode_boot_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
 private fun ShiftCard(state: ShiftState, viewModel: ShiftViewModel) {
+    val alwaysOn = state.mode == ShiftMode.ALWAYS_ON.key
     SectionCard(title = stringResource(R.string.shift_section_title)) {
         Text(
             text = "Motore: ${state.engineKind ?: "in attesa"} · SIM: ${state.simPhase} · VoIP: " +
@@ -663,24 +708,51 @@ private fun ShiftCard(state: ShiftState, viewModel: ShiftViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Button(
-            onClick = {
-                if (state.shiftRunning) viewModel.stopShift() else viewModel.startShift()
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(
-                imageVector = if (state.shiftRunning) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
-                contentDescription = null,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                if (state.shiftRunning) {
-                    stringResource(R.string.shift_stop)
-                } else {
-                    stringResource(R.string.shift_start)
+        // In "sempre attivo" non c'e' un turno da aprire: si mette in pausa o si riprende.
+        when {
+            alwaysOn && state.alwaysOnPaused -> Button(
+                onClick = viewModel::resumeAlwaysOn,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("mode_resume"),
+            ) {
+                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.mode_resume))
+            }
+
+            alwaysOn -> OutlinedButton(
+                onClick = viewModel::pauseAlwaysOn,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("mode_pause"),
+            ) {
+                Icon(Icons.Rounded.Stop, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.mode_pause))
+            }
+
+            else -> Button(
+                onClick = {
+                    if (state.shiftRunning) viewModel.stopShift() else viewModel.startShift()
                 },
-            )
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("shift_toggle"),
+            ) {
+                Icon(
+                    imageVector = if (state.shiftRunning) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (state.shiftRunning) {
+                        stringResource(R.string.shift_stop)
+                    } else {
+                        stringResource(R.string.shift_start)
+                    },
+                )
+            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

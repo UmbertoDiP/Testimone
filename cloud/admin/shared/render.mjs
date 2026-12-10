@@ -1900,10 +1900,16 @@ export function bodyGeneric(d, ctx = {}) {
   // Il renderer resta generico: senza etichette mostra la chiave, con le etichette mostra l'italiano.
   const labels = (ctx && ctx.def && ctx.def.labels) || {};
   const labelFor = (key) => (labels && labels[key]) || key;
+  // Valori con un nome leggibile (es. SHIFT -> "a turno"): mappa dichiarata nella sezione.
+  const values = (ctx && ctx.def && ctx.def.values) || {};
+  const valueFor = (key, value) => {
+    const map = values[key];
+    return (map && map[value] != null) ? map[value] : value;
+  };
   if (d == null) return '<div class="muted">nessun dato</div>';
   if (typeof d !== 'object') return `<div class="kv"><span>valore <b>${esc(d)}</b></span></div>`;
   const scalars = Object.entries(d).filter(([, v]) => v == null || typeof v !== 'object');
-  const chips = scalars.map(([k, v]) => `<span>${esc(labelFor(k))} <b>${esc(v == null ? 'n/d' : v)}</b></span>`).join('');
+  const chips = scalars.map(([k, v]) => `<span>${esc(labelFor(k))} <b>${esc(v == null ? 'n/d' : valueFor(k, v))}</b></span>`).join('');
   let html = chips ? `<div class="kv">${chips}</div>` : '';
   const arrObj = Object.entries(d).find(([, v]) => Array.isArray(v) && v.length && v[0] && typeof v[0] === 'object');
   if (arrObj) {

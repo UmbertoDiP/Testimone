@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Calitate de verificat (%1$s)</string>
     <string name="pin_required_title">PIN pentru tură</string>
     <string name="pin_required_body">Oprit: aplicația funcționează fără cod. Pornit: este nevoie de PIN pentru a începe și opri tura.</string>
+    <string name="mode_section_title">Mod</string>
+    <string name="mode_shift_title">În tură</string>
+    <string name="mode_shift_body">Pornești și oprești tura cu butonul. Apelurile primite se înregistrează oricum.</string>
+    <string name="mode_always_title">Mereu activ</string>
+    <string name="mode_always_body">Serviciul rămâne în prim-plan și înregistrează apeluri fără a deschide o tură. Îl poți pune pe pauză când vrei.</string>
+    <string name="mode_boot_hint">Repornește singur după o repornire, până îl pui pe pauză.</string>
+    <string name="mode_paused">Mereu activ, pe pauză</string>
+    <string name="mode_pause">Pauză</string>
+    <string name="mode_resume">Reia</string>
     <string name="export_ready">Gata: %1$s (%2$s)</string>
     <string name="export_empty">Selectează cel puțin o intrare.</string>
     <string name="export_cancel">Anulează</string>

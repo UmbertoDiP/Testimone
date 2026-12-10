@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Kalite kontrol edilmeli (%1$s)</string>
     <string name="pin_required_title">Vardiya PIN</string>
     <string name="pin_required_body">Kapalı: uygulama kod olmadan çalışır. Açık: vardiyayı başlatmak ve durdurmak için PIN gerekir.</string>
+    <string name="mode_section_title">Mod</string>
+    <string name="mode_shift_title">Vardiyada</string>
+    <string name="mode_shift_body">Vardiyayı düğmeyle başlatıp durdurursun. Gelen aramalar yine de kaydedilir.</string>
+    <string name="mode_always_title">Her zaman açık</string>
+    <string name="mode_always_body">Hizmet ön planda kalır ve vardiya açmadan aramaları kaydeder. İstediğin zaman duraklatabilirsin.</string>
+    <string name="mode_boot_hint">Yeniden başlatmadan sonra sen duraklatana kadar kendiliğinden başlar.</string>
+    <string name="mode_paused">Her zaman açık, duraklatıldı</string>
+    <string name="mode_pause">Duraklat</string>
+    <string name="mode_resume">Devam et</string>
     <string name="export_ready">Hazır: %1$s (%2$s)</string>
     <string name="export_empty">En az bir kayıt seç.</string>
     <string name="export_cancel">İptal</string>

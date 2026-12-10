@@ -113,6 +113,15 @@
     <string name="recording_quality_warning">Kvalitetu treba provjeriti (%1$s)</string>
     <string name="pin_required_title">PIN smjene</string>
     <string name="pin_required_body">Isključeno: aplikacija radi bez koda. Uključeno: PIN je potreban za početak i kraj smjene.</string>
+    <string name="mode_section_title">Način</string>
+    <string name="mode_shift_title">U smjeni</string>
+    <string name="mode_shift_body">Smjenu pokrećeš i zaustavljaš gumbom. Dolazni pozivi se snimaju svejedno.</string>
+    <string name="mode_always_title">Uvijek uključeno</string>
+    <string name="mode_always_body">Usluga ostaje u prvom planu i snima pozive bez otvaranja smjene. Možeš je pauzirati kad god želiš.</string>
+    <string name="mode_boot_hint">Nakon ponovnog pokretanja sama se pokreće dok je ne pauziraš.</string>
+    <string name="mode_paused">Uvijek uključeno, pauzirano</string>
+    <string name="mode_pause">Pauziraj</string>
+    <string name="mode_resume">Nastavi</string>
     <string name="export_ready">Spremno: %1$s (%2$s)</string>
     <string name="export_empty">Odaberi barem jedan unos.</string>
     <string name="export_cancel">Odustani</string>

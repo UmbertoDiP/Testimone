@@ -50,7 +50,8 @@ class ShiftPinGate(context: Context) {
     fun isActive(): Boolean = isRequired() && isConfigured()
 
     /** Sbloccato quando il PIN non serve: nessun altro controllo deve fermare il turno. */
-    fun isOpen(nowMs: Long = System.currentTimeMillis()): Boolean = !isActive() || isUnlocked(nowMs)
+    fun isOpen(nowMs: Long = System.currentTimeMillis()): Boolean =
+        ShiftModePolicy.pinAllowsStart(isActive(), isUnlocked(nowMs))
 
     fun configure(pin: String): Boolean {
         if (!PIN_PATTERN.matches(pin)) return false

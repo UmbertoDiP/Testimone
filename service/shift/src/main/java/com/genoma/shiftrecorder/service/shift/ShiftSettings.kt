@@ -16,6 +16,8 @@ class ShiftSettings(context: Context) {
         private const val KEY_LAST_IMPORT = "last_auto_import_at"
         private const val KEY_GUIDE_SEEN = "guide_seen"
         private const val KEY_THEME = "app_theme"
+        private const val KEY_MODE = "shift_mode"
+        private const val KEY_ALWAYS_PAUSED = "always_on_paused"
     }
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -49,5 +51,25 @@ class ShiftSettings(context: Context) {
 
     fun setThemeMode(mode: String) {
         prefs.edit().putString(KEY_THEME, mode).apply()
+    }
+
+    /** Default "a turno": il servizio non parte da solo al primo avvio. */
+    fun mode(): ShiftMode = ShiftMode.fromKey(prefs.getString(KEY_MODE, null))
+
+    /**
+     * Uscire da "sempre attivo" cancella la pausa: la pausa vive solo dentro quella modalita',
+     * altrimenti al rientro il servizio ripartirebbe spento senza che l'utente lo sappia.
+     */
+    fun setMode(mode: ShiftMode) {
+        prefs.edit()
+            .putString(KEY_MODE, mode.key)
+            .putBoolean(KEY_ALWAYS_PAUSED, false)
+            .apply()
+    }
+
+    fun alwaysOnPaused(): Boolean = prefs.getBoolean(KEY_ALWAYS_PAUSED, false)
+
+    fun setAlwaysOnPaused(paused: Boolean) {
+        prefs.edit().putBoolean(KEY_ALWAYS_PAUSED, paused).apply()
     }
 }
