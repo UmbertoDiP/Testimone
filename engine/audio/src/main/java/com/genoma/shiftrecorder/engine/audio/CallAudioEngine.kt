@@ -107,6 +107,20 @@ interface CallAudioEngine {
     /** Ferma la cattura e restituisce l'esito (null se non c'era nulla in corso). */
     suspend fun stop(interrupted: Boolean = false): CaptureOutcome?
 
+    /**
+     * Ferma la cattura lasciando il file in chiaro.
+     *
+     * Serve quando il microfono deve tornare libero SUBITO (chiamata in arrivo durante una
+     * registrazione ambientale): la chiusura crittografica e l'hash si fanno dopo con [finalize].
+     * Misurato il 2026-12-10: chiudere un segmento da 19,5 MB occupava il lock per 40 secondi e
+     * la chiamata in arrivo veniva rifiutata. Il default coincide con [stop] per i motori che
+     * non hanno lavoro lento da rimandare.
+     */
+    suspend fun stopUnfinalized(interrupted: Boolean = false): CaptureOutcome? = stop(interrupted)
+
+    /** Chiude il file (cifratura at-rest). Idempotente: un file gia' cifrato resta com'e'. */
+    suspend fun finalize(outcome: CaptureOutcome): CaptureOutcome = outcome
+
     /** Notifica la perdita del motore durante un turno (binder morto, permesso revocato, ...). */
     fun setInterruptionListener(listener: ((String) -> Unit)?)
 }

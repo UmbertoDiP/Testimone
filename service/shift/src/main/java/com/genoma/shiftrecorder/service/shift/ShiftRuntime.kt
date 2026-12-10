@@ -1,10 +1,14 @@
 package com.genoma.shiftrecorder.service.shift
 
 import android.content.Context
+import com.genoma.shiftrecorder.data.vault.OrphanRecordings
+import com.genoma.shiftrecorder.data.vault.RecordingDraft
 import com.genoma.shiftrecorder.data.vault.RecordingTargetRepository
 import com.genoma.shiftrecorder.data.vault.VaultDatabase
 import com.genoma.shiftrecorder.data.vault.VaultRepository
 import com.genoma.shiftrecorder.data.vault.groups.GroupRepository
+import com.genoma.shiftrecorder.engine.audio.CaptureOutcome
+import com.genoma.shiftrecorder.engine.audio.EngineKind
 import com.genoma.shiftrecorder.engine.audio.HybridAudioEngine
 import com.genoma.shiftrecorder.engine.audio.ShizukuShellEngine
 import com.genoma.shiftrecorder.engine.audio.StandaloneAccessibilityEngine
@@ -117,6 +121,9 @@ object ShiftRuntime {
                 )
             }
             scope.launch { runCatching { autoImporter.runIfNeeded() } }
+            // Segmenti rimasti su disco senza riga nel vault (crash fra stop del motore e
+            // scrittura): si chiudono e si indicizzano all'avvio, nessun audio resta invisibile.
+            scope.launch { runCatching { recoverOrphans(app) } }
             // I record vecchi con nome generico prendono il nome dalla rubrica; nessun audio riscritto.
             scope.launch {
                 runCatching {
@@ -134,6 +141,56 @@ object ShiftRuntime {
     /** Rilancia l'auto-import quando l'utente concede il permesso rubrica dopo il primo avvio. */
     suspend fun autoImportIfNeeded(): Int =
         if (isInitialized) runCatching { autoImporter.runIfNeeded() }.getOrDefault(0) else 0
+
+    /**
+     * Recupera i segmenti rimasti su disco senza riga nel vault: succede se il processo muore fra
+     * lo stop del motore e la scrittura (che ora avviene fuori dal percorso critico). Si chiudono
+     * e si indicizzano come registrazioni ambientali dichiarate, mai cancellate.
+     */
+    private suspend fun recoverOrphans(context: Context) {
+        val directory = File(context.filesDir, "recordings")
+        val orphans = OrphanRecordings.find(directory, vault.indexedPaths())
+        if (orphans.isEmpty()) return
+        var recovered = 0
+        orphans.forEach { file ->
+            runCatching {
+                val bytes = file.length()
+                if (bytes <= 0L) return@runCatching
+                val endedAt = file.lastModified().takeIf { it > 0L } ?: System.currentTimeMillis()
+                val startedAt = endedAt - OrphanRecordings.estimatedDurationMs(bytes)
+                val outcome = CaptureOutcome(
+                    sessionId = "recovered-" + file.nameWithoutExtension,
+                    segment = 0,
+                    engine = EngineKind.STANDALONE,
+                    file = file,
+                    startedAtMs = startedAt,
+                    endedAtMs = endedAt,
+                    bytes = bytes,
+                    interrupted = true,
+                )
+                val finalized = engines.finalizeOutcome(outcome)
+                vault.insert(
+                    RecordingDraft(
+                        sessionId = outcome.sessionId,
+                        shiftId = "manual",
+                        startedAtEpochMs = startedAt,
+                        endedAtEpochMs = endedAt,
+                        phoneNumber = null,
+                        contactName = null,
+                        contactSource = null,
+                        engine = finalized.engine.name,
+                        source = "AMBIENT",
+                        segmentIndex = 0,
+                        interrupted = true,
+                        notes = "Recuperato all'avvio",
+                        file = finalized.file,
+                    ),
+                )
+                recovered++
+            }
+        }
+        android.util.Log.i("ShiftVault", "segmenti recuperati: $recovered/${orphans.size}")
+    }
 
     fun requestShizukuPermission() {
         if (isInitialized) engines.requestShizukuPermission()

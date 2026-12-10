@@ -374,7 +374,8 @@ class RecordingCoordinator(
             val started = sessionLock.withLock {
                 val number = signals.number.value
                 if (canAutoRecord() && policyAllows(number)) {
-                    begin(kind, number, signals.contact.value, source)
+                    // La chiamata in entrata e' gia' confermata dall'OFFHOOK: non si ri-deriva.
+                    begin(kind, number, signals.contact.value, source, inboundConfirmed = kind == ActiveKind.SIM)
                 } else {
                     null
                 }
@@ -405,6 +406,7 @@ class RecordingCoordinator(
         if (!canPauseAmbient()) return false
         android.util.Log.i("ShiftCoordinator", "chiamata in entrata: ambient in pausa")
         ambientWasOn = true
+        // Solo stop del motore: microfono libero subito, cifratura e hash in background.
         finishChunk("Chiamata in arrivo", shiftId ?: "manual")
         return true
     }
@@ -458,11 +460,20 @@ class RecordingCoordinator(
             hasActiveSession = activeSessionId != null,
         )
 
-    private suspend fun begin(kind: ActiveKind, number: String?, contact: String?, contactSource: String): EngineStart.Started? {
+    private suspend fun begin(
+        kind: ActiveKind,
+        number: String?,
+        contact: String?,
+        contactSource: String,
+        inboundConfirmed: Boolean = false,
+    ): EngineStart.Started? {
         if (activeSessionId != null) return null
 
         // Guardia hard Regola 191: mai avviare cattura SIM se non e' confermata chiamata in entrata.
-        if (kind == ActiveKind.SIM) {
+        // `inboundConfirmed` congela la decisione presa all'OFFHOOK: se nel frattempo la chiamata
+        // e' finita, lo stato "ho sentito squillare" non e' piu' leggibile e la cattura verrebbe
+        // rifiutata a torto (difetto misurato il 2026-12-10 23:03).
+        if (kind == ActiveKind.SIM && !inboundConfirmed) {
             val meta = signals.meta.value
             val allowed = InboundOnlyGuard.isInboundCallAllowed(
                 sawRinging = simRingingObserved,
@@ -566,78 +577,44 @@ class RecordingCoordinator(
         liveToken = null
     }
 
-    private suspend fun finishChunk(reason: String, shift: String) {
-        if (activeSessionId == null) return
+    /**
+     * Fotografia di una cattura fermata: tutto cio' che serve a scriverla nel vault senza tenere
+     * il lock di sessione e senza rileggere stato che nel frattempo puo' essere gia' cambiato.
+     */
+    private data class StoppedCapture(
+        val sessionId: String,
+        val kind: ActiveKind?,
+        val segments: List<CaptureOutcome>,
+        val number: String?,
+        val contact: String?,
+        val contactSource: String?,
+        val anchorMs: Long,
+        val callMeta: CallMeta,
+        val liveGroupId: String?,
+        val liveTitle: String?,
+    )
 
-        val sessionId = activeSessionId ?: return
+    /**
+     * Ferma il motore e chiude la sessione con NESSUNA I/O lenta dentro.
+     *
+     * Con [finalize] = false il file resta in chiaro: serve quando il microfono deve tornare libero
+     * adesso (chiamata in arrivo) e la cifratura puo' aspettare. Misurato il 2026-12-10 23:02:
+     * chiudere un ambient da 19,5 MB teneva il lock per 40 secondi, la cattura della chiamata
+     * partiva a chiamata finita e la Regola 191 la rifiutava.
+     */
+    private suspend fun stopSession(finalize: Boolean = true): StoppedCapture? {
+        val sessionId = activeSessionId ?: return null
         val kind = activeKind
-        var number = activeNumber
-        var contact = activeContact
-        var contactSource = activeContactSource
-
-        engines.stop()
-        var segments = engines.collectedSegments()
-
-        // Android scrive la riga di CallLog quando la chiamata finisce: qui il numero si puo'
-        // ancora recuperare, e il file prende il nome vero invece di restare "SIM".
-        if (kind == ActiveKind.SIM && number.isNullOrBlank()) {
-            val anchor = simRingingAt.takeIf { it > 0L } ?: activeStartedAt
-            val recent = runCatching { callLog.incomingCallStartedAt(anchor) }.getOrNull()
-            val found = recent?.number?.takeIf { it.isNotBlank() }
-            if (found != null) {
-                number = found
-                val cached = recent.cachedName?.takeIf { !ContactLabels.isGeneric(it) }
-                contact = cached
-                    ?: runCatching { directory.nameFor(found) }.getOrNull()?.takeIf { !ContactLabels.isGeneric(it) }
-                contactSource = if (cached != null) "call-log" else "rubrica"
-                segments = segments.map { withMetadataName(it, contact, found) }
-            }
-        }
-        simRingingAt = 0L
-
-        android.util.Log.i(
-            "ShiftCoordinator",
-            "finish reason=$reason session=$sessionId segments=${segments.size} " +
-                segments.joinToString { "${it.engine}:${it.file.name}:${it.bytes}" },
-        )
-        appendCaptureLog(
-            "finish reason=$reason session=$sessionId " +
-                segments.joinToString { "${it.engine}:${it.file.name}:${it.bytes}" },
-        )
-
+        val number = activeNumber
+        val contact = activeContact
+        val contactSource = activeContactSource
+        val anchor = simRingingAt.takeIf { it > 0L } ?: activeStartedAt
         val meta = signals.meta.value
-        var saved = 0
-        segments.forEach { outcome ->
-            runCatching {
-                vault.insert(
-                    RecordingDraft(
-                        sessionId = sessionId,
-                        shiftId = shift,
-                        startedAtEpochMs = outcome.startedAtMs,
-                        endedAtEpochMs = outcome.endedAtMs,
-                        phoneNumber = number,
-                        contactName = contact,
-                        contactSource = contactSource,
-                        engine = outcome.engine.name,
-                        source = kind?.name ?: "UNKNOWN",
-                        segmentIndex = outcome.segment,
-                        interrupted = outcome.interrupted,
-                        notes = reason,
-                        file = outcome.file,
-                        callType = meta.callType,
-                        simSlot = meta.simSlot,
-                        phoneAccount = meta.phoneAccount,
-                        metadataJson = meta.metadataJson,
-                        liveGroupId = liveGroupId,
-                        liveTitle = liveTitle,
-                    ),
-                )
-                saved++
-                if (liveGroupId != null) liveParts++
-            }.onFailure {
-                lastEvent = "Scrittura vault fallita: ${it.message}"
-            }
-        }
+        val group = liveGroupId
+        val title = liveTitle
+
+        engines.stop(finalize = finalize)
+        val segments = engines.collectedSegments()
 
         activeSessionId = null
         activeKind = null
@@ -645,12 +622,106 @@ class RecordingCoordinator(
         activeNumber = null
         activeContact = null
         activeContactSource = null
+        simRingingAt = 0L
+
+        return StoppedCapture(
+            sessionId = sessionId,
+            kind = kind,
+            segments = segments,
+            number = number,
+            contact = contact,
+            contactSource = contactSource,
+            anchorMs = anchor,
+            callMeta = meta,
+            liveGroupId = group,
+            liveTitle = title,
+        )
+    }
+
+    /** Scrive i segmenti nel vault (cifratura, hash della catena, riga). Sempre fuori dal lock. */
+    private suspend fun persist(capture: StoppedCapture, reason: String, shift: String) {
+        var number = capture.number
+        var contact = capture.contact
+        var contactSource = capture.contactSource
+        var segments = capture.segments
+
+        // Android scrive la riga di CallLog quando la chiamata finisce: qui il numero si puo'
+        // ancora recuperare, e il file prende il nome vero invece di restare "SIM".
+        if (capture.kind == ActiveKind.SIM && number.isNullOrBlank()) {
+            val recent = runCatching { callLog.incomingCallStartedAt(capture.anchorMs) }.getOrNull()
+            val found = recent?.number?.takeIf { it.isNotBlank() }
+            if (found != null) {
+                number = found
+                val cached = recent.cachedName?.takeIf { !ContactLabels.isGeneric(it) }
+                contact = cached
+                    ?: runCatching { directory.nameFor(found) }.getOrNull()
+                        ?.takeIf { !ContactLabels.isGeneric(it) }
+                contactSource = if (cached != null) "call-log" else "rubrica"
+                segments = segments.map { withMetadataName(it, contact, found) }
+            }
+        }
+
+        // Chiusura crittografica dei segmenti fermati senza finalize: idempotente.
+        segments = segments.map { engines.finalizeOutcome(it) }
+
+        android.util.Log.i(
+            "ShiftCoordinator",
+            "finish reason=$reason session=${capture.sessionId} segments=${segments.size} " +
+                segments.joinToString { "${it.engine}:${it.file.name}:${it.bytes}" },
+        )
+        appendCaptureLog(
+            "finish reason=$reason session=${capture.sessionId} " +
+                segments.joinToString { "${it.engine}:${it.file.name}:${it.bytes}" },
+        )
+
+        var saved = 0
+        segments.forEach { outcome ->
+            runCatching {
+                vault.insert(
+                    RecordingDraft(
+                        sessionId = capture.sessionId,
+                        shiftId = shift,
+                        startedAtEpochMs = outcome.startedAtMs,
+                        endedAtEpochMs = outcome.endedAtMs,
+                        phoneNumber = number,
+                        contactName = contact,
+                        contactSource = contactSource,
+                        engine = outcome.engine.name,
+                        source = capture.kind?.name ?: "UNKNOWN",
+                        segmentIndex = outcome.segment,
+                        interrupted = outcome.interrupted,
+                        notes = reason,
+                        file = outcome.file,
+                        callType = capture.callMeta.callType,
+                        simSlot = capture.callMeta.simSlot,
+                        phoneAccount = capture.callMeta.phoneAccount,
+                        metadataJson = capture.callMeta.metadataJson,
+                        liveGroupId = capture.liveGroupId,
+                        liveTitle = capture.liveTitle,
+                    ),
+                )
+                saved++
+                if (capture.liveGroupId != null) liveParts++
+            }.onFailure {
+                lastEvent = "Scrittura vault fallita: ${it.message}"
+            }
+        }
 
         lastEvent = if (saved > 0) "Salvati $saved segmenti ($reason)" else "Nessun audio salvato ($reason)"
         ShiftForegroundService.update(
-            if (liveGroupId != null) "Sessione libera in corso" else "In attesa di chiamate",
+            if (capture.liveGroupId != null) "Sessione libera in corso" else "In attesa di chiamate",
         )
         refreshState()
+    }
+
+    /**
+     * Chiude la sessione e scrive in background. Nessuna I/O lenta dentro il lock di sessione:
+     * cifratura, hash e insert del segmento possono durare decine di secondi su file grandi
+     * (misurati 40 s per 19,5 MB) e bloccherebbero una chiamata in arrivo.
+     */
+    private suspend fun finishChunk(reason: String, shift: String) {
+        val capture = stopSession(finalize = false) ?: return
+        scope.launch { persist(capture, reason, shift) }
     }
 
     /**

@@ -81,7 +81,17 @@ class StandaloneAccessibilityEngine(context: Context) : CallAudioEngine {
         }
     }
 
-    override suspend fun stop(interrupted: Boolean): CaptureOutcome? = synchronized(lock) {
+    override suspend fun stop(interrupted: Boolean): CaptureOutcome? {
+        val outcome = stopUnfinalized(interrupted) ?: return null
+        return finalize(outcome)
+    }
+
+    /**
+     * Chiude il recorder e restituisce il file ancora in chiaro. La cifratura at-rest e' un lavoro
+     * lento (misurati ~22 s su 19,5 MB su questo telefono) e va fatta fuori dal percorso critico:
+     * qui si libera solo il microfono.
+     */
+    override suspend fun stopUnfinalized(interrupted: Boolean): CaptureOutcome? = synchronized(lock) {
         val rec = recorder ?: return null
         val request = activeRequest ?: return null
         val recorded = activeFile
@@ -101,18 +111,12 @@ class StandaloneAccessibilityEngine(context: Context) : CallAudioEngine {
         )
         android.util.Log.i(
             "ShiftStandalone",
-            "stop: file=${file?.absolutePath} exists=${file?.exists()} length=${file?.length()} failure=$stopFailure",
+            "stop: file=${file?.absolutePath} exists=${file?.exists()} length=${file?.length()} " +
+                "failure=$stopFailure",
         )
         if (file == null || !file.exists() || file.length() == 0L) {
             runCatching { file?.delete() }
             return null
-        }
-
-        val plaintextBytes = file.length()
-        runCatching {
-            com.genoma.shiftrecorder.data.vault.crypto.SecureFileStore.encryptInPlace(file)
-        }.onFailure { err ->
-            android.util.Log.e("ShiftStandalone", "Cifratura at-rest fallita per ${file.name}", err)
         }
 
         CaptureOutcome(
@@ -122,8 +126,25 @@ class StandaloneAccessibilityEngine(context: Context) : CallAudioEngine {
             file = file,
             startedAtMs = startedAtMs,
             endedAtMs = endedAt,
-            bytes = plaintextBytes,
+            bytes = file.length(),
             interrupted = interrupted,
         )
+    }
+
+    override suspend fun finalize(outcome: CaptureOutcome): CaptureOutcome {
+        val file = outcome.file
+        if (!file.exists() || file.length() == 0L) return outcome
+        if (runCatching { com.genoma.shiftrecorder.data.vault.crypto.SecureFileStore.isEncrypted(file) }
+                .getOrDefault(false)
+        ) {
+            return outcome
+        }
+        val plaintextBytes = file.length()
+        runCatching {
+            com.genoma.shiftrecorder.data.vault.crypto.SecureFileStore.encryptInPlace(file)
+        }.onFailure { err ->
+            android.util.Log.e("ShiftStandalone", "Cifratura at-rest fallita per ${file.name}", err)
+        }
+        return outcome.copy(bytes = plaintextBytes)
     }
 }

@@ -223,6 +223,11 @@ class VaultRepository(
 
     suspend fun count(): Int = dao.count()
 
+    /** Percorsi dei file gia' indicizzati: serve al recupero dei segmenti rimasti su disco. */
+    suspend fun indexedPaths(): Set<String> = withContext(Dispatchers.IO) {
+        dao.all().mapNotNull { it.filePath?.takeIf { path -> path.isNotBlank() } }.toSet()
+    }
+
     /** Registrazioni di una finestra temporale (giorno o mese), dal piu' recente. */
     suspend fun between(fromMs: Long, toMs: Long): List<RecordingEntity> = dao.between(fromMs, toMs)
 

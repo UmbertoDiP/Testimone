@@ -107,15 +107,32 @@ class HybridAudioEngine(
         return primary
     }
 
-    suspend fun stop(interrupted: Boolean = false): List<CaptureOutcome> = mutex.withLock {
-        val current = active
-        active = null
-        if (current != null) {
-            current.stop(interrupted)?.let { outcomes.add(it) }
+    suspend fun stop(interrupted: Boolean = false, finalize: Boolean = true): List<CaptureOutcome> =
+        mutex.withLock {
+            val current = active
+            active = null
+            if (current != null) {
+                // Con `finalize = false` si libera solo il microfono: la cifratura at-rest la fa
+                // il chiamante, fuori dal lock, per non bloccare una chiamata in arrivo.
+                val outcome = if (finalize) {
+                    current.stop(interrupted)
+                } else {
+                    current.stopUnfinalized(interrupted)
+                }
+                outcome?.let { outcomes.add(it) }
+            }
+            _state.update { it.copy(active = false, engine = null, segments = outcomes.size) }
+            baseRequest = null
+            return outcomes.toList()
         }
-        _state.update { it.copy(active = false, engine = null, segments = outcomes.size) }
-        baseRequest = null
-        return outcomes.toList()
+
+    /** Chiusura lenta (cifratura at-rest) di un segmento fermato con `finalize = false`. */
+    suspend fun finalizeOutcome(outcome: CaptureOutcome): CaptureOutcome {
+        val engine = when (outcome.engine) {
+            EngineKind.STANDALONE -> standalone
+            EngineKind.SHIZUKU_SHELL -> enhanced
+        }
+        return runCatching { engine.finalize(outcome) }.getOrDefault(outcome)
     }
 
     fun collectedSegments(): List<CaptureOutcome> = outcomes.toList()
