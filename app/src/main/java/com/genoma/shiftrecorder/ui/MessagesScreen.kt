@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -38,12 +40,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -82,7 +87,12 @@ fun MessagesScreen(
     val activeSection by viewModel.activeMessagesSection.collectAsStateWithLifecycle()
     val callFilter by viewModel.callMediaFilter.collectAsStateWithLifecycle()
     val waFilter by viewModel.whatsAppMediaFilter.collectAsStateWithLifecycle()
+    val waQuery by viewModel.whatsAppQuery.collectAsStateWithLifecycle()
+    val waOnlyMedia by viewModel.whatsAppOnlyMedia.collectAsStateWithLifecycle()
+    val waSort by viewModel.whatsAppSort.collectAsStateWithLifecycle()
     val activePlayback by viewModel.activeMediaPlayback.collectAsStateWithLifecycle()
+
+    var detailMessage by remember { mutableStateOf<MessageEntity?>(null) }
 
     LaunchedEffect(initialSection) {
         if (initialSection != null) {
@@ -94,20 +104,39 @@ fun MessagesScreen(
         if (uri != null) viewModel.importWhatsApp(uri)
     }
 
-    val callCounts = remember(recordings, dayStartMs) {
-        MessagesFilterEngine.countCalls(recordings, dayStartMs)
+    // Una chiamata e' solo SIM o VoIP: ambient e sessioni libere hanno sezioni proprie.
+    val partition = remember(recordings, dayStartMs) {
+        MessagesFilterEngine.partitionRecordings(recordings, dayStartMs)
+    }
+    val callCounts = remember(partition) {
+        MessagesFilterEngine.countCalls(partition.calls)
     }
     val unknownContact = stringResource(R.string.vault_unknown_contact)
-    val callGroups = remember(recordings, callFilter, dayStartMs, unknownContact) {
-        MessagesFilterEngine.groupCalls(recordings, callFilter, dayStartMs, unknownContact)
+    val callGroups = remember(partition, callFilter, unknownContact) {
+        MessagesFilterEngine.groupCalls(partition.calls, callFilter, null, unknownContact)
+    }
+    val ambientRecords = remember(partition) {
+        partition.ambient.sortedByDescending { it.startedAtEpochMs }
+    }
+    val liveRecords = remember(partition) {
+        partition.live.sortedByDescending { it.startedAtEpochMs }
     }
 
-    val waCounts = remember(allMessages, dayStartMs) {
-        MessagesFilterEngine.countWhatsApp(allMessages, dayStartMs)
+    val waCounts = remember(allMessages, dayStartMs, waQuery, waOnlyMedia) {
+        MessagesFilterEngine.countWhatsApp(allMessages, dayStartMs, waQuery, waOnlyMedia)
     }
-    val waGroups = remember(allMessages, waFilter, dayStartMs, unknownContact) {
-        MessagesFilterEngine.groupWhatsApp(allMessages, waFilter, dayStartMs, unknownContact)
+    val waGroups = remember(allMessages, waFilter, dayStartMs, unknownContact, waQuery, waOnlyMedia, waSort) {
+        MessagesFilterEngine.groupWhatsApp(
+            allMessages,
+            waFilter,
+            dayStartMs,
+            unknownContact,
+            waQuery,
+            waOnlyMedia,
+            waSort,
+        )
     }
+    val waResults = remember(waGroups) { MessagesFilterEngine.countWhatsAppResults(waGroups) }
 
     Column(
         modifier = Modifier
@@ -138,7 +167,7 @@ fun MessagesScreen(
                 },
                 label = {
                     Text(
-                        text = "Chiamate (${callCounts[CallMediaFilter.ALL] ?: 0})",
+                        text = stringResource(R.string.messages_calls_section, callCounts[CallMediaFilter.ALL] ?: 0),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -241,6 +270,59 @@ fun MessagesScreen(
                     }
                 }
 
+                OutlinedTextField(
+                    value = waQuery,
+                    onValueChange = viewModel::setWhatsAppQuery,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("wa_search"),
+                    singleLine = true,
+                    leadingIcon = {
+                        Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                    },
+                    label = { Text(stringResource(R.string.messages_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("whatsapp_extra_filters"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilterChip(
+                        selected = waOnlyMedia,
+                        onClick = { viewModel.setWhatsAppOnlyMedia(!waOnlyMedia) },
+                        label = { Text(stringResource(R.string.messages_media_only)) },
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .testTag("wa_filter_media_only"),
+                    )
+                    val sorts = listOf(
+                        WhatsAppSort.NEWEST to stringResource(R.string.messages_sort_newest),
+                        WhatsAppSort.OLDEST to stringResource(R.string.messages_sort_oldest),
+                        WhatsAppSort.BUSIEST to stringResource(R.string.messages_sort_busiest),
+                    )
+                    sorts.forEach { (sort, label) ->
+                        FilterChip(
+                            selected = waSort == sort,
+                            onClick = { viewModel.setWhatsAppSort(sort) },
+                            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .testTag("wa_sort_${sort.key.lowercase(Locale.ROOT)}"),
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.messages_results, waResults),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("wa_results_count"),
+                )
+
                 OutlinedButton(
                     onClick = { pickWhatsApp.launch(arrayOf("*/*")) },
                     enabled = !busy,
@@ -270,10 +352,10 @@ fun MessagesScreen(
 
         // Contenuto lista della sezione attiva
         if (activeSection == MessagesSection.CALLS) {
-            if (callGroups.isEmpty()) {
+            if (callGroups.isEmpty() && ambientRecords.isEmpty() && liveRecords.isEmpty()) {
                 EmptySectionState(
-                    title = "Nessun audio chiamata registrato",
-                    hint = "Le chiamate registrate nel turno o dal registratore libero appaiono qui nel formato originale.",
+                    title = stringResource(R.string.messages_calls_empty_title),
+                    hint = stringResource(R.string.messages_calls_empty_hint),
                     testTag = "calls_empty_state",
                 )
             } else {
@@ -282,19 +364,59 @@ fun MessagesScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    callGroups.forEach { group ->
-                        item(key = "call_group_${group.key}") {
-                            ContactGroupHeader(
-                                title = group.title,
-                                detail = group.number?.takeIf { it != group.title },
-                                count = group.records.size,
-                                plural = "chiamate",
-                                testTag = "call_group_${group.key}",
+                    if (callGroups.isNotEmpty()) {
+                        item(key = "calls_section_header") {
+                            SectionTitleRow(
+                                title = stringResource(R.string.messages_calls_section, partition.calls.size),
+                                testTag = "calls_section_header",
                             )
                         }
-                        items(group.records, key = { "call_${it.id}" }) { record ->
-                            CallRecordingItemRow(
+                        callGroups.forEach { group ->
+                            item(key = "call_group_${group.key}") {
+                                ContactGroupHeader(
+                                    title = group.title,
+                                    detail = group.number?.takeIf { it != group.title },
+                                    count = group.records.size,
+                                    plural = "chiamate",
+                                    testTag = "call_group_${group.key}",
+                                )
+                            }
+                            items(group.records, key = { "call_${it.id}" }) { record ->
+                                CallRecordingItemRow(
+                                    record = record,
+                                    onPlay = { viewModel.openCallPlayback(record) },
+                                )
+                            }
+                        }
+                    }
+                    if (ambientRecords.isNotEmpty()) {
+                        item(key = "ambient_section_header") {
+                            SectionTitleRow(
+                                title = stringResource(R.string.messages_ambient_section, ambientRecords.size),
+                                testTag = "ambient_section_header",
+                            )
+                        }
+                        items(ambientRecords, key = { "ambient_${it.id}" }) { record ->
+                            AudioOnlyRecordingRow(
                                 record = record,
+                                fallbackTitle = stringResource(R.string.messages_ambient_row_title),
+                                testTag = "ambient_row_${record.id}",
+                                onPlay = { viewModel.openCallPlayback(record) },
+                            )
+                        }
+                    }
+                    if (liveRecords.isNotEmpty()) {
+                        item(key = "live_section_header") {
+                            SectionTitleRow(
+                                title = stringResource(R.string.messages_live_section, liveRecords.size),
+                                testTag = "live_section_header",
+                            )
+                        }
+                        items(liveRecords, key = { "live_session_${it.id}" }) { record ->
+                            AudioOnlyRecordingRow(
+                                record = record,
+                                fallbackTitle = stringResource(R.string.messages_live_row_title),
+                                testTag = "live_row_${record.id}",
                                 onPlay = { viewModel.openCallPlayback(record) },
                             )
                         }
@@ -303,13 +425,18 @@ fun MessagesScreen(
             }
         } else {
             if (waGroups.isEmpty()) {
-                val emptyTitle = when (waFilter) {
-                    WhatsAppMediaFilter.ALL -> "Nessun messaggio WhatsApp importato"
-                    WhatsAppMediaFilter.TEXT -> "Nessun messaggio di testo importato"
-                    WhatsAppMediaFilter.AUDIO -> "Nessun audio importato"
-                    WhatsAppMediaFilter.VIDEO -> "Nessun video importato"
-                    WhatsAppMediaFilter.IMAGE -> "Nessuna immagine importata"
-                    WhatsAppMediaFilter.DOCUMENT -> "Nessun documento importato"
+                val filtersActive = waQuery.isNotBlank() || waOnlyMedia || waFilter != WhatsAppMediaFilter.ALL
+                val emptyTitle = if (filtersActive) {
+                    stringResource(R.string.messages_results, 0)
+                } else {
+                    when (waFilter) {
+                        WhatsAppMediaFilter.ALL -> "Nessun messaggio WhatsApp importato"
+                        WhatsAppMediaFilter.TEXT -> "Nessun messaggio di testo importato"
+                        WhatsAppMediaFilter.AUDIO -> "Nessun audio importato"
+                        WhatsAppMediaFilter.VIDEO -> "Nessun video importato"
+                        WhatsAppMediaFilter.IMAGE -> "Nessuna immagine importata"
+                        WhatsAppMediaFilter.DOCUMENT -> "Nessun documento importato"
+                    }
                 }
                 EmptySectionState(
                     title = emptyTitle,
@@ -336,6 +463,7 @@ fun MessagesScreen(
                             WhatsAppItemRow(
                                 entry = entry,
                                 onOpenMedia = { viewModel.openMessagePlayback(entry) },
+                                onOpenDetail = { detailMessage = entry },
                             )
                         }
                     }
@@ -348,6 +476,17 @@ fun MessagesScreen(
         MediaPlayerSheet(
             request = req,
             onDismiss = { viewModel.closeMediaPlayback() },
+        )
+    }
+
+    detailMessage?.let { entry ->
+        MessageDetailSheet(
+            entry = entry,
+            onOpenMedia = {
+                detailMessage = null
+                viewModel.openMessagePlayback(entry)
+            },
+            onDismiss = { detailMessage = null },
         )
     }
 }
@@ -392,6 +531,96 @@ private fun ContactGroupHeader(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun SectionTitleRow(title: String, testTag: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp)
+            .testTag(testTag),
+    )
+}
+
+/** Riga di un audio che non e' una chiamata: data/ora, durata e peso, senza finta rubrica. */
+@Composable
+private fun AudioOnlyRecordingRow(
+    record: RecordingEntity,
+    fallbackTitle: String,
+    testTag: String,
+    onPlay: () -> Unit,
+) {
+    val fileExists = remember(record.filePath) {
+        val f = File(record.filePath)
+        f.exists() && f.canRead()
+    }
+    val title = listOfNotNull(record.liveTitle, record.contactName)
+        .firstOrNull { it.isNotBlank() && !ContactLabels.isGeneric(it) }
+        ?: fallbackTitle
+    val metaLine = listOf(
+        formatDate(record.startedAtEpochMs),
+        formatDuration(record.durationMs),
+        formatBytes(record.fileSizeBytes),
+    ).joinToString(" · ")
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.AudioFile,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = metaLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (fileExists) {
+                IconButton(
+                    onClick = onPlay,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("play_${testTag}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = "Riproduci audio",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -477,6 +706,7 @@ private fun CallRecordingItemRow(
 private fun WhatsAppItemRow(
     entry: MessageEntity,
     onOpenMedia: () -> Unit,
+    onOpenDetail: () -> Unit,
 ) {
     val kind = remember(entry.id, entry.mediaKind, entry.mediaMime, entry.mediaName, entry.mediaPath) {
         MessagesFilterEngine.classifyMessageKind(entry)
@@ -535,6 +765,7 @@ private fun WhatsAppItemRow(
         tonalElevation = if (entry.outgoing) 0.dp else 1.dp,
         modifier = Modifier
             .fillMaxWidth()
+            .clickable { onOpenDetail() }
             .testTag("wa_row_${entry.id}"),
     ) {
         Row(

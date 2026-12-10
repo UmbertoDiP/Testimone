@@ -215,6 +215,10 @@ fun VaultScreen(
     val whatsappCount = remember(messages) {
         MessagesFilterEngine.whatsAppMessagesOnly(messages).size
     }
+    // La card "Chiamate" conta solo SIM e VoIP: l'ambient e le sessioni libere non sono telefonate.
+    val callsCount = remember(recordings) {
+        MessagesFilterEngine.countCalls(recordings)[CallMediaFilter.ALL] ?: 0
+    }
 
     when {
         messagesOpen -> MessagesScreen(
@@ -284,7 +288,8 @@ fun VaultScreen(
         else -> CalendarHome(
             viewModel = viewModel,
             recordings = visible,
-            allCount = recordings.size,
+            allCount = callsCount,
+            vaultCount = recordings.size,
             whatsappCount = whatsappCount,
             query = query,
             onQueryChange = { query = it },
@@ -331,6 +336,7 @@ private fun CalendarHome(
     viewModel: ShiftViewModel,
     recordings: List<RecordingEntity>,
     allCount: Int,
+    vaultCount: Int,
     whatsappCount: Int,
     query: String,
     onQueryChange: (String) -> Unit,
@@ -651,7 +657,7 @@ private fun CalendarHome(
             ContactSummaryRow(group = group, onClick = { onOpenContact(group.key) })
         }
 
-        if (allCount == 0) {
+        if (vaultCount == 0) {
             item { EmptyCard(stringResource(R.string.calendar_first_title), stringResource(R.string.calendar_first_body)) }
         }
 

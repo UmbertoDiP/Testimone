@@ -242,6 +242,24 @@
     <string name="messages_empty_hint">Importa un’esportazione WhatsApp o gli SMS dei contatti scelti: restano sul telefono, con data e ora.</string>
     <string name="messages_system">Sistema</string>
     <string name="messages_media_only">Solo media</string>
+    <string name="messages_calls_section">Chiamate (%1$d)</string>
+    <string name="messages_ambient_section">Registrazioni ambientali (%1$d)</string>
+    <string name="messages_live_section">Sessioni libere (%1$d)</string>
+    <string name="messages_ambient_row_title">Registrazione ambientale</string>
+    <string name="messages_live_row_title">Sessione libera</string>
+    <string name="messages_calls_empty_title">Nessun audio chiamata registrato</string>
+    <string name="messages_calls_empty_hint">Le chiamate e le registrazioni audio del turno appaiono qui: le chiamate nei contatti, le ambientali e le sessioni libere nelle loro sezioni.</string>
+    <string name="messages_search_hint">Cerca nel testo o nel contatto</string>
+    <string name="messages_sort_newest">Più recenti</string>
+    <string name="messages_sort_oldest">Più vecchi</string>
+    <string name="messages_sort_busiest">Thread con più messaggi</string>
+    <string name="messages_results">%1$d risultati</string>
+    <string name="messages_detail_title">Messaggio</string>
+    <string name="messages_detail_copy">Copia testo</string>
+    <string name="messages_detail_copied">Testo copiato</string>
+    <string name="messages_detail_no_body">Nessun testo: solo allegato</string>
+    <string name="messages_detail_open_media">Apri media</string>
+    <string name="messages_kind_text">Testo</string>
     <string name="messages_media">Media: %1$s</string>
 
     <string name="guide_skip">Salta</string>

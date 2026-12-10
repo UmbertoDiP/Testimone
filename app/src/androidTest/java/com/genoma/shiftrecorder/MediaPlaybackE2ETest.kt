@@ -77,7 +77,7 @@ class MediaPlaybackE2ETest {
                     contactName = "Test Chiamata E2E",
                     contactSource = "CONTACT",
                     engine = "STANDALONE",
-                    source = "VOICE_CALL",
+                    source = "SIM",
                     segmentIndex = 0,
                     interrupted = false,
                     notes = null,

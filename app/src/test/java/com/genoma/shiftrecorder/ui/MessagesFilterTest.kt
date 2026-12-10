@@ -2,6 +2,7 @@ package com.genoma.shiftrecorder.ui
 
 import com.genoma.shiftrecorder.data.vault.MessageEntity
 import com.genoma.shiftrecorder.data.vault.RecordingEntity
+import com.genoma.shiftrecorder.data.vault.WhatsAppExportParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +13,7 @@ class MessagesFilterTest {
         id: Long,
         startedAtMs: Long = 1_700_000_000_000L,
         filePath: String = "/tmp/call_$id.m4a",
+        source: String = "SIM",
     ) = RecordingEntity(
         id = id,
         sessionId = "s-$id",
@@ -23,7 +25,7 @@ class MessagesFilterTest {
         contactName = "Contatto $id",
         contactSource = "CONTACT",
         engine = "ENHANCED",
-        source = "VOICE_CALL",
+        source = source,
         filePath = filePath,
         fileSizeBytes = 24_000L,
         sha256 = "deadbeef$id",
@@ -235,6 +237,160 @@ class MessagesFilterTest {
         val message = sampleMessage(1).copy(threadTitle = "WhatsApp", sender = null)
         val group = MessagesFilterEngine.groupWhatsApp(listOf(message)).single()
         assertEquals("Numero sconosciuto", group.title)
+    }
+
+    @Test
+    fun partitionRecordings_separaChiamateAmbientESessioniLibere() {
+        val sim = sampleRecording(1, source = "SIM")
+        val voip = sampleRecording(2, source = "VOIP")
+        val ambient = sampleRecording(3, source = "AMBIENT")
+        val recovered = sampleRecording(4, source = "AMBIENT").copy(
+            sessionId = "recovered-20261210-101500_AMBIENT",
+            notes = "Recuperato all'avvio",
+        )
+        val live = sampleRecording(5, source = "AMBIENT").copy(liveGroupId = "live-1", liveTitle = "Colloquio")
+        val unknownSource = sampleRecording(6, source = "RECOVERED")
+
+        val partition = MessagesFilterEngine.partitionRecordings(
+            listOf(sim, voip, ambient, recovered, live, unknownSource),
+        )
+
+        assertEquals(listOf(1L, 2L), partition.calls.map { it.id })
+        // Recuperate all'avvio e sorgenti ignote restano audio ambientale: non diventano chiamate.
+        assertEquals(listOf(3L, 4L, 6L), partition.ambient.map { it.id })
+        assertEquals(listOf(5L), partition.live.map { it.id })
+    }
+
+    @Test
+    fun partitionRecordings_listaVuotaNonProduceCategorie() {
+        val partition = MessagesFilterEngine.partitionRecordings(emptyList())
+        assertTrue(partition.calls.isEmpty())
+        assertTrue(partition.ambient.isEmpty())
+        assertTrue(partition.live.isEmpty())
+    }
+
+    @Test
+    fun partitionRecordings_filtraPerGiornoOgniCategoria() {
+        val dayStart = 1_700_000_000_000L
+        val nextDay = dayStart + 24L * 60 * 60 * 1000
+        val records = listOf(
+            sampleRecording(1, startedAtMs = dayStart + 1000L, source = "SIM"),
+            sampleRecording(2, startedAtMs = nextDay + 1000L, source = "SIM"),
+            sampleRecording(3, startedAtMs = dayStart + 2000L, source = "AMBIENT"),
+            sampleRecording(4, startedAtMs = nextDay + 2000L, source = "AMBIENT"),
+            sampleRecording(5, startedAtMs = dayStart + 3000L, source = "AMBIENT")
+                .copy(liveGroupId = "live-1"),
+            sampleRecording(6, startedAtMs = nextDay + 3000L, source = "AMBIENT")
+                .copy(liveGroupId = "live-2"),
+        )
+
+        val partition = MessagesFilterEngine.partitionRecordings(records, dayStart)
+
+        assertEquals(listOf(1L), partition.calls.map { it.id })
+        assertEquals(listOf(3L), partition.ambient.map { it.id })
+        assertEquals(listOf(5L), partition.live.map { it.id })
+    }
+
+    @Test
+    fun countCalls_ignoraAmbientaliESessioniLibere() {
+        val records = listOf(
+            sampleRecording(1, source = "SIM"),
+            sampleRecording(2, source = "VOIP"),
+            sampleRecording(3, source = "AMBIENT"),
+            sampleRecording(4, source = "AMBIENT").copy(liveGroupId = "live-1"),
+        )
+
+        val counts = MessagesFilterEngine.countCalls(records)
+
+        assertEquals(2, counts[CallMediaFilter.ALL])
+        assertEquals(2, counts[CallMediaFilter.AUDIO])
+    }
+
+    @Test
+    fun groupCalls_escludeAmbientaliESessioniLibere() {
+        val records = listOf(
+            sampleRecording(1, source = "SIM"),
+            sampleRecording(2, source = "AMBIENT").copy(contactName = null, phoneNumber = null),
+            sampleRecording(3, source = "AMBIENT").copy(liveGroupId = "live-1", liveTitle = "Colloquio"),
+        )
+
+        val groups = MessagesFilterEngine.groupCalls(records)
+
+        assertEquals(1, groups.size)
+        assertEquals(listOf(1L), groups.single().records.map { it.id })
+    }
+
+    @Test
+    fun filterWhatsApp_ricercaTestoEContattoSiCombinanoColTipoMedia() {
+        val messages = listOf(
+            sampleMessage(1, body = "Ci vediamo alle 18 in officina"),
+            sampleMessage(2, body = "Foto del turno", media = true, mediaKind = "IMAGE", mediaName = "turno.jpg"),
+            sampleMessage(3, body = "Altro thread").copy(threadTitle = "Anna Officina", sender = "Anna"),
+        )
+
+        val byText = MessagesFilterEngine.filterWhatsApp(messages, WhatsAppMediaFilter.ALL, query = "officina")
+        assertEquals(listOf(1L, 3L), byText.map { it.id })
+
+        val byTextAndImage = MessagesFilterEngine.filterWhatsApp(
+            messages,
+            WhatsAppMediaFilter.IMAGE,
+            query = "officina",
+        )
+        assertTrue(byTextAndImage.isEmpty())
+
+        val mediaOnly = MessagesFilterEngine.filterWhatsApp(messages, WhatsAppMediaFilter.ALL, onlyMedia = true)
+        assertEquals(listOf(2L), mediaOnly.map { it.id })
+
+        val counted = MessagesFilterEngine.countWhatsApp(messages, query = "officina")
+        assertEquals(2, counted[WhatsAppMediaFilter.ALL])
+        assertEquals(2, counted[WhatsAppMediaFilter.TEXT])
+    }
+
+    @Test
+    fun groupWhatsApp_ordinaPerRecentiVecchiEThreadPiuAttivi() {
+        val firstThreadOld = sampleMessage(1, sentAtMs = 1_700_000_000_000L)
+        val firstThreadNew = sampleMessage(2, sentAtMs = 1_700_000_900_000L)
+        val secondThread = sampleMessage(3, sentAtMs = 1_700_000_500_000L).copy(
+            threadKey = "wa:anna",
+            threadTitle = "Anna Bianchi",
+            sender = "Anna Bianchi",
+        )
+
+        val newest = MessagesFilterEngine.groupWhatsApp(
+            listOf(firstThreadOld, firstThreadNew, secondThread),
+            sort = WhatsAppSort.NEWEST,
+        )
+        assertEquals("Mario Rossi", newest.first().title)
+
+        val oldest = MessagesFilterEngine.groupWhatsApp(
+            listOf(firstThreadOld, firstThreadNew, secondThread),
+            sort = WhatsAppSort.OLDEST,
+        )
+        assertEquals("Anna Bianchi", oldest.first().title)
+
+        val busiest = MessagesFilterEngine.groupWhatsApp(
+            listOf(firstThreadOld, firstThreadNew, secondThread),
+            sort = WhatsAppSort.BUSIEST,
+        )
+        assertEquals("Mario Rossi", busiest.first().title)
+        assertEquals(3, MessagesFilterEngine.countWhatsAppResults(busiest))
+    }
+
+    @Test
+    fun messaggioLungoNonSiTroncaNelPercorsoTestoFiltrato() {
+        val longBody = "Turno " + "x".repeat(5_000)
+        val parsed = WhatsAppExportParser.parse(
+            text = "12/03/24, 14:05 - Mario: $longBody",
+            chatName = "Mario",
+        )
+        val body = parsed.messages.single().body
+        assertEquals(longBody.length, body.length)
+
+        val entity = sampleMessage(1, body = body)
+        val filtered = MessagesFilterEngine.filterWhatsApp(listOf(entity), WhatsAppMediaFilter.ALL)
+        assertEquals(longBody, filtered.single().body)
+        val grouped = MessagesFilterEngine.groupWhatsApp(filtered).single()
+        assertEquals(longBody, grouped.messages.single().body)
     }
 }
 

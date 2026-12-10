@@ -86,6 +86,27 @@ enum class WhatsAppMediaFilter(val key: String) {
     DOCUMENT("DOCUMENT"),
 }
 
+/** Ordine dei thread WhatsApp: i tre modi che i dati permettono senza campi nuovi. */
+enum class WhatsAppSort(val key: String) {
+    NEWEST("NEWEST"),
+    OLDEST("OLDEST"),
+    BUSIEST("BUSIEST"),
+}
+
+/** Categoria di una registrazione: una chiamata non e' un pezzo di ambient ne' una sessione libera. */
+enum class RecordingCategory(val key: String) {
+    CALLS("CALLS"),
+    AMBIENT("AMBIENT"),
+    LIVE("LIVE"),
+}
+
+/** Le tre liste separate del registro. */
+data class RecordingPartition(
+    val calls: List<RecordingEntity> = emptyList(),
+    val ambient: List<RecordingEntity> = emptyList(),
+    val live: List<RecordingEntity> = emptyList(),
+)
+
 /**
  * Funzioni pure di classificazione e filtro per Chiamate e WhatsApp, testabili in JVM pura.
  */
@@ -135,19 +156,50 @@ object MessagesFilterEngine {
         return WhatsAppMediaFilter.TEXT
     }
 
+    /** Una registrazione e' una chiamata solo se nasce da SIM o VoIP: l'ambient e le sessioni libere sono audio, non telefonate. */
+    fun isCallSource(source: String): Boolean {
+        val normalized = source.trim().uppercase(Locale.ROOT)
+        return normalized == "SIM" || normalized == "VOIP"
+    }
+
+    fun categoryOf(record: RecordingEntity): RecordingCategory = when {
+        isCallSource(record.source) -> RecordingCategory.CALLS
+        !record.liveGroupId.isNullOrBlank() -> RecordingCategory.LIVE
+        else -> RecordingCategory.AMBIENT
+    }
+
+    /** Divide il registro in chiamate / ambientali / sessioni libere: la UI non decide piu' da sola cosa sia una chiamata. */
+    fun partitionRecordings(
+        records: List<RecordingEntity>,
+        dayStartMs: Long? = null,
+    ): RecordingPartition {
+        val byDay = if (dayStartMs == null) {
+            records
+        } else {
+            val endMs = dayStartMs + 24L * 60 * 60 * 1000
+            records.filter { it.startedAtEpochMs in dayStartMs until endMs }
+        }
+        val calls = mutableListOf<RecordingEntity>()
+        val ambient = mutableListOf<RecordingEntity>()
+        val live = mutableListOf<RecordingEntity>()
+        for (record in byDay) {
+            when (categoryOf(record)) {
+                RecordingCategory.CALLS -> calls += record
+                RecordingCategory.AMBIENT -> ambient += record
+                RecordingCategory.LIVE -> live += record
+            }
+        }
+        return RecordingPartition(calls = calls, ambient = ambient, live = live)
+    }
+
     fun filterCalls(
         recordings: List<RecordingEntity>,
         filter: CallMediaFilter,
         dayStartMs: Long? = null,
     ): List<RecordingEntity> {
-        val byDay = if (dayStartMs == null) {
-            recordings
-        } else {
-            val endMs = dayStartMs + 24L * 60 * 60 * 1000
-            recordings.filter { it.startedAtEpochMs in dayStartMs until endMs }
-        }
+        val calls = partitionRecordings(recordings, dayStartMs).calls
         return when (filter) {
-            CallMediaFilter.ALL, CallMediaFilter.AUDIO -> byDay
+            CallMediaFilter.ALL, CallMediaFilter.AUDIO -> calls
         }
     }
 
@@ -155,7 +207,7 @@ object MessagesFilterEngine {
         recordings: List<RecordingEntity>,
         dayStartMs: Long? = null,
     ): Map<CallMediaFilter, Int> {
-        val total = filterCalls(recordings, CallMediaFilter.ALL, dayStartMs).size
+        val total = partitionRecordings(recordings, dayStartMs).calls.size
         return mapOf(
             CallMediaFilter.ALL to total,
             CallMediaFilter.AUDIO to total,
@@ -179,17 +231,36 @@ object MessagesFilterEngine {
         messages: List<MessageEntity>,
         filter: WhatsAppMediaFilter,
         dayStartMs: Long? = null,
+        query: String = "",
+        onlyMedia: Boolean = false,
     ): List<MessageEntity> {
         val base = whatsAppMessagesOnly(messages, dayStartMs)
-        if (filter == WhatsAppMediaFilter.ALL) return base
-        return base.filter { classifyMessageKind(it) == filter }
+        val withMedia = if (onlyMedia) base.filter { hasMedia(it) } else base
+        val searched = withMedia.filter { matchesQuery(it, query) }
+        if (filter == WhatsAppMediaFilter.ALL) return searched
+        return searched.filter { classifyMessageKind(it) == filter }
     }
+
+    /** Il testo o il contatto contengono la ricerca: entrambe le strade, nessun campo inventato. */
+    fun matchesQuery(msg: MessageEntity, query: String): Boolean {
+        val needle = query.trim()
+        if (needle.isEmpty()) return true
+        return msg.body.contains(needle, ignoreCase = true) ||
+            msg.threadTitle.contains(needle, ignoreCase = true) ||
+            msg.sender?.contains(needle, ignoreCase = true) == true
+    }
+
+    fun hasMedia(msg: MessageEntity): Boolean =
+        msg.media || !msg.mediaName.isNullOrBlank() || !msg.mediaPath.isNullOrBlank()
 
     fun countWhatsApp(
         messages: List<MessageEntity>,
         dayStartMs: Long? = null,
+        query: String = "",
+        onlyMedia: Boolean = false,
     ): Map<WhatsAppMediaFilter, Int> {
         val base = whatsAppMessagesOnly(messages, dayStartMs)
+            .filter { matchesQuery(it, query) && (!onlyMedia || hasMedia(it)) }
         val counts = mutableMapOf(
             WhatsAppMediaFilter.ALL to base.size,
             WhatsAppMediaFilter.TEXT to 0,
@@ -239,14 +310,17 @@ object MessagesFilterEngine {
                 ),
             )
 
-    /** Messaggi raggruppati per thread: il gruppo piu' recente in cima. */
+    /** Messaggi raggruppati per thread, con ricerca, solo-media e ordinamento combinabili. */
     fun groupWhatsApp(
         messages: List<MessageEntity>,
         filter: WhatsAppMediaFilter = WhatsAppMediaFilter.ALL,
         dayStartMs: Long? = null,
         unknown: String = ContactLabels.UNKNOWN,
-    ): List<MessageThreadGroup> =
-        filterWhatsApp(messages, filter, dayStartMs)
+        query: String = "",
+        onlyMedia: Boolean = false,
+        sort: WhatsAppSort = WhatsAppSort.NEWEST,
+    ): List<MessageThreadGroup> {
+        val groups = filterWhatsApp(messages, filter, dayStartMs, query, onlyMedia)
             .groupBy { it.threadKey.ifBlank { it.threadTitle } }
             .map { (key, rows) ->
                 MessageThreadGroup(
@@ -256,7 +330,18 @@ object MessagesFilterEngine {
                     messages = rows.sortedByDescending { it.sentAtEpochMs },
                 )
             }
-            .sortedByDescending { it.messages.firstOrNull()?.sentAtEpochMs ?: 0L }
+        return when (sort) {
+            WhatsAppSort.NEWEST -> groups.sortedByDescending { it.messages.firstOrNull()?.sentAtEpochMs ?: 0L }
+            WhatsAppSort.OLDEST -> groups.sortedBy { it.messages.firstOrNull()?.sentAtEpochMs ?: 0L }
+            WhatsAppSort.BUSIEST -> groups.sortedWith(
+                compareByDescending<MessageThreadGroup> { it.messages.size }
+                    .thenByDescending { it.messages.firstOrNull()?.sentAtEpochMs ?: 0L },
+            )
+        }
+    }
+
+    /** Quante righe restano dopo i filtri: il numero mostrato in testa alla lista. */
+    fun countWhatsAppResults(groups: List<MessageThreadGroup>): Int = groups.sumOf { it.messages.size }
 
     private fun usefulNumber(raw: String?): String? =
         raw?.takeIf { it.isNotBlank() && !ContactLabels.isGeneric(it) }
@@ -449,6 +534,15 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
     private val _whatsAppMediaFilter = MutableStateFlow(WhatsAppMediaFilter.ALL)
     val whatsAppMediaFilter: StateFlow<WhatsAppMediaFilter> = _whatsAppMediaFilter.asStateFlow()
 
+    private val _whatsAppQuery = MutableStateFlow("")
+    val whatsAppQuery: StateFlow<String> = _whatsAppQuery.asStateFlow()
+
+    private val _whatsAppOnlyMedia = MutableStateFlow(false)
+    val whatsAppOnlyMedia: StateFlow<Boolean> = _whatsAppOnlyMedia.asStateFlow()
+
+    private val _whatsAppSort = MutableStateFlow(WhatsAppSort.NEWEST)
+    val whatsAppSort: StateFlow<WhatsAppSort> = _whatsAppSort.asStateFlow()
+
     private val _activeMediaPlayback = MutableStateFlow<MediaPlaybackRequest?>(null)
     val activeMediaPlayback: StateFlow<MediaPlaybackRequest?> = _activeMediaPlayback.asStateFlow()
 
@@ -462,6 +556,18 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectWhatsAppMediaFilter(filter: WhatsAppMediaFilter) {
         _whatsAppMediaFilter.value = filter
+    }
+
+    fun setWhatsAppQuery(query: String) {
+        _whatsAppQuery.value = query
+    }
+
+    fun setWhatsAppOnlyMedia(enabled: Boolean) {
+        _whatsAppOnlyMedia.value = enabled
+    }
+
+    fun setWhatsAppSort(sort: WhatsAppSort) {
+        _whatsAppSort.value = sort
     }
 
     fun openCallPlayback(record: RecordingEntity) {
