@@ -133,16 +133,19 @@ class CallStateMonitor(
     suspend fun incomingCallStartedAt(anchorMs: Long, windowMs: Long = 120_000L): CallerInfo? =
         withContext(Dispatchers.IO) {
             if (anchorMs <= 0L) return@withContext null
-            repeat(3) { attempt ->
+            // La riga di CallLog compare quando la chiamata finisce, e su questo telefono
+            // l'IMS la scrive anche qualche secondo dopo: con 3 tentativi da 250 ms il numero
+            // restava vuoto e la registrazione si chiamava "Numero sconosciuto" (2026-12-10).
+            repeat(10) { attempt ->
                 // La riga della nostra chiamata e' la piu' recente: nessuna chiamata puo' iniziare
-                // dopo di lei mentre e' in corso. 2 minuti coprono squilli lunghi senza prendere
-                // una chiamata precedente.
-                val entry = queryNewest(anchorMs - 120_000L, anchorMs + windowMs)
+                // dopo di lei mentre e' in corso. L'estremo superiore e' "adesso", non l'ancora:
+                // una chiamata da 140 secondi cade fuori da una finestra chiusa a +120 s.
+                val entry = queryNewest(anchorMs - windowMs, System.currentTimeMillis() + 5_000L)
                 if (entry != null && entry.type == CallLog.Calls.INCOMING_TYPE) {
                     val number = entry.number?.takeIf { it.isNotBlank() }
                     if (number != null) return@withContext CallerInfo(number, entry.cachedName)
                 }
-                if (attempt < 2) runCatching { Thread.sleep(250L) }
+                if (attempt < 9) runCatching { Thread.sleep(400L) }
             }
             null
         }

@@ -903,7 +903,12 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
 
     fun ambient() = ShiftForegroundService.ambient(appContext)
 
-    fun stopRecording() = runtime.coordinator.stopActive()
+    fun stopRecording() {
+        // Il pulsante dell'app non passa dal servizio: la memoria dell'ambient va spenta qui,
+        // altrimenti il prossimo avvio la riaccende e il motore resta occupato per le chiamate.
+        ShiftForegroundService.forgetAmbient(appContext)
+        runtime.coordinator.stopActive()
+    }
 
     private val _shizukuGuide = MutableStateFlow<ShizukuGuide.State?>(null)
     val shizukuGuide: StateFlow<ShizukuGuide.State?> = _shizukuGuide.asStateFlow()

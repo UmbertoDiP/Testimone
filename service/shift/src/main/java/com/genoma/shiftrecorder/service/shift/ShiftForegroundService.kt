@@ -115,6 +115,16 @@ class ShiftForegroundService : Service() {
             )
         }
 
+        /**
+         * Spegne la memoria dell'ambient. Senza questa riga il ripristino (aggiornamento, riavvio)
+         * riaccendeva la registrazione ambientale da sola: il motore restava occupato e le chiamate
+         * in entrata non si registravano piu' (misurato il 2026-12-10, due chiamate perse).
+         */
+        fun forgetAmbient(context: Context) {
+            context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_AMBIENT, false).apply()
+        }
+
         /** Registratore libero: conversazione dal vivo, salvata a parti nel vault. */
         fun live(context: Context, title: String) {
             ContextCompat.startForegroundService(
@@ -162,6 +172,7 @@ class ShiftForegroundService : Service() {
                 // La pausa vale solo dentro "sempre attivo": non deve spegnere il ripristino del turno.
                 if (settings.mode() == ShiftMode.ALWAYS_ON) settings.setAlwaysOnPaused(true)
                 remember(this, KEY_TURNO, false)
+                forgetAmbient(this)
                 ShiftRuntime.coordinator.stopActive()
                 ShiftRuntime.coordinator.refresh()
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -176,7 +187,7 @@ class ShiftForegroundService : Service() {
                     ShiftSettings(this).setAlwaysOnPaused(true)
                 }
                 remember(this, KEY_TURNO, false)
-                remember(this, KEY_AMBIENT, false)
+                forgetAmbient(this)
                 ShiftRuntime.coordinator.stopShift()
                 ShiftRuntime.coordinator.refresh()
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -200,6 +211,8 @@ class ShiftForegroundService : Service() {
             }
 
             ACTION_STOP_RECORDING -> {
+                // Fermare la registrazione spegne anche la memoria dell'ambient.
+                forgetAmbient(this)
                 ShiftRuntime.coordinator.stopActive()
                 postNotification("In attesa di chiamate")
             }

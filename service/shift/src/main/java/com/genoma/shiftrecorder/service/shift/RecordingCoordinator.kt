@@ -89,6 +89,10 @@ class RecordingCoordinator(
     @Volatile
     private var ambientWasOn: Boolean = false
 
+    /** Bordo di salita della chiamata VoIP: una riga di registro per chiamata, non una per update. */
+    @Volatile
+    private var voipSeen: Boolean = false
+
     /**
      * Avvio e chiusura di una sessione passano da qui: uno stop richiesto mentre
      * l'avvio e' ancora in volo non si perde (prima veniva scartato e la cattura
@@ -265,21 +269,18 @@ class RecordingCoordinator(
 
     fun onVoipChanged(active: Boolean) {
         refreshState()
+        if (active && !voipSeen) {
+            // Bordo di salita: una riga per chiamata, con il nome che l'app ha gia' in mano.
+            appendCaptureLog("squillo voip caller=${signals.voipCaller.value ?: "-"} live=$livePhase")
+        }
+        voipSeen = active
         if (active && canAutoRecord()) {
             val caller = signals.voipCaller.value
             scope.launch { sessionLock.withLock { begin(ActiveKind.VOIP, null, caller, "notifica") } }
-        } else if (active && pinGate.isActive()) {
+        } else if (active) {
             // Anche una chiamata VoIP merita il posto dell'ambient: si registra e poi si riprende.
-            scope.launch {
-                val paused = sessionLock.withLock { pauseAmbientForCapture() }
-                if (!paused) return@launch
-                val caller = signals.voipCaller.value
-                val started = sessionLock.withLock {
-                    if (canAutoRecord()) begin(ActiveKind.VOIP, null, caller, "notifica") else null
-                }
-                if (started == null) sessionLock.withLock { resumeAmbientIfNeeded() }
-            }
-        } else if (!active && activeKind == ActiveKind.VOIP) {
+            handleBusyIncoming(kind = ActiveKind.VOIP, source = "notifica")
+        } else if (activeKind == ActiveKind.VOIP) {
             scope.launch {
                 sessionLock.withLock {
                     finish("Chiamata VoIP terminata", shiftId ?: "manual")
@@ -293,6 +294,9 @@ class RecordingCoordinator(
         if (phase == SimCallPhase.RINGING) {
             simRingingObserved = true
             simRingingAt = System.currentTimeMillis()
+            // Riga durevole: se una chiamata squilla e non parte nulla, qui resta la prova
+            // che il segnale e' arrivato (il logcat si azzera, questo file no).
+            appendCaptureLog("squillo sim")
             refreshState()
             return
         }
@@ -316,38 +320,8 @@ class RecordingCoordinator(
             if (!canAutoRecord()) {
                 // Una registrazione ambientale in corso non deve far perdere la chiamata:
                 // si chiude l'ambient, si registra la chiamata e si riprende l'ambient dopo.
-                if (pinGate.isActive()) {
-                    scope.launch {
-                        val paused = sessionLock.withLock { pauseAmbientForCapture() }
-                        if (!paused) {
-                            android.util.Log.i(
-                                "ShiftCoordinator",
-                                "chiamata in entrata non innestata: pinConfigurato=true " +
-                                    "live=$livePhase attiva=${activeSessionId != null}",
-                            )
-                            return@launch
-                        }
-                        val started = sessionLock.withLock {
-                            val number = signals.number.value
-                            if (canAutoRecord() && policyAllows(number)) {
-                                begin(ActiveKind.SIM, number, signals.contact.value, "call-log")
-                            } else {
-                                null
-                            }
-                        }
-                        if (started == null) {
-                            sessionLock.withLock { resumeAmbientIfNeeded() }
-                        }
-                    }
-                    return
-                }
-                // Osservabilita' (R-888): se una chiamata in entrata non si innesta, si dice perche'.
-                android.util.Log.i(
-                    "ShiftCoordinator",
-                    "chiamata in entrata non innestata: pinConfigurato=${pinGate.isActive()} " +
-                        "pinSbloccato=${pinGate.isOpen()} live=$livePhase " +
-                        "attiva=${activeSessionId != null}",
-                )
+                // Con il PIN spento (default) questo ramo prima non girava affatto.
+                handleBusyIncoming(kind = ActiveKind.SIM, source = "call-log")
                 return
             }
             scope.launch {
@@ -375,12 +349,60 @@ class RecordingCoordinator(
     }
 
     /**
+     * Chiamata in entrata con il motore gia' occupato: si libera il posto dell'ambient, altrimenti
+     * si dichiara il motivo (log durevole + riga in interfaccia). Una chiamata persa non deve mai
+     * essere silenziosa: senza questa riga il difetto del 2026-12-10 e' stato invisibile per ore.
+     */
+    private fun handleBusyIncoming(kind: ActiveKind, source: String) {
+        val decision = IncomingCallPolicy.decide(
+            canStart = canAutoRecord(),
+            ambientPausable = canPauseAmbient(),
+            pinBlocked = pinGate.isActive() && !pinGate.isOpen(),
+            liveRunning = liveGroupId != null,
+        )
+        if (decision !is IncomingCallDecision.PauseAmbientThenCapture) {
+            val reason = (decision as? IncomingCallDecision.Skip)?.reason ?: "motore occupato"
+            noteSkip(kind, reason)
+            return
+        }
+        scope.launch {
+            val paused = sessionLock.withLock { pauseAmbientForCapture() }
+            if (!paused) {
+                noteSkip(kind, "ambient non mettibile in pausa")
+                return@launch
+            }
+            val started = sessionLock.withLock {
+                val number = signals.number.value
+                if (canAutoRecord() && policyAllows(number)) {
+                    begin(kind, number, signals.contact.value, source)
+                } else {
+                    null
+                }
+            }
+            if (started == null) sessionLock.withLock { resumeAmbientIfNeeded() }
+        }
+    }
+
+    private fun noteSkip(kind: ActiveKind, reason: String) {
+        val line = "skip kind=$kind reason=$reason live=$livePhase attiva=${activeSessionId != null} " +
+            "pin=${pinGate.isActive()} sbloccato=${pinGate.isOpen()}"
+        android.util.Log.i("ShiftCoordinator", "chiamata in entrata non registrata: $line")
+        appendCaptureLog(line)
+        lastEvent = "Chiamata non registrata: $reason"
+        refreshState()
+    }
+
+    /** L'ambient si puo' mettere in pausa: e' nostro e non e' una sessione libera manuale. */
+    private fun canPauseAmbient(): Boolean =
+        activeKind == ActiveKind.AMBIENT && activeSessionId != null &&
+            livePhase == LivePhase.IDLE && liveGroupId == null
+
+    /**
      * Chiude l'ambient in corso per far posto a una chiamata. Ritorna true se l'ha davvero
      * messo in pausa: una sessione libera (manuale) non si interrompe mai da sola.
      */
     private suspend fun pauseAmbientForCapture(): Boolean {
-        if (activeKind != ActiveKind.AMBIENT || activeSessionId == null) return false
-        if (livePhase != LivePhase.IDLE || liveGroupId != null) return false
+        if (!canPauseAmbient()) return false
         android.util.Log.i("ShiftCoordinator", "chiamata in entrata: ambient in pausa")
         ambientWasOn = true
         finishChunk("Chiamata in arrivo", shiftId ?: "manual")

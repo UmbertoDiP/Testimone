@@ -590,3 +590,46 @@ Il falco ha trovato che la seconda figura della landing conteneva una **chat di 
 Verificato in produzione: 3 immagini decodificate 1080x2392, captions e alt allineati, favicon 200,
 `?demo=1` con righe finte e banner, 0 risorse 404 e 0 errori console. Commit: `0e23b23` (Testimone),
 `cfb4bf0` (TestimoneSite).
+
+## 2026-12-10 (sera) — chiamata persa con la registrazione ambientale accesa
+
+Segnalazione owner: "mi hanno chiamato ma non ha registrato la chiamata". Misurato sul telefono
+(release 0.18.1, processo vivo dalle 17:04, servizio in primo piano):
+
+| Evidenza | Valore |
+|---|---|
+| Chiamata in entrata 18:00:27, 140 s (`type=1`) | non registrata (`content query call_log`) |
+| Chiamata VoIP 19:34:42-19:36:02 (audio mode `MODE_IN_COMMUNICATION`) | non registrata |
+| `dumpsys audio` | sessione `VOICE_RECOGNITION` uid 10645 aperta dalle 17:0x alle 22:11, con `silenced` esattamente durante le chiamate |
+| Registrazioni del giorno | solo 09:00 e 10:07 (prima del riavvio delle 17:04) |
+
+Catena rotta, due difetti che si sommano:
+
+1. `ShiftForegroundService.ACTION_STOP_RECORDING` e il pulsante "Ferma registrazione"
+   (`ShiftViewModel.stopRecording`) **non azzeravano** la memoria `KEY_AMBIENT`: al primo ripristino
+   (aggiornamento, riavvio, ripartenza del processo) l'ambient ripartiva **da sola**. Alle 16:37 era
+   stato installato 0.18.1 e alle 17:04 il ripristino ha riaperto il microfono.
+2. Con l'ambient in corso il motore non e' libero: il ramo che mette in pausa l'ambient era protetto
+   da `pinGate.isActive()`, quindi girava **solo con il PIN acceso**. Con il PIN spento (default di
+   prodotto) la chiamata veniva scartata **senza log e senza riga in interfaccia**.
+
+Correzioni (release 0.18.2, installata in place, dati intatti):
+
+| Componente | Prima | Adesso |
+|---|---|---|
+| `IncomingCallPolicy` (nuovo, puro) | decisione sparsa nel coordinatore | `Capture` / `PauseAmbientThenCapture` / `Skip(motivo)`, con 9 test |
+| `RecordingCoordinator` | pausa ambient solo con PIN attivo | pausa sempre, ambient ripreso dopo la chiamata; SIM e VoIP sullo stesso percorso |
+| Chiamata persa | silenziosa | `lastEvent = "Chiamata non registrata: <motivo>"` + riga in `files/logs/capture.log` |
+| `ShiftForegroundService` | `KEY_AMBIENT` mai spento | `forgetAmbient()` su stop, pausa "Sempre attivo", fine turno e dal pulsante dell'app |
+| `CallStateMonitor` | 3 tentativi x 250 ms, finestra chiusa a +120 s | 10 x 400 ms con estremo superiore "adesso": su una chiamata da 140 s la riga di CallLog cadeva fuori finestra |
+| Registro durevole | solo esito positivo | anche `squillo sim`, `squillo voip`, `skip <motivo>` |
+
+Test: `:service:shift` 18/18 (9 nuovi), `:app` 78/78 (1 nuovo), `:data:vault` 195/195.
+Verifica: nessuna sessione di registrazione attiva dopo lo stop (session 4041 sparita da
+`dumpsys audio`); con `am force-stop` + riapertura il turno **resta ripristinato** e l'ambient e'
+ripartita solo perche' la memoria era ancora accesa dal percorso vecchio. La prova "stop -> riavvio
+-> nessun ambient" e' dichiarata come **da rifare con il build 0.18.2** (il telefono era in uso).
+
+Debito dichiarato: `files/logs/capture.log` non e' leggibile senza root ne' esportato nello ZIP:
+la diagnosi viva si fa con `adb logcat -s ShiftCoordinator`; il travaso nel pacchetto di export
+resta da fare (senza rompere la verifica del manifest).
