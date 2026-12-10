@@ -99,7 +99,7 @@ jobs:
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
           mkdir -p out
-          cp "$APK" "out/ShiftRecorder-${{ steps.version.outputs.name }}.apk"
+          cp "$APK" "out/Testimone-${{ steps.version.outputs.name }}.apk"
           (cd out && sha256sum ./*.apk > SHA256SUMS.txt)
           cat out/SHA256SUMS.txt
 
@@ -110,7 +110,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.name }}
-          name: Shift Recorder v${{ steps.version.outputs.name }}
+          name: Testimone v${{ steps.version.outputs.name }}
           generate_release_notes: true
           body: |
             APK firmato per installazione diretta.
@@ -119,9 +119,9 @@ jobs:
             aggiungi l'URL di questo repository in Obtainium e riceverai le nuove versioni.
 
             Verifica integrita':
-            `sha256sum ShiftRecorder-${{ steps.version.outputs.name }}.apk`
+            `sha256sum Testimone-${{ steps.version.outputs.name }}.apk`
           files: |
-            out/ShiftRecorder-${{ steps.version.outputs.name }}.apk
+            out/Testimone-${{ steps.version.outputs.name }}.apk
             out/SHA256SUMS.txt
 
       - name: Pulizia keystore

@@ -132,7 +132,8 @@ export function renderTabNav(map = SECTIONS_MAP, activeTab = null, opts = {}) {
       + `<span class="tabico">${iconSvg(t.icon || 'activity')}</span>`
       + `<span class="tablabel">${escapeHtml(t.title || t.id)}</span>${badge}</a>`;
   }).join('');
-  return `<div class="tabbar"><div class="tabs" role="tablist" aria-label="Sezioni della dashboard" data-tabs>${items}</div></div>`;
+  // Il contenitore `.tabbar` e` il nav esterno (#tabs): qui si rende solo la fila, senza annidarlo.
+  return `<div class="tabs" role="tablist" aria-label="Sezioni della dashboard" data-tabs>${items}</div>`;
 }
 
 // Tastiera: ritorna l'id della tab da attivare. Le frecce girano (wrapping); Home/End ai bordi.

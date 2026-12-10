@@ -635,9 +635,9 @@ function wireTabScroll() {
   document.addEventListener('click', (e) => {
     const t = e.target;
     if (!t || !t.closest) return;
-    if (t.closest('[data-tab]')) requestAnimationFrame(() => sync(document.querySelector('.tabbar')));
+    if (t.closest('[data-tab]')) requestAnimationFrame(() => sync(document.getElementById('tabs')));
   });
-  requestAnimationFrame(() => sync(document.querySelector('.tabbar')));
+  requestAnimationFrame(() => sync(document.getElementById('tabs')));
 }
 
 function showLogin(reason) {
