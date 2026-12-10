@@ -126,6 +126,30 @@ const fixture = await buildFixture();
     throw e;
   }
 
+  // ricerca locale nei messaggi (T-222): filtra il DOM senza ri-renderizzare
+  await page.click('[data-tab="messaggi"]');
+  await page.waitForSelector('[data-msg-search]');
+  await page.click('[data-msg-channel="whatsapp"]');
+  await page.waitForTimeout(200);
+  const rowsBefore = await page.locator('[data-msg-row]:visible').count();
+  check('ricerca: righe visibili prima di cercare', rowsBefore > 0, `${rowsBefore} righe`);
+  await page.fill('[data-msg-search]', '0003');
+  await page.waitForTimeout(200);
+  const rowsAfter = await page.locator('[data-msg-row]:visible').count();
+  const counterTxt = (await page.textContent('[data-msg-search-count]')) || '';
+  check('ricerca: filtra le righe', rowsAfter === 1 && rowsBefore > rowsAfter, `${rowsBefore} -> ${rowsAfter}`);
+  const wordAfter = rowsAfter === 1 ? 'risultato' : 'risultati';
+  check('ricerca: contatore coerente', counterTxt.includes(`${rowsAfter} ${wordAfter}`), counterTxt.trim());
+  await page.fill('[data-msg-search]', 'zzzznonesiste');
+  await page.waitForTimeout(200);
+  const rowsNone = await page.locator('[data-msg-row]:visible').count();
+  const emptyShown = await page.isVisible('[data-msg-search-empty]');
+  check('ricerca: zero risultati dichiarato', rowsNone === 0 && emptyShown, `${rowsNone} righe, nota=${emptyShown}`);
+  await page.fill('[data-msg-search]', '');
+  await page.waitForTimeout(200);
+  const rowsBack = await page.locator('[data-msg-row]:visible').count();
+  check('ricerca: svuotando torna tutto', rowsBack === rowsBefore, `${rowsBack} di ${rowsBefore}`);
+
   await page.click('[data-tab="calendario"]');
   await page.waitForSelector('[data-cal-day="2026-12-03"]');
   await page.click('[data-cal-day="2026-12-03"]');
@@ -133,6 +157,20 @@ const fixture = await buildFixture();
 
   const rowCount = await page.locator('[data-media-row]').count();
   check('righe media nel giorno', rowCount >= 3, `${rowCount} righe`);
+
+  // ricerca nel dettaglio giorno: stesso comportamento, altra lista
+  const calBefore = await page.locator('[data-cal-dialog] [data-calt-id]:visible').count();
+  await page.fill('[data-cal-search]', '0002');
+  await page.waitForTimeout(200);
+  const calAfter = await page.locator('[data-cal-dialog] [data-calt-id]:visible').count();
+  const calCount = (await page.textContent('[data-cal-search-count]')) || '';
+  const wordCal = calAfter === 1 ? 'risultato' : 'risultati';
+  check('ricerca giorno: filtra la timeline', calAfter === 1 && calBefore > calAfter, `${calBefore} -> ${calAfter}`);
+  check('ricerca giorno: contatore coerente', calCount.includes(`${calAfter} ${wordCal}`), calCount.trim());
+  await page.fill('[data-cal-search]', '');
+  await page.waitForTimeout(150);
+  const calBack = await page.locator('[data-cal-dialog] [data-calt-id]:visible').count();
+  check('ricerca giorno: svuotando torna tutto', calBack === calBefore, `${calBack} di ${calBefore}`);
 
   // player persistente: play dalla prima riga
   await page.click('[data-media-play]');

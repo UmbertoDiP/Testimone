@@ -98,3 +98,28 @@ test('timeline con meno del limite non mostra pulsanti ne\' conteggi inutili', (
   assert.match(html, /data-calt-id="a1"/);
   assert.doesNotMatch(html, /data-calt-more/);
 });
+
+test('ogni riga filtrabile porta il testo su cui cerca la ricerca locale (T-222)', () => {
+  const html = messagesDynamicHtml(
+    { calls, whatsapp: wa, contacts: [], groups: [] },
+    SECTIONS_MAP,
+    { unlocked: true, channel: 'whatsapp', filters: { whatsapp: 'all' } },
+  );
+  assert.match(html, /data-msg-search/, 'campo di ricerca presente');
+  const rows = [...html.matchAll(/<article class="msg-row"[^>]*data-search-text="([^"]*)"/g)].map((m) => m[1]);
+  assert.equal(rows.length, 3, 'una riga per messaggio, tutte cercabili');
+  assert.ok(rows.some((t) => t.includes('capo')), 'il contatto finisce nel testo cercabile');
+  assert.ok(rows.every((t) => !/riproduci|scarica/i.test(t)), 'le etichette dei pulsanti non inquinano la ricerca');
+});
+
+test('il dettaglio giorno porta il campo di ricerca e il testo delle sue righe (T-222)', () => {
+  const data = {
+    days: [], backups: [],
+    items: [{ id: 'w1', kind: 'whatsapp', day: '2026-12-04', at: '2026-12-04T09:00:00Z', thread: 'Mamma', body: 'cena', mediaKind: 'text' }],
+  };
+  const html = calendarDynamicHtml(data, SECTIONS_MAP, { month: '2026-12', selected: '2026-12-04', dayScope: 'day' });
+  assert.match(html, /data-cal-search/);
+  const row = html.match(/<li class="caltrow"[^>]*data-calt-id="w1"[^>]*>/);
+  assert.ok(row, 'riga della timeline presente');
+  assert.match(row[0], /data-search-text="[^"]*mamma[^"]*cena/, 'contatto e testo finiscono nel cercabile');
+});

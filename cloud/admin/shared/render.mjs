@@ -9,6 +9,7 @@
 import { staleInfo, humanAge, clockTime, fmtNum, THRESHOLDS } from './format.mjs';
 import { sectionStatus, kpiLevel, pageHealth } from './health.mjs';
 import { iconSvg } from './icons.mjs';
+import { haystackOf } from './search.mjs';
 import { SECTIONS_MAP, orderedSections, tabDef } from './sections.mjs';
 import { defaultTabId, normalizeTab, tabEntries, tabCounts, renderTabNav, visibleTabIds } from './tabs.mjs';
 // Motore dei filtri/KPI del Bug Monitor e normalizzatore del registro di governance: PURI e condivisi
@@ -2873,7 +2874,9 @@ function calTimelineHtml(items, view, activePlayer, limit) {
         + ` aria-label="${esc((labels.selectRow || 'Seleziona') + ' ' + (it.mediaName || it.id))}"></label>`
       : '<span class="rowcheck" aria-hidden="true"></span>';
     const player = isMedia && it.hasBlob ? msgMediaPlayerHtml(it, activePlayer, labels) : '';
+    const searchText = haystackOf(it.thread, it.sender, it.body, it.mediaName, it.mediaKind, kindLabel, meta);
     return `<li class="caltrow" data-calt-id="${esc(it.id)}" data-calt-kind="${esc(it.kind)}"`
+      + ` data-search-text="${esc(searchText)}"`
       + `${isMedia && it.hasBlob ? ` data-media-row data-media-id="${esc(it.id)}" data-media-kind="${esc(it.mediaKind || '')}"` : ''}>`
       + `${check}`
       + `<time class="caltime" datetime="${esc(it.at || '')}">${esc(clockTime(it.at))}</time>`
@@ -2915,6 +2918,15 @@ function calDialogHtml(data, model, selected, view, state) {
     + `<button type="button" class="calfilter${scope === 'all' ? ' is-on' : ''}" data-cal-scope="all" aria-pressed="${scope === 'all' ? 'true' : 'false'}">${esc(labels.scopeAll || 'Tutto')}</button>`
     + `<button type="button" class="calfilter" data-verify-media title="${esc(labels.verifyMediaHint || 'misura byte, durata e segnale di ogni media del giorno')}">${esc(labels.verifyMedia || 'Verifica media')}</button>`
     + '</div>';
+  const searchBar = `<div class="searchbar" role="search">
+      <input type="search" data-cal-search value="${esc(state && state.calQuery ? state.calQuery : '')}"
+        placeholder="${esc(labels.searchPlaceholder || 'Cerca nel giorno (contatto, testo, file)')}"
+        aria-label="${esc(labels.searchLabel || 'Cerca nel giorno')}" autocomplete="off">
+      <span class="muted small" data-cal-search-count aria-live="polite"></span>
+      <button type="button" class="iconbtn" data-cal-search-clear hidden
+        aria-label="${esc(labels.searchClear || 'Cancella ricerca')}">${iconSvg('x')}</button>
+    </div>
+    <div class="note" data-cal-search-empty hidden>${esc(labels.searchEmpty || 'nessuna voce corrisponde alla ricerca')}</div>`;
   const line = summary ? `<div class="kv"><span>${esc(scope === 'all' ? (labels.allSummary || 'Totale complessivo') : (labels.daySummary || 'Totale giorno'))} <b>${esc(summary)}</b></span></div>`
     : `<div class="muted">${esc(labels.noData || 'nessuna voce in questo giorno nella fonte')}</div>`;
   return `<div class="caldialog is-open" data-cal-dialog role="dialog" aria-modal="true" aria-labelledby="cal-dialog-title">
@@ -2922,7 +2934,7 @@ function calDialogHtml(data, model, selected, view, state) {
       <div class="caldialoghead"><h3 id="cal-dialog-title">${esc(title)}</h3>
         <button type="button" class="iconbtn" data-cal-close aria-label="${esc(labels.closeLabel || 'Chiudi dettaglio')}"
           title="${esc(labels.closeLabel || 'Chiudi dettaglio')}">${iconSvg('x')}</button></div>
-      <div class="caldialogbody">${scopeToggle}${line}${scope === 'day' ? calEntriesHtml(detail.agg, view) : ''}
+      <div class="caldialogbody">${scopeToggle}${searchBar}${line}${scope === 'day' ? calEntriesHtml(detail.agg, view) : ''}
         ${calTimelineHtml(items, view, state && state.activePlayer, state && state.timelineLimit)}
         ${calBackupsHtml(detail.backups, view)}
         <div class="muted small">${esc(labels.zeroKnowledgeNote || 'i backup sono cifrati (AES-GCM): la decifratura resta nell app con il codice di recupero')}</div>
@@ -3222,7 +3234,10 @@ function bodyMessagesChannel(channelDef, items, state, labels) {
       }
     }
     const playerHtml = msgMediaPlayerHtml(it, state.activePlayer, labels);
-    return `<article class="msg-row" data-msg-row="${esc(it.id)}" data-msg-kind="${esc(it.mediaKind)}">`
+    // `data-search-text` = cio' che l'utente vede come contenuto (non le etichette dei pulsanti).
+    const searchText = haystackOf(it.thread, it.sender, it.body, it.mediaName, it.mediaKind, fmtMsgWhen(it.at));
+    return `<article class="msg-row" data-msg-row="${esc(it.id)}" data-msg-kind="${esc(it.mediaKind)}"`
+      + ` data-search-text="${esc(searchText)}">`
       + `<div class="msg-row-head">`
       + `<div><b>${esc(it.thread || 'Sconosciuto')}</b>`
       + `${it.sender && it.sender !== it.thread ? ` <span class="muted small">(${esc(it.sender)})</span>` : ''}`
@@ -3243,7 +3258,8 @@ function conversationsHtml(conversations, labels) {
     const meta = [fmtMsgWhen(c.lastAt), `${c.count} ${c.count === 1 ? 'messaggio' : 'messaggi'}`];
     if (c.media) meta.push(`${c.media} media`);
     const grp = c.group ? `<span class="chip">${esc(c.group.kind || '')}</span>` : '';
-    return `<article class="msg-row" data-msg-conv="${esc(c.thread)}">`
+    return `<article class="msg-row" data-msg-conv="${esc(c.thread)}"`
+      + ` data-search-text="${esc(haystackOf(c.thread, c.group && c.group.kind, c.count + ' messaggi'))}">`
       + `<div class="msg-row-head"><div><b>${esc(c.thread)}</b> ${grp}`
       + `<div class="muted small">${esc(meta.filter(Boolean).join(' · '))}</div></div>`
       + `<div class="msg-row-act"><button type="button" class="btn btn-secondary" data-msg-open-conv="${esc(c.thread)}">Apri chat</button></div></div>`
@@ -3374,7 +3390,19 @@ export function messagesDynamicHtml(data, map = SECTIONS_MAP, state = {}) {
     }
   }
 
-  return `<div class="msg-root" data-msg-root>${vaultBox}${groupChips}${channelTabs}${bodyHtml}</div>`;
+  const searchBar = (unlocked && !d.error)
+    ? `<div class="searchbar" role="search">
+        <input type="search" data-msg-search value="${esc(state.q || '')}"
+          placeholder="${esc(labels.searchPlaceholder || 'Cerca in messaggi, contatti e file')}"
+          aria-label="${esc(labels.searchLabel || 'Cerca nei messaggi')}" autocomplete="off">
+        <span class="muted small" data-msg-search-count aria-live="polite"></span>
+        <button type="button" class="iconbtn" data-msg-search-clear hidden
+          aria-label="${esc(labels.searchClear || 'Cancella ricerca')}">${iconSvg('x')}</button>
+      </div>
+      <div class="note" data-msg-search-empty hidden>${esc(labels.searchEmpty || 'nessuna voce corrisponde alla ricerca')}</div>`
+    : '';
+
+  return `<div class="msg-root" data-msg-root>${vaultBox}${groupChips}${channelTabs}${searchBar}${bodyHtml}</div>`;
 }
 
 function bodyMessages(d, ctx = {}) {

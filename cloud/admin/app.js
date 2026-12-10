@@ -16,6 +16,7 @@ import { monthKeyOf, toDayKey, shiftMonth, rangeFor, isValidDayKey, moveFocus } 
 import { unlockVmk, decryptChunk, decryptFile } from './shared/vault-decrypt.mjs';
 import { loadDecryptedMedia, MAX_MEDIA_BYTES } from './shared/vault-player.mjs';
 import { zipBlob, crc32, safeName, buildManifest } from './shared/zip.mjs';
+import { normalizeText } from './shared/search.mjs';
 import { buildDossierPrintHtml } from './shared/dossier-print.mjs';
 import { resolveMediaDescriptor, checkBrowserMediaSupport, MEDIA_KINDS } from './shared/media-kinds.mjs';
 import { createQueue } from './shared/player-queue.mjs';
@@ -733,6 +734,7 @@ function calRerender() {
   if (!root) return;
   root.innerHTML = calendarDynamicHtml(calData, SECTIONS_MAP, { ...calState, activePlayer: msgState.activePlayer }, Date.now())
     + calendarDataScript(calData);
+  reapplySearches();
   if (calState.selected) {
     const close = root.querySelector('[data-cal-close]');
     if (close && close.focus) close.focus();
@@ -1210,10 +1212,52 @@ function lockVaultMemory() {
   if (document.querySelector('[data-cal]')) calRerender();
 }
 
+// RICERCA LOCALE (T-222): si filtra il DOM gia' decifrato, non si ri-renderizza a ogni tasto.
+// Cosi' il cursore non salta, non si rifa' la rete e la risposta e' immediata. Il testo cercabile
+// lo scrive il renderer in `data-search-text` (contenuto, non etichette dei pulsanti).
+function applyTextFilter(input, { rows, count, empty }) {
+  if (!input) return;
+  const tokens = normalizeText(input.value).split(' ').filter(Boolean).slice(0, 8);
+  let shown = 0;
+  for (const row of document.querySelectorAll(rows)) {
+    const hay = row.getAttribute('data-search-text') || normalizeText(row.textContent);
+    const ok = tokens.every((t) => hay.indexOf(t) >= 0);
+    row.hidden = !ok;
+    if (ok) shown += 1;
+  }
+  const countEl = document.querySelector(count);
+  const emptyEl = document.querySelector(empty);
+  const used = tokens.length > 0;
+  if (countEl) countEl.textContent = used ? `${shown} ${shown === 1 ? 'risultato' : 'risultati'}` : '';
+  if (emptyEl) emptyEl.hidden = !used || shown > 0;
+  const clearBtn = input.parentElement && input.parentElement.querySelector('[data-msg-search-clear], [data-cal-search-clear]');
+  if (clearBtn) clearBtn.hidden = !used;
+}
+
+function reapplySearches() {
+  const msgInput = document.querySelector('[data-msg-search]');
+  if (msgInput) {
+    applyTextFilter(msgInput, {
+      rows: '[data-msg-row], [data-msg-conv]',
+      count: '[data-msg-search-count]',
+      empty: '[data-msg-search-empty]',
+    });
+  }
+  const calInput = document.querySelector('[data-cal-search]');
+  if (calInput) {
+    applyTextFilter(calInput, {
+      rows: '[data-cal-dialog] [data-calt-id]',
+      count: '[data-cal-search-count]',
+      empty: '[data-cal-search-empty]',
+    });
+  }
+}
+
 function messagesRerender() {
   const root = document.querySelector('[data-msg-root]');
   if (!root || !root.parentElement) return;
   root.parentElement.innerHTML = messagesDynamicHtml(msgData, SECTIONS_MAP, msgState);
+  reapplySearches();
   scheduleVaultAutoUnlock();
 }
 
@@ -2070,6 +2114,41 @@ function wireMessages() {
   });
 }
 
+// Ricerca locale: un solo listener delegato per i due campi (messaggi e dettaglio giorno).
+function wireSearch() {
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (!t || !t.matches) return;
+    if (t.matches('[data-msg-search]')) {
+      msgState.q = t.value;
+      applyTextFilter(t, { rows: '[data-msg-row], [data-msg-conv]', count: '[data-msg-search-count]', empty: '[data-msg-search-empty]' });
+    } else if (t.matches('[data-cal-search]')) {
+      calState.calQuery = t.value;
+      applyTextFilter(t, { rows: '[data-cal-dialog] [data-calt-id]', count: '[data-cal-search-count]', empty: '[data-cal-search-empty]' });
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (!t || !t.matches || e.key !== 'Escape') return;
+    if (!t.matches('[data-msg-search], [data-cal-search]')) return;
+    t.value = '';
+    if (t.matches('[data-msg-search]')) msgState.q = '';
+    else calState.calQuery = '';
+    t.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const clear = t.closest('[data-msg-search-clear], [data-cal-search-clear]');
+    if (!clear) return;
+    const input = clear.parentElement && clear.parentElement.querySelector('input[type="search"]');
+    if (!input) return;
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    if (input.focus) input.focus();
+  });
+}
+
 function init() {
   session = loadSession();
   sessionRole = loadRole();
@@ -2077,6 +2156,7 @@ function init() {
   profile = loadProfile();
   wireCalendar();
   wireMessages();
+  wireSearch();
   document.addEventListener('change', (e) => {
     const sel = e.target && e.target.matches ? (e.target.matches('[data-account-switch]') ? e.target : null) : null;
     if (!sel) return;

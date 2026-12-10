@@ -36,7 +36,7 @@ dal traduttore; aggiungerle solo in italiano romperebbe la parita' dichiarata.
 |---|---|---|---|
 | T-220 | ZIP in streaming oltre 200 MB | scritto in casa (`zipStream` + `createZipVerifier`) | **fatto**: generatore pigro (un file alla volta, byte identici a `zipStore`) + verifica incrementale CRC/size senza buffer completo; resta dichiarato che il `Blob` finale e' ancora in RAM (T-220b: `showSaveFilePicker`) |
 | T-221 | Liste virtualizzate | algoritmo `NeXTs/Clusterize.js` (MIT) | la timeline tronca a 200: la virtualizzazione sostituisce un bug |
-| T-222 | Ricerca full-text client | `lucaong/minisearch` (MIT, 76 KB ESM) | ricerca su migliaia di metadati decifrati in RAM |
+| T-222 | Ricerca full-text client | scritta in casa (`shared/search.mjs`, 0 KB di dipendenze) | **fatto**: filtro AND su testo normalizzato (accenti compresi), su messaggi, conversazioni e timeline del giorno; contatore "N risultati", nota "nessuna voce", Esc per svuotare. `minisearch` resta il piano B se le voci passano a centinaia di migliaia |
 | T-223 | Controlli accessibili del player | `muxinc/media-chrome` (MIT, 174 KB) | solo se i controlli scritti a mano non passano l'audit a11y |
 
 ---

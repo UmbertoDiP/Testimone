@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.25",
-  "builtAt": "2026-12-10T10:05:00Z",
+  "version": "0.1.26",
+  "builtAt": "2026-12-10T10:50:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Timeline oltre 200 voci con pulsante 'Mostra altre' (niente taglio muto) e ZIP in streaming: generatore pigro byte-identico al precedente e verifica incrementale CRC/dimensione voce per voce, senza buffer completo in RAM."
+  "notes": "Ricerca locale su messaggi, conversazioni e dettaglio giorno (accenti compresi, contatore risultati, Esc per svuotare), oltre a timeline con 'Mostra altre' e ZIP in streaming verificato."
 }
