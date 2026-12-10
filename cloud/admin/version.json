@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.23",
-  "builtAt": "2026-12-05T19:30:00Z",
+  "version": "0.1.24",
+  "builtAt": "2026-12-10T08:55:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Canale SMS separato da WhatsApp: i messaggi kind SMS si leggono nel loro canale, con lo stesso player."
+  "notes": "Pannello allineato all'app: player persistente con coda, selezione multipla con ZIP e manifest SHA-256, verifica di autenticita' dei media, calendario sopra la piega (528 px da 1171 px a 390x844), tab in due gruppi con indizio di scorrimento, una sola palette condivisa con l'app e presidio di contrasto AA su 18 coppie per tema."
 }

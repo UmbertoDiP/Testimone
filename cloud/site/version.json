@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.2.0",
-  "builtAt": "2026-12-04T14:40:00Z",
+  "version": "0.1.24",
+  "builtAt": "2026-12-10T08:50:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Pannello/landing produzione: tema con chiave canonica `testimone-theme` e fallback legacy `testimone.theme` in TUTTI i boot (index.html + js/chrome.js + shared/theme.mjs), CTA `.cbtn` 44px, description 168 caratteri, sitemap.xml (5 pagine, /app escluso), toggle lingua con accessible name \"IT — Lingua\". Gate temi: /app noindex intenzionale solo con header X-Robots-Tag verificato. Test: unit pannello 47/47 + gate temi 12/12, build 86 file."
+  "notes": "Pannello allineato all'app: player persistente con coda, selezione multipla con ZIP e manifest SHA-256, verifica di autenticita' dei media, calendario sopra la piega (528 px da 1171 px a 390x844), tab in due gruppi con indizio di scorrimento, una sola palette condivisa con l'app e presidio di contrasto AA su 18 coppie per tema."
 }
