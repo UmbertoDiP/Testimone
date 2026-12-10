@@ -111,6 +111,8 @@
     <string name="save_done_downloads">ダウンロード/Testimone に保存しました: %1$s</string>
     <string name="save_failed">保存に失敗しました</string>
     <string name="recording_quality_warning">品質を確認してください（%1$s）</string>
+    <string name="pin_required_title">シフトのPIN</string>
+    <string name="pin_required_body">オフ: アプリはコードなしで動作します。オン: シフトの開始と終了にPINが必要です。</string>
     <string name="export_ready">準備完了：%1$s（%2$s）</string>
     <string name="export_empty">記録を1件以上選んでください。</string>
     <string name="export_cancel">キャンセル</string>

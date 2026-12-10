@@ -111,6 +111,8 @@
     <string name="save_done_downloads">다운로드/Testimone에 저장했습니다: %1$s</string>
     <string name="save_failed">저장하지 못했습니다</string>
     <string name="recording_quality_warning">품질을 확인하세요(%1$s)</string>
+    <string name="pin_required_title">근무 PIN</string>
+    <string name="pin_required_body">꺼짐: 앱이 코드 없이 작동합니다. 켜짐: 근무 시작과 종료에 PIN이 필요합니다.</string>
     <string name="export_ready">준비됨: %1$s (%2$s)</string>
     <string name="export_empty">기록을 하나 이상 선택하세요.</string>
     <string name="export_cancel">취소</string>

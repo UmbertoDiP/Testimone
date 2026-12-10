@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Salvestatud kausta Allalaadimised/Testimone: %1$s</string>
     <string name="save_failed">Salvestamine ebaõnnestus</string>
     <string name="recording_quality_warning">Kvaliteet vajab kontrolli (%1$s)</string>
+    <string name="pin_required_title">Vahetuse PIN</string>
+    <string name="pin_required_body">Väljas: rakendus töötab ilma koodita. Sees: vahetuse alustamiseks ja lõpetamiseks on PIN vajalik.</string>
     <string name="export_ready">Valmis: %1$s (%2$s)</string>
     <string name="export_empty">Vali vähemalt üks salvestis.</string>
     <string name="export_cancel">Tühista</string>

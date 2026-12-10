@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Shranjeno v Prenosi/Testimone: %1$s</string>
     <string name="save_failed">Shranjevanje ni uspelo</string>
     <string name="recording_quality_warning">Kakovost je treba preveriti (%1$s)</string>
+    <string name="pin_required_title">PIN izmene</string>
+    <string name="pin_required_body">Izklopljeno: aplikacija deluje brez kode. Vklopljeno: za začetek in konec izmene je potreben PIN.</string>
     <string name="export_ready">Pripravljeno: %1$s (%2$s)</string>
     <string name="export_empty">Izberi vsaj en vnos.</string>
     <string name="export_cancel">Prekliči</string>

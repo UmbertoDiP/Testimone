@@ -150,6 +150,8 @@
     <string name="save_done_downloads">Salvato in Download/Testimone: %1$s</string>
     <string name="save_failed">Salvataggio non riuscito</string>
     <string name="recording_quality_warning">Qualità da controllare (%1$s)</string>
+    <string name="pin_required_title">PIN del turno</string>
+    <string name="pin_required_body">Spento: l\'app funziona senza codici. Acceso: serve un PIN per avviare e fermare il turno.</string>
     <string name="export_ready">Pronto: %1$s (%2$s)</string>
     <string name="export_empty">Seleziona almeno una voce.</string>
     <string name="export_cancel">Annulla</string>

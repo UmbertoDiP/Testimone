@@ -15,6 +15,7 @@ import com.genoma.shiftrecorder.ui.ShiftViewModel
 import com.genoma.shiftrecorder.ui.theme.ShiftRecorderTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -31,6 +32,8 @@ class AppLockInstrumentedTest {
     @Before
     fun setUp() {
         val app = ApplicationProvider.getApplicationContext<Application>()
+        // Il lock dell'app esiste solo con il PIN acceso: qui lo accendiamo di proposito.
+        ShiftRuntime.pinGate.setRequired(true)
         ShiftRuntime.pinGate.configure("1234")
         ShiftRuntime.pinGate.lock()
         ShiftRuntime.coordinator.refresh()
@@ -83,6 +86,11 @@ class AppLockInstrumentedTest {
         assertEquals(0, composeRule.onAllNodesWithTag("shift_list").fetchSemanticsNodes().size)
         assertTrue(viewModel.appLockState.value.isLocked)
     }
-}
 
-```---
+    @After
+    fun ripristinaLoStatoCondiviso() {
+        // Il PIN acceso in questa classe non deve arrivare alle successive.
+        TestIsolation.reset(ApplicationProvider.getApplicationContext())
+    }
+
+}

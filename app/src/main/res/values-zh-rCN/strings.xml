@@ -389,6 +389,8 @@
     <string name="save_done_downloads">已保存到 下载/Testimone：%1$s</string>
     <string name="save_failed">保存失败</string>
     <string name="recording_quality_warning">质量需要检查（%1$s）</string>
+    <string name="pin_required_title">班次 PIN</string>
+    <string name="pin_required_body">关闭：应用无需验证码即可使用。开启：开始和结束班次需要 PIN。</string>
     <string name="export_ready">已就绪：%1$s（%2$s）</string>
     <string name="export_empty">请至少选择一条记录。</string>
     <string name="export_cancel">取消</string>

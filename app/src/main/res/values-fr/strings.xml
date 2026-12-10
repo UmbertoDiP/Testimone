@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Enregistré dans Téléchargements/Testimone : %1$s</string>
     <string name="save_failed">Échec de l’enregistrement</string>
     <string name="recording_quality_warning">Qualité à vérifier (%1$s)</string>
+    <string name="pin_required_title">PIN du service</string>
+    <string name="pin_required_body">Désactivé : l’app fonctionne sans code. Activé : un PIN est nécessaire pour démarrer et arrêter le service.</string>
     <string name="export_ready">Prêt : %1$s (%2$s)</string>
     <string name="export_empty">Sélectionner au moins une entrée.</string>
     <string name="export_cancel">Annuler</string>

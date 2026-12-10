@@ -13,9 +13,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.genoma.shiftrecorder.data.vault.MessageEntity
+import com.genoma.shiftrecorder.data.vault.ImportedMessage
+import com.genoma.shiftrecorder.data.vault.RecordingDraft
 import com.genoma.shiftrecorder.data.vault.RecordingEntity
 import com.genoma.shiftrecorder.service.shift.ShiftRuntime
 import com.genoma.shiftrecorder.ui.MessagesScreen
@@ -66,24 +68,20 @@ class MediaPlaybackE2ETest {
         runBlocking {
             val now = System.currentTimeMillis()
             ShiftRuntime.vault.insert(
-                RecordingEntity(
+                RecordingDraft(
                     sessionId = "e2e-call-1",
                     shiftId = "e2e-shift",
                     startedAtEpochMs = now,
                     endedAtEpochMs = now + 600L,
-                    durationMs = 600L,
                     phoneNumber = "+393331234567",
                     contactName = "Test Chiamata E2E",
                     contactSource = "CONTACT",
                     engine = "STANDALONE",
                     source = "VOICE_CALL",
-                    filePath = callWavFile.absolutePath,
-                    fileSizeBytes = callWavFile.length(),
-                    sha256 = "e2e000111222333",
                     segmentIndex = 0,
                     interrupted = false,
                     notes = null,
-                    createdAtEpochMs = now,
+                    file = callWavFile,
                 ),
             )
 
@@ -93,8 +91,7 @@ class MediaPlaybackE2ETest {
                 sourceSha256 = "e2esha_${System.nanoTime()}",
                 sourceBytes = 1024L,
                 messages = listOf(
-                    MessageEntity(
-                        kind = "WHATSAPP",
+                    ImportedMessage(
                         threadKey = "wa:e2e",
                         threadTitle = "Chat E2E",
                         sender = "Collega",
@@ -103,12 +100,8 @@ class MediaPlaybackE2ETest {
                         media = false,
                         system = false,
                         sentAtEpochMs = now + 100L,
-                        importId = 0L,
-                        fingerprint = "e2e_fp_txt_${System.nanoTime()}",
-                        createdAtEpochMs = now + 100L,
                     ),
-                    MessageEntity(
-                        kind = "WHATSAPP",
+                    ImportedMessage(
                         threadKey = "wa:e2e",
                         threadTitle = "Chat E2E",
                         sender = "Collega",
@@ -122,12 +115,8 @@ class MediaPlaybackE2ETest {
                         mediaBytes = waAudioWavFile.length(),
                         system = false,
                         sentAtEpochMs = now + 200L,
-                        importId = 0L,
-                        fingerprint = "e2e_fp_aud_${System.nanoTime()}",
-                        createdAtEpochMs = now + 200L,
                     ),
-                    MessageEntity(
-                        kind = "WHATSAPP",
+                    ImportedMessage(
                         threadKey = "wa:e2e",
                         threadTitle = "Chat E2E",
                         sender = "Collega",
@@ -141,12 +130,8 @@ class MediaPlaybackE2ETest {
                         mediaBytes = waVideoMp4File.length(),
                         system = false,
                         sentAtEpochMs = now + 300L,
-                        importId = 0L,
-                        fingerprint = "e2e_fp_vid_${System.nanoTime()}",
-                        createdAtEpochMs = now + 300L,
                     ),
-                    MessageEntity(
-                        kind = "WHATSAPP",
+                    ImportedMessage(
                         threadKey = "wa:e2e",
                         threadTitle = "Chat E2E",
                         sender = "Collega",
@@ -160,9 +145,6 @@ class MediaPlaybackE2ETest {
                         mediaBytes = waImagePngFile.length(),
                         system = false,
                         sentAtEpochMs = now + 400L,
-                        importId = 0L,
-                        fingerprint = "e2e_fp_img_${System.nanoTime()}",
-                        createdAtEpochMs = now + 400L,
                     ),
                 ),
             )
@@ -204,23 +186,22 @@ class MediaPlaybackE2ETest {
 
         // 2. Passaggio a WhatsApp e verifica filtri Testo / Audio / Video / Immagini / Documenti
         composeRule.onNodeWithTag("section_chip_whatsapp").performClick()
-        composeRule.onNodeWithTag("wa_filter_all").assertIsDisplayed()
-        composeRule.onNodeWithTag("wa_filter_text").assertIsDisplayed()
-        composeRule.onNodeWithTag("wa_filter_audio").assertIsDisplayed()
-        composeRule.onNodeWithTag("wa_filter_video").assertIsDisplayed()
-        composeRule.onNodeWithTag("wa_filter_image").assertIsDisplayed()
-        composeRule.onNodeWithTag("wa_filter_document").assertIsDisplayed()
+        // I chip vivono in una fila scorrevole: esistono tutti, ma su un telefono gli ultimi
+        // sono fuori schermo (assertIsDisplayed li rifiuterebbe a torto).
+        listOf("all", "text", "audio", "video", "image", "document").forEach { key ->
+            composeRule.onNodeWithTag("wa_filter_$key").assertExists()
+        }
 
         // Filtro Video e apertura player video MP4 originale
-        composeRule.onNodeWithTag("wa_filter_video").performClick()
+        composeRule.onNodeWithTag("wa_filter_video").performScrollTo().performClick()
         composeRule.onNodeWithTag("whatsapp_list").assertIsDisplayed()
 
         // Filtro Immagini e apertura viewer zoomabile
-        composeRule.onNodeWithTag("wa_filter_image").performClick()
+        composeRule.onNodeWithTag("wa_filter_image").performScrollTo().performClick()
         composeRule.onNodeWithTag("whatsapp_list").assertIsDisplayed()
 
         // Filtro Documenti (vuoto -> stato vuoto esplicito)
-        composeRule.onNodeWithTag("wa_filter_document").performClick()
+        composeRule.onNodeWithTag("wa_filter_document").performScrollTo().performClick()
         composeRule.onNodeWithTag("whatsapp_empty_state").assertIsDisplayed()
     }
 

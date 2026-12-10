@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Gemt i Downloads/Testimone: %1$s</string>
     <string name="save_failed">Lagring mislykkedes</string>
     <string name="recording_quality_warning">Kvaliteten skal tjekkes (%1$s)</string>
+    <string name="pin_required_title">PIN til vagten</string>
+    <string name="pin_required_body">Fra: appen virker uden kode. Til: der kræves PIN for at starte og stoppe vagten.</string>
     <string name="export_ready">Klar: %1$s (%2$s)</string>
     <string name="export_empty">Vælg mindst én post.</string>
     <string name="export_cancel">Annuller</string>

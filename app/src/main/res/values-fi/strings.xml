@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Tallennettu kansioon Lataukset/Testimone: %1$s</string>
     <string name="save_failed">Tallennus epäonnistui</string>
     <string name="recording_quality_warning">Laatu tarkistettava (%1$s)</string>
+    <string name="pin_required_title">Vuoron PIN</string>
+    <string name="pin_required_body">Pois: sovellus toimii ilman koodia. Päällä: vuoron aloitus ja lopetus vaativat PINin.</string>
     <string name="export_ready">Valmis: %1$s (%2$s)</string>
     <string name="export_empty">Valitse vähintään yksi merkintä.</string>
     <string name="export_cancel">Peruuta</string>

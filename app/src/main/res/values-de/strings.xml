@@ -111,6 +111,8 @@
     <string name="save_done_downloads">In Downloads/Testimone gespeichert: %1$s</string>
     <string name="save_failed">Speichern fehlgeschlagen</string>
     <string name="recording_quality_warning">Qualität prüfen (%1$s)</string>
+    <string name="pin_required_title">PIN der Schicht</string>
+    <string name="pin_required_body">Aus: die App läuft ohne Code. An: zum Starten und Beenden der Schicht ist ein PIN nötig.</string>
     <string name="export_ready">Fertig: %1$s (%2$s)</string>
     <string name="export_empty">Wähle mindestens einen Eintrag aus.</string>
     <string name="export_cancel">Abbrechen</string>

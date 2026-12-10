@@ -111,6 +111,8 @@
     <string name="save_done_downloads">डाउनलोड/Testimone में सहेजा गया: %1$s</string>
     <string name="save_failed">सहेजना विफल रहा</string>
     <string name="recording_quality_warning">गुणवत्ता जाँचें (%1$s)</string>
+    <string name="pin_required_title">शिफ्ट पिन</string>
+    <string name="pin_required_body">बंद: ऐप बिना कोड काम करता है। चालू: शिफ्ट शुरू और बंद करने के लिए पिन चाहिए।</string>
     <string name="export_ready">तैयार: %1$s (%2$s)</string>
     <string name="export_empty">कम से कम एक प्रविष्टि चुनें।</string>
     <string name="export_cancel">रद्द करें</string>

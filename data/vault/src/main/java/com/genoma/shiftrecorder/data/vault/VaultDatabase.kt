@@ -29,8 +29,11 @@ import com.genoma.shiftrecorder.data.vault.wallet.CoinWalletEntity
         CleanerJournalEntity::class,
         CaseEntity::class,
         CaseItemEntity::class,
+        SyncOutboxEntity::class,
+        SyncEntityState::class,
+        SyncCursorEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = false,
 )
 abstract class VaultDatabase : RoomDatabase() {
@@ -48,6 +51,8 @@ abstract class VaultDatabase : RoomDatabase() {
     abstract fun groupDao(): GroupDao
 
     abstract fun caseDao(): CaseDao
+
+    abstract fun syncDao(): SyncDao
 
     companion object {
         private const val DB_NAME = "shift-vault.db"
@@ -266,10 +271,35 @@ abstract class VaultDatabase : RoomDatabase() {
          * v9: tipo e MIME originale del media (audio/video/image/document), additiva.
          * Le righe storiche restano valide con i nuovi campi null.
          */
+        /**
+         * `ALTER TABLE ... ADD COLUMN` idempotente. Perche' serve: esiste almeno un percorso reale
+         * (database creato da una build con le entita' piu' nuove della sua `version`) in cui la
+         * colonna c'e' gia'; senza questo controllo la migrazione muore con "duplicate column name"
+         * e l'app non apre piu' il vault. Il controllo legge `PRAGMA table_info`, non tira a indovinare.
+         */
+        private fun SupportSQLiteDatabase.addColumnIfMissing(
+            table: String,
+            column: String,
+            definition: String,
+        ) {
+            val present = query("PRAGMA table_info(`$table`)").use { cursor ->
+                var found = false
+                val nameIndex = cursor.getColumnIndex("name")
+                while (cursor.moveToNext()) {
+                    if (nameIndex >= 0 && cursor.getString(nameIndex) == column) {
+                        found = true
+                        break
+                    }
+                }
+                found
+            }
+            if (!present) execSQL("ALTER TABLE `$table` ADD COLUMN `$column` $definition")
+        }
+
         private val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE `messages` ADD COLUMN `mediaKind` TEXT")
-                db.execSQL("ALTER TABLE `messages` ADD COLUMN `mediaMime` TEXT")
+                db.addColumnIfMissing("messages", "mediaKind", "TEXT")
+                db.addColumnIfMissing("messages", "mediaMime", "TEXT")
             }
         }
 
@@ -337,9 +367,54 @@ abstract class VaultDatabase : RoomDatabase() {
          */
         private val MIGRATION_11_12 = object : Migration(11, 12) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE `recordings` ADD COLUMN `quality` TEXT NOT NULL DEFAULT ''")
+                db.addColumnIfMissing("recordings", "quality", "TEXT NOT NULL DEFAULT ''")
+                db.addColumnIfMissing("recordings", "qualityBytesPerSecond", "INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /**
+         * v13: tabelle del sync dei METADATI (outbox idempotente, stato LWW, cursore di pull).
+         * Additiva: tre tabelle nuove, nessuna riga esistente toccata. Le entita' erano gia'
+         * dichiarate (`SyncDao.kt`) ma non registrate nel database: senza questa migrazione il
+         * coordinatore di sync non aveva un DAO e il test strumentato non compilava.
+         */
+        private val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
-                    "ALTER TABLE `recordings` ADD COLUMN `qualityBytesPerSecond` INTEGER NOT NULL DEFAULT 0",
+                    "CREATE TABLE IF NOT EXISTS `sync_outbox` (" +
+                        "`opId` TEXT NOT NULL, " +
+                        "`entity` TEXT NOT NULL, " +
+                        "`entityId` TEXT NOT NULL, " +
+                        "`op` TEXT NOT NULL, " +
+                        "`version` INTEGER NOT NULL, " +
+                        "`payloadSha256` TEXT, " +
+                        "`backupId` TEXT, " +
+                        "`createdAtEpochMs` INTEGER NOT NULL, " +
+                        "`sent` INTEGER NOT NULL, " +
+                        "`attempts` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`opId`))",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_sync_outbox_sent_createdAtEpochMs` " +
+                        "ON `sync_outbox` (`sent`, `createdAtEpochMs`)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sync_entity_state` (" +
+                        "`entity` TEXT NOT NULL, " +
+                        "`entityId` TEXT NOT NULL, " +
+                        "`op` TEXT NOT NULL, " +
+                        "`version` INTEGER NOT NULL, " +
+                        "`deviceId` TEXT NOT NULL, " +
+                        "`serverSeq` INTEGER NOT NULL, " +
+                        "`updatedAtEpochMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`entity`, `entityId`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sync_cursor` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`lastPulledSeq` INTEGER NOT NULL, " +
+                        "`updatedAtEpochMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))",
                 )
             }
         }
@@ -357,6 +432,7 @@ abstract class VaultDatabase : RoomDatabase() {
             MIGRATION_9_10,
             MIGRATION_10_11,
             MIGRATION_11_12,
+            MIGRATION_12_13,
         )
 
         @Volatile

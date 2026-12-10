@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Uloženo do Stažených/Testimone: %1$s</string>
     <string name="save_failed">Uložení se nezdařilo</string>
     <string name="recording_quality_warning">Kvalita vyžaduje kontrolu (%1$s)</string>
+    <string name="pin_required_title">PIN směny</string>
+    <string name="pin_required_body">Vypnuto: aplikace funguje bez kódu. Zapnuto: PIN je potřeba ke spuštění a zastavení směny.</string>
     <string name="export_ready">Hotovo: %1$s (%2$s)</string>
     <string name="export_empty">Vyberte alespoň jeden záznam.</string>
     <string name="export_cancel">Zrušit</string>

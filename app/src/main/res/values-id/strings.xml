@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Disimpan ke Unduhan/Testimone: %1$s</string>
     <string name="save_failed">Gagal menyimpan</string>
     <string name="recording_quality_warning">Kualitas perlu diperiksa (%1$s)</string>
+    <string name="pin_required_title">PIN shift</string>
+    <string name="pin_required_body">Mati: aplikasi berjalan tanpa kode. Nyala: PIN diperlukan untuk memulai dan menghentikan shift.</string>
     <string name="export_ready">Siap: %1$s (%2$s)</string>
     <string name="export_empty">Pilih setidaknya satu entri.</string>
     <string name="export_cancel">Batal</string>

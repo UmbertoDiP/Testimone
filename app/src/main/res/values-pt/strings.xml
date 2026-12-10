@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Guardado em Transferências/Testimone: %1$s</string>
     <string name="save_failed">Não foi possível guardar</string>
     <string name="recording_quality_warning">Qualidade a verificar (%1$s)</string>
+    <string name="pin_required_title">PIN do turno</string>
+    <string name="pin_required_body">Desligado: a app funciona sem códigos. Ligado: é preciso um PIN para iniciar e parar o turno.</string>
     <string name="export_ready">Pronto: %1$s (%2$s)</string>
     <string name="export_empty">Selecione pelo menos uma entrada.</string>
     <string name="export_cancel">Cancelar</string>

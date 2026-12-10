@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Salvat în Descărcări/Testimone: %1$s</string>
     <string name="save_failed">Salvarea a eșuat</string>
     <string name="recording_quality_warning">Calitate de verificat (%1$s)</string>
+    <string name="pin_required_title">PIN pentru tură</string>
+    <string name="pin_required_body">Oprit: aplicația funcționează fără cod. Pornit: este nevoie de PIN pentru a începe și opri tura.</string>
     <string name="export_ready">Gata: %1$s (%2$s)</string>
     <string name="export_empty">Selectează cel puțin o intrare.</string>
     <string name="export_cancel">Anulează</string>

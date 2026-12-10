@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Spremljeno u Preuzimanja/Testimone: %1$s</string>
     <string name="save_failed">Spremanje nije uspjelo</string>
     <string name="recording_quality_warning">Kvalitetu treba provjeriti (%1$s)</string>
+    <string name="pin_required_title">PIN smjene</string>
+    <string name="pin_required_body">Isključeno: aplikacija radi bez koda. Uključeno: PIN je potreban za početak i kraj smjene.</string>
     <string name="export_ready">Spremno: %1$s (%2$s)</string>
     <string name="export_empty">Odaberi barem jedan unos.</string>
     <string name="export_cancel">Odustani</string>

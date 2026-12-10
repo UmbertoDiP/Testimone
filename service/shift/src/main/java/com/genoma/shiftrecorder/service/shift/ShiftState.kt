@@ -3,6 +3,9 @@ package com.genoma.shiftrecorder.service.shift
 /** Stato osservabile dalla UI. Un solo oggetto, nessuna verita' duplicata. */
 data class ShiftState(
     val shiftRunning: Boolean = false,
+    /** L'utente ha chiesto il PIN (anche se non l'ha ancora impostato). */
+    val pinRequired: Boolean = false,
+    /** Vero solo se il PIN e' RICHIESTO e impostato: con la richiesta spenta non c'e' cancello. */
     val pinConfigured: Boolean = false,
     val unlocked: Boolean = false,
     val engineActive: Boolean = false,

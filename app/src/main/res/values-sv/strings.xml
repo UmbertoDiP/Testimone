@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Sparat i Nedladdningar/Testimone: %1$s</string>
     <string name="save_failed">Det gick inte att spara</string>
     <string name="recording_quality_warning">Kvaliteten bör kontrolleras (%1$s)</string>
+    <string name="pin_required_title">PIN för passet</string>
+    <string name="pin_required_body">Av: appen fungerar utan kod. På: en PIN krävs för att starta och stoppa passet.</string>
     <string name="export_ready">Klart: %1$s (%2$s)</string>
     <string name="export_empty">Markera minst en post.</string>
     <string name="export_cancel">Avbryt</string>

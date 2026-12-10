@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Збережено в Завантаження/Testimone: %1$s</string>
     <string name="save_failed">Не вдалося зберегти</string>
     <string name="recording_quality_warning">Якість потребує перевірки (%1$s)</string>
+    <string name="pin_required_title">PIN зміни</string>
+    <string name="pin_required_body">Вимк.: застосунок працює без коду. Увімк.: для старту й зупинки зміни потрібен PIN.</string>
     <string name="export_ready">Готово: %1$s (%2$s)</string>
     <string name="export_empty">Виберіть хоча б один запис.</string>
     <string name="export_cancel">Скасувати</string>

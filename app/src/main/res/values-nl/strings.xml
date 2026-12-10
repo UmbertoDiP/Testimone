@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Opgeslagen in Downloads/Testimone: %1$s</string>
     <string name="save_failed">Opslaan mislukt</string>
     <string name="recording_quality_warning">Kwaliteit controleren (%1$s)</string>
+    <string name="pin_required_title">PIN van de dienst</string>
+    <string name="pin_required_body">Uit: de app werkt zonder code. Aan: een PIN is nodig om de dienst te starten en te stoppen.</string>
     <string name="export_ready">Klaar: %1$s (%2$s)</string>
     <string name="export_empty">Selecteer minstens één vermelding.</string>
     <string name="export_cancel">Annuleren</string>

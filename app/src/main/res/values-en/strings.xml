@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Saved to Downloads/Testimone: %1$s</string>
     <string name="save_failed">Save failed</string>
     <string name="recording_quality_warning">Check the recording (%1$s)</string>
+    <string name="pin_required_title">Shift PIN</string>
+    <string name="pin_required_body">Off: the app works without codes. On: a PIN is required to start and stop the shift.</string>
     <string name="export_ready">Ready: %1$s (%2$s)</string>
     <string name="export_empty">Select at least one entry.</string>
     <string name="export_cancel">Cancel</string>

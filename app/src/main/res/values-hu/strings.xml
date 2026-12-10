@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Mentve: Letöltések/Testimone: %1$s</string>
     <string name="save_failed">A mentés nem sikerült</string>
     <string name="recording_quality_warning">A minőséget ellenőrizni kell (%1$s)</string>
+    <string name="pin_required_title">Műszak PIN</string>
+    <string name="pin_required_body">Ki: az app kód nélkül működik. Be: a műszak indításához és leállításához PIN kell.</string>
     <string name="export_ready">Kész: %1$s (%2$s)</string>
     <string name="export_empty">Jelölj ki legalább egy bejegyzést.</string>
     <string name="export_cancel">Mégse</string>

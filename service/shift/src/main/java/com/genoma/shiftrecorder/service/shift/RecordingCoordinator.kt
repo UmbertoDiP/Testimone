@@ -45,7 +45,7 @@ class RecordingCoordinator(
     private val directory: ContactDirectory,
 ) {
 
-    private val _state = MutableStateFlow(ShiftState(pinConfigured = pinGate.isConfigured()))
+    private val _state = MutableStateFlow(ShiftState(pinConfigured = pinGate.isActive()))
     val state: StateFlow<ShiftState> = _state.asStateFlow()
 
     private var shiftId: String? = null
@@ -104,7 +104,7 @@ class RecordingCoordinator(
 
     fun startShift(restore: Boolean = false): Boolean {
         // `restore` = turno che l'utente aveva gia' avviato: al riavvio riparte senza PIN.
-        if (!restore && !pinGate.isUnlocked()) {
+        if (!restore && !pinGate.isOpen()) {
             lastEvent = "PIN richiesto: turno non avviato"
             refreshState()
             return false
@@ -145,7 +145,7 @@ class RecordingCoordinator(
     }
 
     fun startAmbient(): Boolean {
-        if (!pinGate.isUnlocked()) {
+        if (!pinGate.isOpen()) {
             lastEvent = "PIN richiesto: registrazione ambientale non avviata"
             refreshState()
             return false
@@ -168,7 +168,7 @@ class RecordingCoordinator(
      * Le parti vengono salvate ogni [LIVE_CHUNK_MS] cosi' un crash non porta via tutto.
      */
     fun startLive(title: String): Boolean {
-        if (!pinGate.isUnlocked()) {
+        if (!pinGate.isOpen()) {
             lastEvent = "PIN richiesto: sessione libera non avviata"
             refreshState()
             return false
@@ -260,7 +260,7 @@ class RecordingCoordinator(
         if (active && canAutoRecord()) {
             val app = signals.voipPackage.value ?: "voip"
             scope.launch { sessionLock.withLock { begin(ActiveKind.VOIP, null, app, "notifica") } }
-        } else if (active && pinGate.isConfigured()) {
+        } else if (active && pinGate.isActive()) {
             // Anche una chiamata VoIP merita il posto dell'ambient: si registra e poi si riprende.
             scope.launch {
                 val paused = sessionLock.withLock { pauseAmbientForCapture() }
@@ -307,7 +307,7 @@ class RecordingCoordinator(
             if (!canAutoRecord()) {
                 // Una registrazione ambientale in corso non deve far perdere la chiamata:
                 // si chiude l'ambient, si registra la chiamata e si riprende l'ambient dopo.
-                if (pinGate.isConfigured()) {
+                if (pinGate.isActive()) {
                     scope.launch {
                         val paused = sessionLock.withLock { pauseAmbientForCapture() }
                         if (!paused) {
@@ -335,8 +335,8 @@ class RecordingCoordinator(
                 // Osservabilita' (R-888): se una chiamata in entrata non si innesta, si dice perche'.
                 android.util.Log.i(
                     "ShiftCoordinator",
-                    "chiamata in entrata non innestata: pinConfigurato=${pinGate.isConfigured()} " +
-                        "pinSbloccato=${pinGate.isUnlocked()} live=$livePhase " +
+                    "chiamata in entrata non innestata: pinConfigurato=${pinGate.isActive()} " +
+                        "pinSbloccato=${pinGate.isOpen()} live=$livePhase " +
                         "attiva=${activeSessionId != null}",
                 )
                 return
@@ -422,7 +422,8 @@ class RecordingCoordinator(
         // di 30 minuti non deve far perdere le chiamate in arrivo (difetto del 2026-12-05).
         CallCapturePolicy.canStart(
             engineIdle = livePhase == LivePhase.IDLE,
-            pinConfigured = pinGate.isConfigured(),
+            // `isOpen`: senza PIN richiesto il cancello e' aperto; con PIN richiesto serve lo sblocco.
+            pinConfigured = pinGate.isOpen(),
             hasActiveSession = activeSessionId != null,
         )
 
@@ -602,8 +603,9 @@ class RecordingCoordinator(
         )
         _state.value = ShiftState(
             shiftRunning = shiftRunning,
-            pinConfigured = pinGate.isConfigured(),
-            unlocked = pinGate.isUnlocked(),
+            pinRequired = pinGate.isRequired(),
+            pinConfigured = pinGate.isActive(),
+            unlocked = pinGate.isOpen(),
             engineActive = engine.active,
             engineKind = engine.engine?.label,
             shellAvailable = engine.shellAvailable,

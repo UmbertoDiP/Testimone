@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Įrašyta į Atsisiuntimai/Testimone: %1$s</string>
     <string name="save_failed">Įrašyti nepavyko</string>
     <string name="recording_quality_warning">Kokybę reikia patikrinti (%1$s)</string>
+    <string name="pin_required_title">Pamainos PIN</string>
+    <string name="pin_required_body">Išjungta: programa veikia be kodo. Įjungta: norint pradėti ir baigti pamainą reikia PIN.</string>
     <string name="export_ready">Paruošta: %1$s (%2$s)</string>
     <string name="export_empty">Pasirink bent vieną įrašą.</string>
     <string name="export_cancel">Atšaukti</string>

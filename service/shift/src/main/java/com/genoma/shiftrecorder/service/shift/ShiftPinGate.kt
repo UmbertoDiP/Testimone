@@ -25,6 +25,7 @@ class ShiftPinGate(context: Context) {
         private const val KEY_SALT = "salt"
         private const val KEY_VERIFIER = "verifier"
         private const val KEY_UNLOCKED_AT = "unlocked_at"
+        private const val KEY_REQUIRED = "required"
         private const val KEY_ALIAS = "shiftrecorder.pin.hmac"
         private const val SESSION_MS = 30 * 60 * 1000L
         private val PIN_PATTERN = Regex("^\\d{4,8}$")
@@ -33,6 +34,23 @@ class ShiftPinGate(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun isConfigured(): Boolean = prefs.getString(KEY_VERIFIER, null) != null
+
+    /**
+     * Il PIN si CHIEDE solo se l'utente lo ha acceso (default: spento, 2026-12-10).
+     * Scelta di prodotto: prima si fa funzionare l'app senza attriti, poi si decide se imporlo.
+     */
+    fun isRequired(): Boolean = prefs.getBoolean(KEY_REQUIRED, false)
+
+    fun setRequired(required: Boolean) {
+        prefs.edit().putBoolean(KEY_REQUIRED, required).apply()
+        if (!required) lock()
+    }
+
+    /** Il cancello e' attivo solo con la richiesta accesa e un PIN impostato. */
+    fun isActive(): Boolean = isRequired() && isConfigured()
+
+    /** Sbloccato quando il PIN non serve: nessun altro controllo deve fermare il turno. */
+    fun isOpen(nowMs: Long = System.currentTimeMillis()): Boolean = !isActive() || isUnlocked(nowMs)
 
     fun configure(pin: String): Boolean {
         if (!PIN_PATTERN.matches(pin)) return false

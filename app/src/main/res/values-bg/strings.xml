@@ -111,6 +111,8 @@
     <string name="save_done_downloads">Запазено в Изтегляния/Testimone: %1$s</string>
     <string name="save_failed">Запазването не успя</string>
     <string name="recording_quality_warning">Качеството иска проверка (%1$s)</string>
+    <string name="pin_required_title">PIN на смяната</string>
+    <string name="pin_required_body">Изключено: приложението работи без код. Включено: нужен е PIN за старт и стоп на смяната.</string>
     <string name="export_ready">Готово: %1$s (%2$s)</string>
     <string name="export_empty">Избери поне един запис.</string>
     <string name="export_cancel">Отказ</string>

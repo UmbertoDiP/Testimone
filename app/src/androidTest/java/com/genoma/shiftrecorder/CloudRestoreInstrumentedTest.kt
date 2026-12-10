@@ -44,7 +44,7 @@ class CloudRestoreInstrumentedTest {
         val stamps = LinkedHashMap<String, String>()
 
         override fun execute(request: HttpRequest): HttpResponse {
-            val path = request.url.substringAfter("://test")
+            val path = request.url.substringAfter("://test").substringBefore("?")
             return when {
                 request.method == "POST" -> {
                     val id = Regex("\"id\"\\s*:\\s*\"([A-Za-z0-9_-]+)\"")
@@ -87,7 +87,13 @@ class CloudRestoreInstrumentedTest {
         db = Room.inMemoryDatabaseBuilder(context, VaultDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repository = VaultRepository(db.recordingDao(), db.messageDao(), context)
+        repository = VaultRepository(
+            db.recordingDao(),
+            db.messageDao(),
+            context,
+            db.folderDao(),
+            db.caseDao(),
+        )
         work = Files.createTempDirectory("ripristino").toFile()
     }
 
@@ -206,7 +212,7 @@ class CloudRestoreInstrumentedTest {
         // - 3 messaggi (1 testo, 1 OPUS, 1 MP4)
         // - 2 gruppi (folders) + assegnazioni contatto
         val rec1Bytes = "RIFF....WAVEfmt audio-turno-mattina".toByteArray()
-        val rec2Bytes = "RIFF....WAVEfmt audio-turno-pomeriggio".toByte()
+        val rec2Bytes = "RIFF....WAVEfmt audio-turno-pomeriggio".toByteArray()
         val recTombBytes = "RIFF....WAVEfmt audio-eliminato-tombstone".toByteArray()
         val opusBytes = byteArrayOf(0x4F, 0x67, 0x67, 0x53, 0x00, 0x02, 0x01, 0x02, 0x03, 0x04)
         val mp4Bytes = byteArrayOf(0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6D, 0x70, 0x34, 0x32)

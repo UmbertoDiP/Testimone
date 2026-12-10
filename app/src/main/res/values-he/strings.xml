@@ -111,6 +111,8 @@
     <string name="save_done_downloads">נשמר בהורדות/Testimone: %1$s</string>
     <string name="save_failed">השמירה נכשלה</string>
     <string name="recording_quality_warning">האיכות דורשת בדיקה (%1$s)</string>
+    <string name="pin_required_title">PIN למשמרת</string>
+    <string name="pin_required_body">כבוי: האפליקציה פועלת בלי קוד. פועל: נדרש PIN להתחלה ולסיום המשמרת.</string>
     <string name="export_ready">מוכן: %1$s (%2$s)</string>
     <string name="export_empty">בחר לפחות רשומה אחת.</string>
     <string name="export_cancel">ביטול</string>

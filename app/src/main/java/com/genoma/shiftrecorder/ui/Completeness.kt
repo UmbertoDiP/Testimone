@@ -152,7 +152,7 @@ fun completenessItems(
             id = "pin",
             title = R.string.complete_pin_title,
             why = R.string.complete_pin_why,
-            done = state.pinConfigured,
+            done = !state.pinRequired || state.pinConfigured,
             weight = CompletenessWeight.ESSENTIAL,
             action = CompletenessAction.PIN,
         ),

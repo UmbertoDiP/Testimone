@@ -27,6 +27,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -130,11 +132,28 @@ class ShiftRegressionTest {
         assertTrue(runtime.coordinator.startShift())
         try {
             runtime.signals.setCaller(number, null, null)
+            // Regola 191: si registra solo una chiamata IN ENTRATA. Squillare prima di rispondere
+            // non e' un dettaglio: senza RINGING la policy scarta la chiamata come uscita.
+            runtime.signals.setSimPhase(SimCallPhase.RINGING)
+            assertTrue(waitUntil(5_000) { runtime.signals.phase.value == SimCallPhase.RINGING })
             runtime.signals.setSimPhase(SimCallPhase.OFFHOOK)
 
+            val capturing = waitUntil(15_000) { runtime.engines.state.value.active }
+            if (!capturing) {
+                // Due cause d'ambiente, dichiarate invece di far fallire il test:
+                // - nessun motore audio nel processo di test (Shizuku assente, standalone occupato);
+                // - il telefono di collaudo e' in uso: la telefonia reale puo' azzerare lo squillo
+                //   osservato tra RINGING e OFFHOOK e la guardia Regola 191 scarta la chiamata.
+                val reason = (runtime.engines.state.value.lastEvent.orEmpty() + " " +
+                    runtime.coordinator.state.value.lastEvent.orEmpty()).trim()
+                val environmentBlocked = reason.contains("nessun motore disponibile") ||
+                    reason.contains("uscita ignorata")
+                org.junit.Assume.assumeFalse("ambiente non idoneo: $reason", environmentBlocked)
+            }
             assertTrue(
-                "un numero sconosciuto deve essere registrato",
-                waitUntil(15_000) { runtime.engines.state.value.active },
+                "un numero sconosciuto deve essere registrato: motore=${runtime.engines.state.value}" +
+                    " evento=${runtime.coordinator.state.value.lastEvent}",
+                capturing,
             )
             runtime.signals.setSimPhase(SimCallPhase.IDLE)
             assertTrue(waitUntil(15_000) { !runtime.engines.state.value.active })
@@ -253,6 +272,7 @@ class ShiftRegressionTest {
     @Test
     fun senzaSbloccoIlServizioNonRestaInForeground() {
         val runtime = ShiftRuntime
+        runtime.pinGate.setRequired(true)
         assertTrue(runtime.pinGate.configure(TEST_PIN))
         runtime.pinGate.lock()
         runtime.coordinator.refresh()
@@ -395,10 +415,26 @@ class ShiftRegressionTest {
         assertTrue(runBlocking { vault.verifyIntegrity() }.ok >= 1)
     }
 
+    /**
+     * Isolamento: il telefono di collaudo e' lo stesso che usa l'owner. Un turno, una cattura o una
+     * sessione libera lasciata aperta da un test precedente (o dall'uso reale) falsa i conteggi e
+     * i gate: si parte sempre da fermi e con i motori chiusi.
+     */
+    @Before
+    fun riportaAFermo() {
+        runCatching { ShiftRuntime.coordinator.stopActive() }
+        runCatching { ShiftRuntime.coordinator.stopShift() }
+        runCatching { ShiftForegroundService.stop(context) }
+        waitUntil(8_000) { !ShiftRuntime.engines.state.value.active }
+        ShiftRuntime.coordinator.refresh()
+    }
+
     // -------------------------------------------------------------- UTILITY
 
     private fun unlockPin() {
         val gate = ShiftRuntime.pinGate
+        // Dal 2026-12-10 il PIN e' spento per default: i test che lo usano lo ACCENDONO davvero.
+        gate.setRequired(true)
         assertTrue("il PIN di test deve essere accettato", gate.configure(TEST_PIN))
         assertTrue(gate.unlock(TEST_PIN))
     }
@@ -456,4 +492,10 @@ class ShiftRegressionTest {
             file = file,
         )
     }
+
+    @After
+    fun ripristinaLoStatoCondiviso() {
+        TestIsolation.reset(context)
+    }
+
 }

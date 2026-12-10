@@ -70,7 +70,15 @@ object ShiftRuntime {
             val app = context.applicationContext
             val database = VaultDatabase.get(app)
 
-            vault = VaultRepository(database.recordingDao(), database.messageDao(), app, database.folderDao())
+            // Tutti i DAO che il repository usa davvero: senza `caseDao` la scheda Segnalazioni
+            // falliva con "caseDao non collegato" e l'errore arrivava all'utente.
+            vault = VaultRepository(
+                database.recordingDao(),
+                database.messageDao(),
+                app,
+                database.folderDao(),
+                database.caseDao(),
+            )
             groups = GroupRepository(database.groupDao())
             targets = RecordingTargetRepository(database.recordingTargetDao())
             settings = ShiftSettings(app)

@@ -309,6 +309,16 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
         _appLockState.value = AppLock.onAuthenticated(_appLockState.value)
     }
 
+    /**
+     * Accende/spegne la richiesta del PIN (default spento). Spegnendolo il turno si avvia e si ferma
+     * senza codici; accendendolo si passa dalla schermata di impostazione se il PIN non esiste.
+     */
+    fun setPinRequired(required: Boolean) {
+        runtime.pinGate.setRequired(required)
+        runtime.coordinator.refresh()
+        _appLockState.value = buildInitialAppLockState()
+    }
+
     fun unlockAppWithPin(pin: String): Boolean {
         val ok = runtime.pinGate.unlock(pin)
         runtime.coordinator.refresh()
@@ -553,7 +563,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
             }.onSuccess { file ->
                 if (file == null) _rangeExportError.value = "EMPTY_RANGE"
                 else _rangeExportFile.value = file
-            }.onFailure { err ->
+            }.onFailureUnlessCancelled { err ->
                 _rangeExportError.value = err.message ?: "EXPORT_ERROR"
             }
             _rangeExportBusy.value = false
@@ -698,7 +708,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
                 _message.value = importMessage(summary)
                 pendingImportUri = null
                 copy.delete()
-            }.onFailure { _message.value = "Import non riuscito: ${it.message}" }
+            }.onFailureUnlessCancelled { _message.value = "Import non riuscito: ${it.message}" }
             _busy.value = false
         }
     }
@@ -729,7 +739,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
                     messages = bulk.messages,
                 )
                 _message.value = importMessage(summary)
-            }.onFailure { _message.value = "Import SMS non riuscito: ${it.message}" }
+            }.onFailureUnlessCancelled { _message.value = "Import SMS non riuscito: ${it.message}" }
             _busy.value = false
         }
     }
@@ -928,7 +938,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 val suffix = if (result.usedAddressBook) "rubrica usata" else "rubrica non disponibile"
                 _message.value = "Gruppi proposti: ${result.suggestions.size} · $suffix"
-            }.onFailure { _message.value = "Analisi gruppi non riuscita: ${it.message}" }
+            }.onFailureUnlessCancelled { _message.value = "Analisi gruppi non riuscita: ${it.message}" }
             _busy.value = false
         }
     }
@@ -937,7 +947,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             runCatching { runtime.groups.confirmGroup(id) }
                 .onSuccess { _message.value = "Gruppo confermato" }
-                .onFailure { _message.value = "Conferma non riuscita: ${it.message}" }
+                .onFailureUnlessCancelled { _message.value = "Conferma non riuscita: ${it.message}" }
         }
     }
 
@@ -945,7 +955,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             runCatching { runtime.groups.rejectGroupPermanently(id) }
                 .onSuccess { _message.value = "Gruppo rifiutato" }
-                .onFailure { _message.value = "Rifiuto non riuscita: ${it.message}" }
+                .onFailureUnlessCancelled { _message.value = "Rifiuto non riuscita: ${it.message}" }
         }
     }
 
@@ -1078,7 +1088,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                 }
-                .onFailure { _message.value = "Dispositivi non disponibili: ${it.message}" }
+                .onFailureUnlessCancelled { _message.value = "Dispositivi non disponibili: ${it.message}" }
         }
     }
 
@@ -1094,7 +1104,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
                     _message.value = "Dispositivo revocato"
                     refreshDevices()
                 }
-                .onFailure { _message.value = "Revoca non riuscita: ${it.message}" }
+                .onFailureUnlessCancelled { _message.value = "Revoca non riuscita: ${it.message}" }
         }
     }
 
@@ -1110,7 +1120,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
                     _devices.value = emptyList()
                     _message.value = "Account eliminato: rimozione dati entro 30 giorni."
                 }
-                .onFailure { _message.value = "Cancellazione non riuscita: ${it.message}" }
+                .onFailureUnlessCancelled { _message.value = "Cancellazione non riuscita: ${it.message}" }
         }
     }
 
@@ -1178,7 +1188,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                 }
-            }.onFailure { err ->
+            }.onFailureUnlessCancelled { err ->
                 _reportsState.update {
                     it.copy(
                         loading = false,
@@ -1208,7 +1218,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
                 openReportDetail(created.id)
-            }.onFailure { err ->
+            }.onFailureUnlessCancelled { err ->
                 _reportsState.update {
                     it.copy(
                         busy = false,
@@ -1240,7 +1250,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                 }
-            }.onFailure { err ->
+            }.onFailureUnlessCancelled { err ->
                 _reportsState.update {
                     it.copy(errorMessage = appContext.getString(R.string.report_error_timeline, err.message ?: ""))
                 }
@@ -1284,7 +1294,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
                     ),
                     )
                 }
-            }.onFailure { err ->
+            }.onFailureUnlessCancelled { err ->
                 _reportsState.update {
                     it.copy(
                         busy = false,
@@ -1323,7 +1333,7 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
                         statusMessage = appContext.getString(R.string.report_status_note_added),
                     )
                 }
-            }.onFailure { err ->
+            }.onFailureUnlessCancelled { err ->
                 _reportsState.update {
                     it.copy(
                         busy = false,

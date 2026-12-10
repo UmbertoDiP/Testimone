@@ -102,10 +102,13 @@ class CaseImmutabilityTest {
         assertFalse("nessun DROP TABLE nella migrazione", db.contains("DROP TABLE"))
         assertTrue("migrazione 11 -> 12 registrata", db.contains("MIGRATION_11_12"))
         assertTrue(
-            "il verdetto di qualita' e' additivo",
-            db.contains("ADD COLUMN `quality` TEXT NOT NULL DEFAULT ''"),
+            "il verdetto di qualita' e' additivo e idempotente",
+            db.contains("addColumnIfMissing(\"recordings\", \"quality\"") &&
+                db.contains("PRAGMA table_info"),
         )
-        assertTrue("versione 12", db.contains("version = 12"))
+        assertTrue("migrazione 12 -> 13 registrata", db.contains("MIGRATION_12_13"))
+        assertTrue("tabelle di sync registrate", db.contains("SyncOutboxEntity::class"))
+        assertTrue("versione 13", db.contains("version = 13"))
     }
 
     @Test

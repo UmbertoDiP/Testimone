@@ -111,6 +111,8 @@
     <string name="save_done_downloads">تم الحفظ في التنزيلات/Testimone: %1$s</string>
     <string name="save_failed">فشل الحفظ</string>
     <string name="recording_quality_warning">الجودة تحتاج مراجعة (%1$s)</string>
+    <string name="pin_required_title">رمز PIN للوردية</string>
+    <string name="pin_required_body">مطفأ: يعمل التطبيق بدون رموز. مشتعل: يلزم رمز PIN لبدء وإيقاف الوردية.</string>
     <string name="export_ready">جاهز: %1$s (%2$s)</string>
     <string name="export_empty">حدّد مدخلًا واحدًا على الأقل.</string>
     <string name="export_cancel">إلغاء</string>

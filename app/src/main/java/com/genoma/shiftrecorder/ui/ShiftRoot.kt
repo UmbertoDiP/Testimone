@@ -436,11 +436,13 @@ private fun ShiftRootContent(
         item { Header(state) }
 
         when {
-            !state.pinConfigured -> item {
+            // Il PIN si chiede solo se l'utente lo ha acceso: con l'interruttore spento il turno
+            // parte e si ferma senza codici (scelta di prodotto 2026-12-10).
+            state.pinRequired && !state.pinConfigured -> item {
                 PinOnboardingCard(onSave = viewModel::configurePin)
             }
 
-            !state.unlocked -> item {
+            state.pinRequired && !state.unlocked -> item {
                 PinUnlockCardV2(onUnlock = viewModel::unlock, onReset = viewModel::resetPin)
             }
 
@@ -448,7 +450,13 @@ private fun ShiftRootContent(
                 item { ShiftCard(state, viewModel) }
                 // Dopo i comandi vitali: l'avviso non deve mai spingere PIN e turno fuori schermo.
                 item { CompletenessBanner(completeness) { screen = "complete" } }
-                item { ChangePinCard(onChange = viewModel::changePin) }
+                item {
+                    PinRequiredCard(
+                        required = state.pinRequired,
+                        onToggle = viewModel::setPinRequired,
+                    )
+                }
+                if (state.pinConfigured) item { ChangePinCard(onChange = viewModel::changePin) }
                 if (viewModel.isAdmin) {
                     item {
                         AdminScreenSecurityCard(
@@ -870,6 +878,31 @@ private fun ExportRow(exportFile: File?, onExport: () -> Unit, onShare: (File) -
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.vault_share))
             }
+        }
+    }
+}
+
+@Composable
+private fun PinRequiredCard(required: Boolean, onToggle: (Boolean) -> Unit) {
+    SectionCard(title = stringResource(R.string.pin_required_title)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.pin_required_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = required,
+                onCheckedChange = onToggle,
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .testTag("pin_required_switch"),
+            )
         }
     }
 }
