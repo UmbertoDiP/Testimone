@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.31",
-  "builtAt": "2026-12-10T17:30:00Z",
+  "version": "0.1.32",
+  "builtAt": "2026-12-10T17:45:00Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
   "notes": "Chat di esempio sotituite da nomi dichiaratamente finti, seconda figura con contenuto sfocato per privacy (nessun testo reale pubblicato), favicon 16/32/48, vetrina ?demo=1 con righe di esempio, screenshot reali dell'app 0.18.1."
 }
