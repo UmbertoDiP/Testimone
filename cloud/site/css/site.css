@@ -28,6 +28,12 @@ html {
   }
 }
 
+svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
 body {
   margin: 0;
   min-height: 100dvh;
@@ -135,8 +141,8 @@ img {
   gap: 10px;
   min-height: 44px;
   padding-inline: 4px;
-  font-size: 19px;
-  font-weight: 800;
+  font-size: 20px;
+  font-weight: 600;
   letter-spacing: -0.02em;
   text-decoration: none;
   white-space: nowrap;
@@ -145,8 +151,8 @@ img {
 }
 
 .brand svg {
-  width: 30px;
-  height: 30px;
+  width: 20px;
+  height: 20px;
   flex: none;
 }
 
@@ -167,7 +173,7 @@ img {
     align-items: center;
     gap: 4px;
     padding: 5px;
-    border-radius: var(--radius-full);
+    border-radius: var(--radius-md);
     border: 1px solid var(--border-subtle);
     background: var(--surface-card);
   }
@@ -178,7 +184,7 @@ img {
   align-items: center;
   min-height: 44px;
   padding: 0 16px;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
   font-size: 14px;
   font-weight: 600;
@@ -236,6 +242,16 @@ img {
   height: 18px;
 }
 
+.badge svg {
+  width: 18px;
+  height: 18px;
+}
+
+.card-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
 .icon-btn .icon-moon {
   display: none;
 }
@@ -274,7 +290,7 @@ img {
   background: var(--surface-card);
   color: var(--text-primary);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -334,7 +350,7 @@ img {
   border: 1px solid var(--border-subtle);
   background: var(--surface-card);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -388,7 +404,7 @@ img {
   background: transparent;
   color: var(--text-primary);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   text-align: left;
   text-decoration: none;
@@ -459,7 +475,7 @@ img {
 
 .support-card h3 {
   margin: 0 0 6px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .support-card p {
@@ -503,7 +519,7 @@ img {
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
@@ -565,7 +581,7 @@ img {
   border: 1px solid var(--badge-border);
   background: var(--badge-bg);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -578,8 +594,8 @@ img {
 
 h1 {
   margin: 18px 0 14px;
-  font-size: clamp(32px, 4.8vw, 54px);
-  font-weight: 800;
+  font-size: 36px;
+  font-weight: 600;
   line-height: 1.07;
   letter-spacing: -0.03em;
   color: var(--text-primary);
@@ -603,7 +619,7 @@ h1 {
 .micro {
   margin: 0;
   max-width: 56ch;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-secondary);
 }
 
@@ -611,7 +627,7 @@ h1 {
   justify-self: center;
   width: min(300px, 78vw);
   padding: 12px;
-  border-radius: 34px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-subtle);
   background: var(--surface-card);
   box-shadow: var(--shadow-card);
@@ -621,7 +637,7 @@ h1 {
   width: 100%;
   height: auto;
   aspect-ratio: 1080 / 2392;
-  border-radius: 24px;
+  border-radius: var(--radius-md);
 }
 
 @media (max-width: 899px) {
@@ -651,7 +667,7 @@ h1 {
   padding: 0;
   list-style: none;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-secondary);
 }
 
@@ -662,8 +678,8 @@ h1 {
 }
 
 .trust svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   color: var(--brand-primary);
   flex: none;
 }
@@ -689,16 +705,15 @@ h1 {
 .kicker {
   margin: 0;
   font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--brand-primary);
 }
 
 h2 {
   margin: 8px 0 12px;
-  font-size: clamp(25px, 3.3vw, 36px);
-  font-weight: 800;
+  font-size: 30px;
+  font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.025em;
   color: var(--text-primary);
@@ -707,7 +722,7 @@ h2 {
 .section-lead {
   margin: 0 0 28px;
   max-width: 62ch;
-  font-size: 17px;
+  font-size: 18px;
   color: var(--text-secondary);
 }
 
@@ -724,6 +739,16 @@ h2 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.g4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1099px) {
+  .g4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 899px) {
   .g3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -732,9 +757,16 @@ h2 {
 
 @media (max-width: 600px) {
   .g2,
-  .g3 {
+  .g3,
+  .g4 {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 600px) {
+  h1 { font-size: 30px; }
+  h2 { font-size: 24px; }
+  .legal h1 { font-size: 24px; }
 }
 
 .card {
@@ -753,7 +785,7 @@ h2 {
 
 .card p {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--text-secondary);
 }
 
@@ -813,17 +845,17 @@ h2 {
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
   color: var(--brand-primary);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .step h3 {
   margin: 0 0 4px;
-  font-size: 17px;
+  font-size: 18px;
 }
 
 .step p {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--text-secondary);
 }
 
@@ -853,7 +885,7 @@ h2 {
 
 .shots figcaption {
   margin-top: 8px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-secondary);
 }
 
@@ -879,7 +911,7 @@ h2 {
 
 .pricing-price {
   font-size: 36px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.03em;
 }
 
@@ -900,7 +932,7 @@ h2 {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .pricing-list svg {
@@ -914,14 +946,16 @@ h2 {
 /* FAQ */
 .faq-list {
   display: grid;
-  gap: 10px;
+  gap: 0;
+  border-top: 1px solid var(--border-subtle);
 }
 
 details.faq-item {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--surface-card);
-  padding: 4px 18px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
+  padding: 2px 0;
 }
 
 details.faq-item summary {
@@ -939,7 +973,8 @@ details.faq-item summary::-webkit-details-marker {
 
 details.faq-item p {
   margin: 0 0 16px;
-  font-size: 15px;
+  max-width: 70ch;
+  font-size: 16px;
   color: var(--text-secondary);
 }
 
@@ -948,7 +983,7 @@ details.faq-item p {
   padding: 28px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--badge-border);
-  background: linear-gradient(135deg, var(--badge-bg), rgba(106, 169, 255, 0.08));
+  background: var(--badge-bg);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -958,7 +993,7 @@ details.faq-item p {
 
 .cta-band h2 {
   margin: 6px 0 8px;
-  font-size: clamp(22px, 3vw, 30px);
+  font-size: 24px;
 }
 
 .cta-band p {
@@ -1013,10 +1048,9 @@ details.faq-item p {
 
 .footer-col h3 {
   margin: 0 0 10px;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--text-primary);
 }
 
@@ -1032,6 +1066,7 @@ details.faq-item p {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  min-width: 44px;
   color: var(--text-secondary);
   text-decoration: none;
 }
@@ -1056,6 +1091,7 @@ details.faq-item p {
 }
 
 .footer-notice {
+  max-width: 70ch;
   margin: 14px 0 0;
   font-size: 12px;
   line-height: 1.55;
@@ -1117,7 +1153,7 @@ details.faq-item p {
 }
 
 .legal h1 {
-  font-size: clamp(28px, 5vw, 42px);
+  font-size: 30px;
   margin: 0 0 8px;
 }
 
@@ -1134,6 +1170,12 @@ details.faq-item p {
 .legal h2 {
   font-size: 20px;
   margin: 0 0 8px;
+}
+
+.legal p a {
+  display: inline-block;
+  padding: 13px 2px;
+  margin: -13px 0;
 }
 
 .legal p {
@@ -1157,7 +1199,7 @@ details.faq-item p {
 .not-found-code {
   margin: 0;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.14em;
   color: var(--brand-primary);
 }

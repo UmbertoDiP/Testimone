@@ -63,3 +63,6 @@ dist/
 
 # Build statico del sito unificato (rigenerato da scripts/build-site.mjs)
 cloud/site-dist/
+
+# design gate: artefatti locali (report + screenshot), non si versionano
+.design-gate/

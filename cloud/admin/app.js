@@ -60,6 +60,10 @@ const SESSION_KEY = 'testimone-session';
 
 let inFlight = false;
 let activeTab = tabFromSearch(window.location.search, SECTIONS_MAP).tab;
+// Anteprima dichiarata: `?demo=1` rende la fixture con il banner "DATI DI ESEMPIO".
+// Serve al cancello visivo e alle prove di layout quando non c'e' sessione: non e' un dato finto
+// presentato come reale, la fixture e' la stessa che il pannello mostra quando l'API non risponde.
+const DEMO_PREVIEW = /(?:^|[?&])demo=1(?:&|$)/.test(window.location.search);
 let lastData = null;
 let demoMode = false;
 let lastReason = null;
@@ -236,6 +240,10 @@ async function refresh() {
   const st = el('staleness');
   if (st && !st.dataset.loaded) st.textContent = 'in caricamento...';
   try {
+    if (DEMO_PREVIEW) {
+      render(fixtureSnapshot(), { demo: true, reason: 'anteprima richiesta (?demo=1): dati di esempio dichiarati' });
+      return;
+    }
     // Aperto dal disco: nessun backend possibile. Si mostra la fixture e lo si DICHIARA.
     if (isFileProtocol()) {
       render(fixtureSnapshot(), { demo: true, reason: 'file aperto in locale (nessuna API)' });
@@ -2225,9 +2233,9 @@ function init() {
     e.preventDefault();
     startPurchaseFlow(buy.getAttribute('data-buy-plan'));
   });
-  if (session) {
+  if (session || DEMO_PREVIEW) {
     startPanel();
-    tryResumePurchase();
+    if (session) tryResumePurchase();
   } else {
     showLogin('');
   }

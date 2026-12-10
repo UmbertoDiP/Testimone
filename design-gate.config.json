@@ -1,0 +1,102 @@
+{
+  "project": "testimone",
+  "projectRoot": ".",
+  "minScore": 80,
+  "failOnSeverity": [
+    "critical"
+  ],
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "viewports": [
+    390,
+    1440
+  ],
+  "settleMs": 300,
+  "maxFocusProbe": 20,
+  "build": {
+    "distDir": "cloud/site-dist"
+  },
+  "outDir": ".design-gate",
+  "paths": {
+    "playwright": [
+      "node_modules",
+      "C:/Users/umber/AppData/Roaming/npm/node_modules"
+    ]
+  },
+  "themeStorage": {
+    "light": {
+      "testimone-theme": "light"
+    },
+    "dark": {
+      "testimone-theme": "dark"
+    }
+  },
+  "routes": [
+    {
+      "path": "/",
+      "label": "landing"
+    },
+    {
+      "path": "/app/?demo=1",
+      "label": "pannello"
+    },
+    {
+      "path": "/privacy.html",
+      "label": "privacy"
+    }
+  ],
+  "brand": {
+    "name": "Testimone",
+    "accent": "#047857",
+    "surface": "#ffffff",
+    "ink": "#0f172a",
+    "hueFamily": "emerald",
+    "slopHuesAllowed": false
+  },
+  "tokens": {
+    "bodyMinFontPx": 12,
+    "bodyMinLineHeightRatio": 1.45,
+    "maxFontWeights": 3,
+    "maxFontSizes": 9,
+    "maxHeadingWeight": 700,
+    "maxTextColors": 6,
+    "gridPx": 4,
+    "tapTargetMinPx": 24,
+    "tapTargetMobileMinPx": 44
+  },
+  "copy": {
+    "hypeWords": [
+      "rivoluzionario",
+      "magico",
+      "game changer",
+      "supercharge",
+      "seamless",
+      "unlock",
+      "potenzia",
+      "illimitate",
+      "all'infinito"
+    ],
+    "greetingWords": [
+      "welcome back",
+      "bentornato",
+      "ciao,",
+      "ciao!"
+    ]
+  },
+  "locate": {
+    "dirs": [
+      "cloud/site",
+      "cloud/admin"
+    ],
+    "blocked": [
+      "node_modules",
+      "dist",
+      "site-dist",
+      "vendor",
+      ".git",
+      ".design-gate"
+    ]
+  }
+}

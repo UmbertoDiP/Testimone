@@ -1,0 +1,12 @@
+{
+  "name": "testimone-gates",
+  "private": true,
+  "type": "commonjs",
+  "description": "Cancelli di Testimone: build del sito unificato, design gate visivo, deploy su Cloudflare Pages.",
+  "scripts": {
+    "build:site": "node scripts/build-site.mjs",
+    "design:gate": "node scripts/design-gate.cjs",
+    "design:gate:release": "node scripts/design-gate.cjs --pre-release",
+    "deploy": "npx wrangler pages deploy cloud/site-dist --project-name testimone --branch master"
+  }
+}
