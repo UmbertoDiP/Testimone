@@ -633,3 +633,21 @@ ripartita solo perche' la memoria era ancora accesa dal percorso vecchio. La pro
 Debito dichiarato: `files/logs/capture.log` non e' leggibile senza root ne' esportato nello ZIP:
 la diagnosi viva si fa con `adb logcat -s ShiftCoordinator`; il travaso nel pacchetto di export
 resta da fare (senza rompere la verifica del manifest).
+
+### Release v0.18.2 (2026-12-10 22:03)
+
+Tag `v0.18.2` -> workflow *Release APK* `48657449230`: i18n, unit test, lint, build firmata,
+security scan e pubblicazione **verdi**. Asset serviti:
+
+| Asset | Dettaglio |
+|---|---|
+| `Testimone-0.18.2.apk` | 56.473.548 byte, `sha256:4de41a6904b52bb8547ae764d8a9c6b547151eb2f0ef33eed75d08b63929f99a` |
+| `SHA256SUMS.txt` | 89 byte |
+| `versionCode` / `versionName` | 1802 / 0.18.2 (`aapt2 dump badging`) |
+| Certificato | SHA-256 `480ee1b1…a1bd6`, lo stesso della build installata sul telefono: l'aggiornamento in place funziona |
+| `https://testimone.pages.dev/download/` | 200, rimanda a `releases/latest` -> v0.18.2 (nessun deploy del sito necessario) |
+
+Passo rosso, separato dalla release: **"Registra la versione servita (D1 versions)" -> HTTP 401**
+(token admin del prodotto scaduto, `TESTIMONE_ADMIN_TOKEN`). La release e' gia' pubblicata prima di
+quel passo; il difetto e' la registrazione della versione del pannello (0.1.32) nella tabella D1.
+Serve un token admin nuovo (login admin = gate umano).
