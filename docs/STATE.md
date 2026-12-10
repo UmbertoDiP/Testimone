@@ -496,3 +496,32 @@ Test misurati dopo le modifiche:
 Backfill dichiarato: i file caricati prima di questa versione non hanno il campo qualita'. Il primo
 backup dopo l'aggiornamento completa il metadato dall'indice locale **senza ricaricare un byte**
 (`candidateByPath` in `CloudBackupCoordinator`), poi il manifest viene riscritto.
+
+## 2026-12-10 (notte) — due modalita', design gate agganciato, release 0.18.0
+
+Direttiva owner: *"evolvi il testimone ... sia sempre attivo sia con il turno e PIN a scelta utente"*,
+*"installa e usa la skill genoma-design-gate ... rifai girare il gate fino a PRONTA ... aggancia il
+controllo alla release"*.
+
+| Voce | Prima | Adesso |
+|---|---|---|
+| Modalita' | solo turno manuale | **A turno** (comportamento storico) o **Sempre attivo** (servizio in foreground, avvio al boot, pausa/ripresa), scelta persistita in `shift-settings` |
+| PIN | opzionale, spento | invariato: `isRequired/isActive/isOpen`, ora valido in entrambe le modalita' via `ShiftModePolicy.pinAllowsStart` |
+| Dashboard | header a 2 stati | header a 3 stati + card "Modalita'" con chip e pulsante Pausa/Riprendi in sempre attivo |
+| Cambio di comportamento | al primo avvio il turno+ambientali erano attivi | un telefono nuovo non registra da solo; il telefono dell'owner conserva `turno=true` e riparte a turno |
+| Pannello web | 0.1.27 | **0.1.28**: mostra la modalita' se lo stato la espone; `?demo=1` rende la fixture dichiarata |
+| Cancello visivo | assente | skill `genoma-design-gate` con `design-gate.config.json` (12 contesti), wrapper `scripts/design-gate.cjs`, `package.json` con `design:gate` / `design:gate:release` |
+| Deploy | manuale, senza gate | `npm run build:site && npm run design:gate:release && npm run deploy` (exit 1 se NON PRONTA) |
+| Release app | 0.17.1 | **0.18.0** (versionCode 1800), keystore reale, install in place, una sola versione, 13 audio e 587 messaggi intatti |
+
+Design gate, storico misurato (stesso strumento):
+92 NON PRONTA (pannello non caricato) -> 94 PRONTA -> 98 PRONTA -> **99/100 PRONTA**
+(landing 100, pannello 98, privacy 100). Difetti chiusi e debiti dichiarati: `docs/design-gate.md`.
+
+Test dopo il giro:
+- Android unit: `:data:vault` + `:app` verdi (`ShiftModePolicyTest` 11/11)
+- Android strumentati: `ShiftModeInstrumentedTest` 4/4 (persistenza, dashboard+cambio, servizio
+  foreground, PIN spento); suite intera 40/43 con 3 skip dichiarati e 2 fail "No compose
+  hierarchies" che passano da soli (activity non avviata nella suite lunga: ambiente, non codice)
+- Pannello: 189/189 unit, 35/35 E2E
+- i18n: 35 locale, 462 chiavi, parita' OK
