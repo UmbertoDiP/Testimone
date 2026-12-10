@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Manifest mit den Hashwerten</string>
     <string name="export_create">ZIP erstellen</string>
     <string name="export_share">Senden an…</string>
+    <string name="save_to_downloads">In Downloads speichern</string>
+    <string name="save_done_downloads">In Downloads/Testimone gespeichert: %1$s</string>
+    <string name="save_failed">Speichern fehlgeschlagen</string>
+    <string name="recording_quality_warning">Qualität prüfen (%1$s)</string>
     <string name="export_ready">Fertig: %1$s (%2$s)</string>
     <string name="export_empty">Wähle mindestens einen Eintrag aus.</string>
     <string name="export_cancel">Abbrechen</string>

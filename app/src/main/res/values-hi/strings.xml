@@ -107,6 +107,10 @@
     <string name="export_include_manifest">हैश के साथ मैनिफ़ेस्ट</string>
     <string name="export_create">ZIP बनाएँ</string>
     <string name="export_share">भेजें…</string>
+    <string name="save_to_downloads">डाउनलोड में सहेजें</string>
+    <string name="save_done_downloads">डाउनलोड/Testimone में सहेजा गया: %1$s</string>
+    <string name="save_failed">सहेजना विफल रहा</string>
+    <string name="recording_quality_warning">गुणवत्ता जाँचें (%1$s)</string>
     <string name="export_ready">तैयार: %1$s (%2$s)</string>
     <string name="export_empty">कम से कम एक प्रविष्टि चुनें।</string>
     <string name="export_cancel">रद्द करें</string>

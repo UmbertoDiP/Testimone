@@ -49,6 +49,13 @@ data class RecordingEntity(
     val liveGroupId: String? = null,
     /** Nome scelto per la sessione libera (es. "Colloquio con il capo"). */
     val liveTitle: String? = null,
+    /**
+     * Verdetto misurato alla chiusura del file: OK / TOO_SMALL / TOO_SHORT / LOW_SIGNAL / UNKNOWN.
+     * Vuoto = righe scritte prima di questo controllo (non si inventa un giudizio retroattivo).
+     */
+    val quality: String = "",
+    /** Byte al secondo misurati: rende il verdetto leggibile senza rifare il conto. */
+    val qualityBytesPerSecond: Int = 0,
 ) {
     val labelList: List<String>
         get() = labels.split('|').map { it.trim() }.filter { it.isNotEmpty() }

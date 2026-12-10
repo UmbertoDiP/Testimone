@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Manifeste avec les empreintes</string>
     <string name="export_create">Créer le ZIP</string>
     <string name="export_share">Envoyer à…</string>
+    <string name="save_to_downloads">Enregistrer dans Téléchargements</string>
+    <string name="save_done_downloads">Enregistré dans Téléchargements/Testimone : %1$s</string>
+    <string name="save_failed">Échec de l’enregistrement</string>
+    <string name="recording_quality_warning">Qualité à vérifier (%1$s)</string>
     <string name="export_ready">Prêt : %1$s (%2$s)</string>
     <string name="export_empty">Sélectionner au moins une entrée.</string>
     <string name="export_cancel">Annuler</string>

@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Manifesto com os hashes</string>
     <string name="export_create">Criar ZIP</string>
     <string name="export_share">Enviar para…</string>
+    <string name="save_to_downloads">Guardar em Transferências</string>
+    <string name="save_done_downloads">Guardado em Transferências/Testimone: %1$s</string>
+    <string name="save_failed">Não foi possível guardar</string>
+    <string name="recording_quality_warning">Qualidade a verificar (%1$s)</string>
     <string name="export_ready">Pronto: %1$s (%2$s)</string>
     <string name="export_empty">Selecione pelo menos uma entrada.</string>
     <string name="export_cancel">Cancelar</string>

@@ -1,4 +1,4 @@
-package com.genoma.shiftrecorder.service.shift
+package com.genoma.shiftrecorder.data.vault
 
 /**
  * Verdetto su un file appena registrato: byte e durata non bastano, serve un pavimento di segnale.

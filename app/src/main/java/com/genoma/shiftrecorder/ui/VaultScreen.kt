@@ -87,6 +87,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -1750,6 +1751,27 @@ private fun CalendarExportSheet(
                     Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.export_share))
+                }
+                // T-211: seconda strada, esplicita. Il file resta anche dopo la disinstallazione.
+                val ctx = LocalContext.current
+                OutlinedButton(
+                    onClick = {
+                        val res = viewModel.saveToDownloads(readyFile, readyFile.name, "application/zip")
+                        val msg = if (res.ok) {
+                            ctx.getString(R.string.save_done_downloads, res.name)
+                        } else {
+                            ctx.getString(R.string.save_failed)
+                        }
+                        Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("save_calendar_export"),
+                ) {
+                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.save_to_downloads))
                 }
                 TextButton(
                     onClick = onDismiss,

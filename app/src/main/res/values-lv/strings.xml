@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Manifests ar hash</string>
     <string name="export_create">Izveidot ZIP</string>
     <string name="export_share">Sūtīt uz…</string>
+    <string name="save_to_downloads">Saglabāt lejupielādēs</string>
+    <string name="save_done_downloads">Saglabāts Lejupielādes/Testimone: %1$s</string>
+    <string name="save_failed">Saglabāšana neizdevās</string>
+    <string name="recording_quality_warning">Kvalitāte jāpārbauda (%1$s)</string>
     <string name="export_ready">Gatavs: %1$s (%2$s)</string>
     <string name="export_empty">Atlasīt vismaz vienu ierakstu.</string>
     <string name="export_cancel">Atcelt</string>

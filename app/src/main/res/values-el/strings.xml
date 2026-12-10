@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Manifest με τα hash</string>
     <string name="export_create">Δημιουργία ZIP</string>
     <string name="export_share">Αποστολή σε…</string>
+    <string name="save_to_downloads">Αποθήκευση στη Λήψεις</string>
+    <string name="save_done_downloads">Αποθηκεύτηκε στη Λήψεις/Testimone: %1$s</string>
+    <string name="save_failed">Η αποθήκευση απέτυχε</string>
+    <string name="recording_quality_warning">Η ποιότητα χρειάζεται έλεγχο (%1$s)</string>
     <string name="export_ready">Έτοιμο: %1$s (%2$s)</string>
     <string name="export_empty">Διάλεξε τουλάχιστον μία καταχώριση.</string>
     <string name="export_cancel">Ακύρωση</string>

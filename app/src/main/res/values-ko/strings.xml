@@ -107,6 +107,10 @@
     <string name="export_include_manifest">해시가 담긴 목록</string>
     <string name="export_create">ZIP 만들기</string>
     <string name="export_share">보낼 곳…</string>
+    <string name="save_to_downloads">다운로드에 저장</string>
+    <string name="save_done_downloads">다운로드/Testimone에 저장했습니다: %1$s</string>
+    <string name="save_failed">저장하지 못했습니다</string>
+    <string name="recording_quality_warning">품질을 확인하세요(%1$s)</string>
     <string name="export_ready">준비됨: %1$s (%2$s)</string>
     <string name="export_empty">기록을 하나 이상 선택하세요.</string>
     <string name="export_cancel">취소</string>

@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Manifest sa heševima</string>
     <string name="export_create">Napravi ZIP</string>
     <string name="export_share">Pošalji u…</string>
+    <string name="save_to_downloads">Сачувај у Преузимања</string>
+    <string name="save_done_downloads">Сачувано у Преузимања/Testimone: %1$s</string>
+    <string name="save_failed">Чување није успело</string>
+    <string name="recording_quality_warning">Квалитет треба проверити (%1$s)</string>
     <string name="export_ready">Spremno: %1$s (%2$s)</string>
     <string name="export_empty">Izaberi barem jedan unos.</string>
     <string name="export_cancel">Otkaži</string>

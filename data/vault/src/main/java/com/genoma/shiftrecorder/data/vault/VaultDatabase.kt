@@ -30,7 +30,7 @@ import com.genoma.shiftrecorder.data.vault.wallet.CoinWalletEntity
         CaseEntity::class,
         CaseItemEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = false,
 )
 abstract class VaultDatabase : RoomDatabase() {
@@ -331,6 +331,19 @@ abstract class VaultDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v12: verdetto di qualita' misurato sul file appena chiuso (`quality`, byte/secondo).
+         * Additiva: le righe storiche restano valide con stringa vuota e 0, cioe' "non misurato".
+         */
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `recordings` ADD COLUMN `quality` TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    "ALTER TABLE `recordings` ADD COLUMN `qualityBytesPerSecond` INTEGER NOT NULL DEFAULT 0",
+                )
+            }
+        }
+
         /** Migrazioni in un unico punto: l'app e i test di migrazione usano le stesse. */
         fun migrations(): Array<Migration> = arrayOf(
             MIGRATION_1_2,
@@ -343,6 +356,7 @@ abstract class VaultDatabase : RoomDatabase() {
             MIGRATION_8_9,
             MIGRATION_9_10,
             MIGRATION_10_11,
+            MIGRATION_11_12,
         )
 
         @Volatile

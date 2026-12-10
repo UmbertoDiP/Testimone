@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Manifest cu hash-uri</string>
     <string name="export_create">Creează ZIP</string>
     <string name="export_share">Trimite către…</string>
+    <string name="save_to_downloads">Salvează în Descărcări</string>
+    <string name="save_done_downloads">Salvat în Descărcări/Testimone: %1$s</string>
+    <string name="save_failed">Salvarea a eșuat</string>
+    <string name="recording_quality_warning">Calitate de verificat (%1$s)</string>
     <string name="export_ready">Gata: %1$s (%2$s)</string>
     <string name="export_empty">Selectează cel puțin o intrare.</string>
     <string name="export_cancel">Anulează</string>

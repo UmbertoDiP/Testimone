@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Manifes dengan hash</string>
     <string name="export_create">Buat ZIP</string>
     <string name="export_share">Kirim ke…</string>
+    <string name="save_to_downloads">Simpan ke Unduhan</string>
+    <string name="save_done_downloads">Disimpan ke Unduhan/Testimone: %1$s</string>
+    <string name="save_failed">Gagal menyimpan</string>
+    <string name="recording_quality_warning">Kualitas perlu diperiksa (%1$s)</string>
     <string name="export_ready">Siap: %1$s (%2$s)</string>
     <string name="export_empty">Pilih setidaknya satu entri.</string>
     <string name="export_cancel">Batal</string>

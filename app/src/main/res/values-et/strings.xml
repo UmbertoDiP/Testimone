@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Manifest hashidega</string>
     <string name="export_create">Loo ZIP</string>
     <string name="export_share">Saada…</string>
+    <string name="save_to_downloads">Salvesta Allalaadimistesse</string>
+    <string name="save_done_downloads">Salvestatud kausta Allalaadimised/Testimone: %1$s</string>
+    <string name="save_failed">Salvestamine ebaõnnestus</string>
+    <string name="recording_quality_warning">Kvaliteet vajab kontrolli (%1$s)</string>
     <string name="export_ready">Valmis: %1$s (%2$s)</string>
     <string name="export_empty">Vali vähemalt üks salvestis.</string>
     <string name="export_cancel">Tühista</string>

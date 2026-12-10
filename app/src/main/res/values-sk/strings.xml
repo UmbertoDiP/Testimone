@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Manifest s hashmi</string>
     <string name="export_create">Vytvoriť ZIP</string>
     <string name="export_share">Odoslať do…</string>
+    <string name="save_to_downloads">Uložiť do Stiahnuté</string>
+    <string name="save_done_downloads">Uložené do Stiahnuté/Testimone: %1$s</string>
+    <string name="save_failed">Uloženie zlyhalo</string>
+    <string name="recording_quality_warning">Kvalitu treba skontrolovať (%1$s)</string>
     <string name="export_ready">Hotovo: %1$s (%2$s)</string>
     <string name="export_empty">Vyberte aspoň jeden záznam.</string>
     <string name="export_cancel">Zrušiť</string>

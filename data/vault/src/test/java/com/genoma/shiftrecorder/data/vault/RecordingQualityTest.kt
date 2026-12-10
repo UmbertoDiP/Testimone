@@ -1,4 +1,4 @@
-package com.genoma.shiftrecorder.service.shift
+package com.genoma.shiftrecorder.data.vault
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

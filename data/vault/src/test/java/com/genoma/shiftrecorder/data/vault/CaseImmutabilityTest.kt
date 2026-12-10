@@ -100,7 +100,12 @@ class CaseImmutabilityTest {
             db.contains("ALTER TABLE `cases` ADD COLUMN `description`"),
         )
         assertFalse("nessun DROP TABLE nella migrazione", db.contains("DROP TABLE"))
-        assertTrue("versione 11", db.contains("version = 11"))
+        assertTrue("migrazione 11 -> 12 registrata", db.contains("MIGRATION_11_12"))
+        assertTrue(
+            "il verdetto di qualita' e' additivo",
+            db.contains("ADD COLUMN `quality` TEXT NOT NULL DEFAULT ''"),
+        )
+        assertTrue("versione 12", db.contains("version = 12"))
     }
 
     @Test

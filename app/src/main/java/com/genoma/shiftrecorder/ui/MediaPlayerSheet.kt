@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
@@ -63,6 +64,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import android.widget.Toast
+import androidx.compose.ui.res.stringResource
+import com.genoma.shiftrecorder.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -522,6 +526,28 @@ fun MediaPlayerSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                // T-210: la stessa funzione del pannello, dall'app. Il vault resta cifrato:
+                // si decifra nel flusso di copia, non su disco.
+                IconButton(
+                    onClick = {
+                        val shownName = DeviceExport.downloadName(request.subtitle ?: file.name, file.name)
+                        val res = DeviceExport.saveFile(context, file, shownName, request.mimeType)
+                        val msg = if (res.ok) {
+                            context.getString(R.string.save_done_downloads, res.name)
+                        } else {
+                            context.getString(R.string.save_failed)
+                        }
+                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                    },
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("media_save_download"),
+                ) {
+                    Icon(
+                        Icons.Rounded.Download,
+                        contentDescription = stringResource(R.string.save_to_downloads),
                     )
                 }
                 IconButton(

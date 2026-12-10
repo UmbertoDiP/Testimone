@@ -834,6 +834,18 @@ private fun RecordingRow(record: RecordingEntity) {
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.secondary,
             )
+            // T-213: un file con durata positiva ma senza segnale non e' "una voce valida".
+            // Qui il verdetto misurato alla chiusura, senza inventare nulla per le righe storiche.
+            if (record.quality.isNotEmpty() && record.quality != "OK") {
+                Text(
+                    text = stringResource(R.string.recording_quality_warning, record.quality) +
+                        " · ${record.qualityBytesPerSecond} B/s",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("recording_quality_warning"),
+                )
+            }
         }
     }
 }

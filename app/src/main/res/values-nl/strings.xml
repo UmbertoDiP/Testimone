@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Manifest met de hashes</string>
     <string name="export_create">ZIP maken</string>
     <string name="export_share">Versturen naar…</string>
+    <string name="save_to_downloads">Opslaan in Downloads</string>
+    <string name="save_done_downloads">Opgeslagen in Downloads/Testimone: %1$s</string>
+    <string name="save_failed">Opslaan mislukt</string>
+    <string name="recording_quality_warning">Kwaliteit controleren (%1$s)</string>
     <string name="export_ready">Klaar: %1$s (%2$s)</string>
     <string name="export_empty">Selecteer minstens één vermelding.</string>
     <string name="export_cancel">Annuleren</string>

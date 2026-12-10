@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Hash değerleriyle manifest</string>
     <string name="export_create">ZIP oluştur</string>
     <string name="export_share">Şuna gönder…</string>
+    <string name="save_to_downloads">İndirilenler’e kaydet</string>
+    <string name="save_done_downloads">İndirilenler/Testimone konumuna kaydedildi: %1$s</string>
+    <string name="save_failed">Kaydetme başarısız</string>
+    <string name="recording_quality_warning">Kalite kontrol edilmeli (%1$s)</string>
     <string name="export_ready">Hazır: %1$s (%2$s)</string>
     <string name="export_empty">En az bir kayıt seç.</string>
     <string name="export_cancel">İptal</string>

@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Manifest עם ערכי hash</string>
     <string name="export_create">צור ZIP</string>
     <string name="export_share">שלח אל…</string>
+    <string name="save_to_downloads">שמור בהורדות</string>
+    <string name="save_done_downloads">נשמר בהורדות/Testimone: %1$s</string>
+    <string name="save_failed">השמירה נכשלה</string>
+    <string name="recording_quality_warning">האיכות דורשת בדיקה (%1$s)</string>
     <string name="export_ready">מוכן: %1$s (%2$s)</string>
     <string name="export_empty">בחר לפחות רשומה אחת.</string>
     <string name="export_cancel">ביטול</string>

@@ -107,6 +107,10 @@
     <string name="export_include_manifest">ไฟล์รายการพร้อมค่าแฮช</string>
     <string name="export_create">สร้าง ZIP</string>
     <string name="export_share">ส่งไปที่…</string>
+    <string name="save_to_downloads">บันทึกลงดาวน์โหลด</string>
+    <string name="save_done_downloads">บันทึกไว้ใน ดาวน์โหลด/Testimone: %1$s</string>
+    <string name="save_failed">บันทึกไม่สำเร็จ</string>
+    <string name="recording_quality_warning">คุณภาพต้องตรวจสอบ (%1$s)</string>
     <string name="export_ready">พร้อมแล้ว: %1$s (%2$s)</string>
     <string name="export_empty">เลือกอย่างน้อยหนึ่งรายการ</string>
     <string name="export_cancel">ยกเลิก</string>

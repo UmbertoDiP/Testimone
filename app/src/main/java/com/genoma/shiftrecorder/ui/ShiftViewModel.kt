@@ -509,6 +509,15 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
     fun shareArchive(file: File, title: String): Boolean =
         ShareGateway.shareArchive(appContext, file, title)
 
+    /** T-210/T-211: copia il file del vault in Download/Testimone (MediaStore, nessun permesso). */
+    fun saveToDownloads(file: File, displayName: String, mimeType: String): DeviceExport.Result =
+        DeviceExport.saveFile(
+            context = appContext,
+            source = file,
+            displayName = DeviceExport.downloadName(displayName, file.name),
+            mimeType = mimeType,
+        )
+
     /** Riepilogo prima di creare lo ZIP: voci, messaggi con media e byte stimati. */
     suspend fun previewRange(fromMs: Long, toMs: Long): RangeExportPreview {
         if (toMs < fromMs) return RangeExportPreview(0, 0, 0, 0L)

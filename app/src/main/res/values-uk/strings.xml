@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Маніфест із хешами</string>
     <string name="export_create">Створити ZIP</string>
     <string name="export_share">Надіслати до…</string>
+    <string name="save_to_downloads">Зберегти в Завантаження</string>
+    <string name="save_done_downloads">Збережено в Завантаження/Testimone: %1$s</string>
+    <string name="save_failed">Не вдалося зберегти</string>
+    <string name="recording_quality_warning">Якість потребує перевірки (%1$s)</string>
     <string name="export_ready">Готово: %1$s (%2$s)</string>
     <string name="export_empty">Виберіть хоча б один запис.</string>
     <string name="export_cancel">Скасувати</string>

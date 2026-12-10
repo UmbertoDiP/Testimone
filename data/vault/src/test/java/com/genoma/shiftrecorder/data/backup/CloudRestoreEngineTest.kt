@@ -24,7 +24,8 @@ class CloudRestoreEngineTest {
         var tamper: String? = null
 
         override fun execute(request: HttpRequest): HttpResponse {
-            val path = request.url.substringAfter("://api.test")
+            // Il client puo' aggiungere query string (?limit=...): il finto server guarda il path.
+            val path = request.url.substringAfter("://api.test").substringBefore("?")
             return when {
                 request.method == "POST" && path == "/api/backups" -> {
                     val id = idFromBody(request)

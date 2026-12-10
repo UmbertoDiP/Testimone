@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Jegyzék a hash-ekkel</string>
     <string name="export_create">ZIP létrehozása</string>
     <string name="export_share">Küldés…</string>
+    <string name="save_to_downloads">Mentés a Letöltések közé</string>
+    <string name="save_done_downloads">Mentve: Letöltések/Testimone: %1$s</string>
+    <string name="save_failed">A mentés nem sikerült</string>
+    <string name="recording_quality_warning">A minőséget ellenőrizni kell (%1$s)</string>
     <string name="export_ready">Kész: %1$s (%2$s)</string>
     <string name="export_empty">Jelölj ki legalább egy bejegyzést.</string>
     <string name="export_cancel">Mégse</string>

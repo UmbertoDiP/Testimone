@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Tệp kê khai kèm mã băm</string>
     <string name="export_create">Tạo ZIP</string>
     <string name="export_share">Gửi đến…</string>
+    <string name="save_to_downloads">Lưu vào Tải xuống</string>
+    <string name="save_done_downloads">Đã lưu vào Tải xuống/Testimone: %1$s</string>
+    <string name="save_failed">Lưu không thành công</string>
+    <string name="recording_quality_warning">Chất lượng cần kiểm tra (%1$s)</string>
     <string name="export_ready">Sẵn sàng: %1$s (%2$s)</string>
     <string name="export_empty">Chọn ít nhất một mục.</string>
     <string name="export_cancel">Hủy</string>

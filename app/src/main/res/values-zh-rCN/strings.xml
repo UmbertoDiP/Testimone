@@ -385,6 +385,10 @@
     <string name="export_include_manifest">带哈希的清单</string>
     <string name="export_create">创建 ZIP</string>
     <string name="export_share">发送到…</string>
+    <string name="save_to_downloads">保存到下载</string>
+    <string name="save_done_downloads">已保存到 下载/Testimone：%1$s</string>
+    <string name="save_failed">保存失败</string>
+    <string name="recording_quality_warning">质量需要检查（%1$s）</string>
     <string name="export_ready">已就绪：%1$s（%2$s）</string>
     <string name="export_empty">请至少选择一条记录。</string>
     <string name="export_cancel">取消</string>

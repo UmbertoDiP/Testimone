@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Manifest med hashværdierne</string>
     <string name="export_create">Opret ZIP</string>
     <string name="export_share">Send til…</string>
+    <string name="save_to_downloads">Gem i Downloads</string>
+    <string name="save_done_downloads">Gemt i Downloads/Testimone: %1$s</string>
+    <string name="save_failed">Lagring mislykkedes</string>
+    <string name="recording_quality_warning">Kvaliteten skal tjekkes (%1$s)</string>
     <string name="export_ready">Klar: %1$s (%2$s)</string>
     <string name="export_empty">Vælg mindst én post.</string>
     <string name="export_cancel">Annuller</string>

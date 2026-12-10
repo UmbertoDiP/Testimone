@@ -107,6 +107,10 @@
     <string name="export_include_manifest">Manifest s hashi</string>
     <string name="export_create">Ustvari ZIP</string>
     <string name="export_share">Pošlji v…</string>
+    <string name="save_to_downloads">Shrani v Prenosi</string>
+    <string name="save_done_downloads">Shranjeno v Prenosi/Testimone: %1$s</string>
+    <string name="save_failed">Shranjevanje ni uspelo</string>
+    <string name="recording_quality_warning">Kakovost je treba preveriti (%1$s)</string>
     <string name="export_ready">Pripravljeno: %1$s (%2$s)</string>
     <string name="export_empty">Izberi vsaj en vnos.</string>
     <string name="export_cancel">Prekliči</string>

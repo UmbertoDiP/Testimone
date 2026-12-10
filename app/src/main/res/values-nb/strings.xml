@@ -385,6 +385,10 @@
     <string name="export_include_manifest">Manifest med hash-verdiene</string>
     <string name="export_create">Lag ZIP</string>
     <string name="export_share">Send til…</string>
+    <string name="save_to_downloads">Lagre i Nedlastinger</string>
+    <string name="save_done_downloads">Lagret i Nedlastinger/Testimone: %1$s</string>
+    <string name="save_failed">Lagring mislyktes</string>
+    <string name="recording_quality_warning">Kvaliteten må sjekkes (%1$s)</string>
     <string name="export_ready">Klar: %1$s (%2$s)</string>
     <string name="export_empty">Velg minst én oppføring.</string>
     <string name="export_cancel">Avbryt</string>

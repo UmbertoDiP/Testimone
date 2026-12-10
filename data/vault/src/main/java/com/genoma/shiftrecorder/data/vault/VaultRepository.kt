@@ -128,12 +128,22 @@ class VaultRepository(
             SecureFileStore.encryptInPlace(draft.file, rawSha)
             rawSha
         }
+        val durationMs = (draft.endedAtEpochMs - draft.startedAtEpochMs).coerceAtLeast(0L)
+        // T-213: la durata positiva non prova che ci sia segnale. Si misura qui, una volta sola,
+        // cosi' ogni percorso (chiamata, sessione libera, import) ha lo stesso verdetto.
+        val quality = RecordingQuality.classify(plaintextSize, durationMs)
+        val notes = if (quality.needsAttention) {
+            listOfNotNull(draft.notes?.takeIf { it.isNotBlank() }, RecordingQuality.describe(quality))
+                .joinToString(" · ")
+        } else {
+            draft.notes
+        }
         val entity = RecordingEntity(
             sessionId = draft.sessionId,
             shiftId = draft.shiftId,
             startedAtEpochMs = draft.startedAtEpochMs,
             endedAtEpochMs = draft.endedAtEpochMs,
-            durationMs = (draft.endedAtEpochMs - draft.startedAtEpochMs).coerceAtLeast(0L),
+            durationMs = durationMs,
             phoneNumber = draft.phoneNumber,
             contactName = draft.contactName,
             contactSource = draft.contactSource,
@@ -144,7 +154,7 @@ class VaultRepository(
             sha256 = hash,
             segmentIndex = draft.segmentIndex,
             interrupted = draft.interrupted,
-            notes = draft.notes,
+            notes = notes,
             createdAtEpochMs = System.currentTimeMillis(),
             labels = Labels.canonical(draft.labels),
             callType = draft.callType,
@@ -153,6 +163,8 @@ class VaultRepository(
             metadataJson = draft.metadataJson,
             liveGroupId = draft.liveGroupId,
             liveTitle = draft.liveTitle,
+            quality = quality.verdict.name,
+            qualityBytesPerSecond = quality.bytesPerSecond,
         )
         dao.insert(entity)
     }
