@@ -525,3 +525,29 @@ Test dopo il giro:
   hierarchies" che passano da soli (activity non avviata nella suite lunga: ambiente, non codice)
 - Pannello: 189/189 unit, 35/35 E2E
 - i18n: 35 locale, 462 chiavi, parita' OK
+
+## 2026-12-11 — nomi da metadati, release Testimone, falco 73 -> 96
+
+Direttiva owner: *"quando registri una chiamata ... non scrivere WhatsApp ma fai sempre un rinomino
+in base ai metadati ... dal numero di telefono ... lo stesso per le chiamate in entrata ... e poi
+cataloga tutto correttamente dentro l'app"* e *"aprimi in chrome e fai un falco gate ... finche'
+non sei sicuro"*.
+
+| Voce | Prima | Adesso |
+|---|---|---|
+| Nome di una registrazione | fallback generici ("WhatsApp", "Chiamata", "Sconosciuto") | `ContactLabels`: nome rubrica -> numero -> thread/file -> "Numero sconosciuto"; con entrambi "Nome-Numero" |
+| File audio | `20261210-100713_SIM.m4a` | `20261210-100713_Luca-Bianchi-393331234567.m4a` (segmenti `-s2` inclusi) |
+| Record gia' registrati | restavano generici | `RecordingRenamer`: rinomina con hash prima/dopo e sidecar, rollback se il contenuto cambia; completamento al boot |
+| Chiamate in entrata | numero perso a fine chiamata | `CallStateMonitor.incomingCallStartedAt`: recupera riga CallLog (2 min, 3 tentativi), numero e nome restano entrambi |
+| WhatsApp | titolo "com.whatsapp" | titolo della notifica (contatto o gruppo), fallback nome file |
+| Catalogo | righe sparse, vano "Chiamata registrata" | liste raggruppate per contatto con conteggio, riga "Nome · Numero", gruppo ignora le etichette generiche |
+| Pannello | fallback 'Chiamata'/'Sconosciuto' | `contact-label.mjs`: nome -> numero -> thread -> "Numero sconosciuto" (0.1.29) |
+| Release GitHub | "Shift Recorder vX" + APK legacy (due APK, uno non coperto da SHA256) | workflow corretto: "Testimone vX" + `Testimone-X.apk` + `SHA256SUMS.txt` |
+| Landing | CTA verso 0.14.6 "Shift Recorder", immagini 404 | release v0.18.1, asset e screenshot 200, didascalie allineate, menu legale a `/#...` |
+
+Falco in Chrome (stesso metro, 11 rotte, 64 combinazioni): **73 -> 94 -> 96/100 PRONTA**.
+Chiusi: CTA morta, 6 risorse 404, ancore rotte, canonical/sitemap con 308, tab bar non scopribile.
+Restano dichiarati: screenshot con brand vecchio (serve il telefono libero: `scripts/capture-app-shots.cjs`),
+bottone Google 40 px (widget ufficiale), `?demo=1` a zero (deontologico, poco comunicativo).
+
+Test: `:data:vault` 195/195, `:app` 77/77, pannello 197/197, i18n 462x35, design gate 99/100.
