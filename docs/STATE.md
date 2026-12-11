@@ -862,3 +862,22 @@ altrimenti si aggiorna il pannello e non la pagina che vede chi arriva da Google
 
 Debito dichiarato: le anteprime del pannello sono screenshot dell'app 0.18.1 (l'interfaccia non e'
 cambiata in modo visibile, ma il numero non e' piu' quello).
+
+### Prova reale 17:08:44 — rotazione + ponte sync (nessuna simulazione)
+
+Log del telefono, release 0.18.7 installata, ambient acceso dalle 16:38:44:
+
+| Ora | Riga | Cosa dimostra |
+|---|---|---|
+| 17:08:44.520 | `begin kind=AMBIENT ... sessionId=6c7455e7-76e1-4664-ae17-dd4edcb52256 segment=0` | alla scadenza dei 30 minuti **parte la parte nuova**, senza buchi |
+| 17:08:44.651 | `finish reason=Parte ambientale completata session=d213574b-... segments=1 ... :14515636` | la parte vecchia si chiude a **14.515.636 byte** (30 minuti esatti, ~484 KB/min come da misura) |
+| 17:08:44.725 | `ShiftCloud: metadato nuovo: push immediato richiesto` | il ponte vault -> outbox -> receiver scatta **74 ms dopo** la chiusura |
+
+Nessuna riga di errore: zero `Scrittura vault fallita`, zero `OutOfMemory`, zero `sync non accodato`.
+Il push effettivo non parte perche' il cloud non e' attivato su questo telefono (nessun account):
+il receiver lo dice e si ferma, che e' il comportamento voluto.
+
+Nota di campo: durante l'attesa il cavo USB e' caduto e il telefono e' rimasto raggiungibile solo
+in wireless (`adb-0014515BE000241-3Himje._adb-tls-connect._tcp`, 192.168.1.53). Il primo controllo
+interrogava il seriale USB e avrebbe riportato "device not found": i comandi vanno rifatti sul
+seriale wireless, che cambia porta a ogni riconnessione.
