@@ -845,3 +845,20 @@ collegato; il push copre le registrazioni, non i messaggi. Il pannello non decif
 | "decifratura nel browser" | il pannello mostra backup, spazio e dispositivi; il ripristino si fa nell'app col codice di recupero |
 | "Sync bidirezionale" | backup cifrato incrementale e recupero su un altro dispositivo |
 | piani con `player` e `trascrizioni` | flag rimossi dai piani: nessun client li esegue, e un piano dichiara solo cio' che esiste |
+
+### Volo 0.18.7 — cosa e' stato pubblicato
+
+| Pezzo | Esito verificato |
+|---|---|
+| App `v0.18.7` | `versionCode 1807`, `sha256 b8d9d1ba...6a11e324` identico a `SHA256SUMS.txt`, firma `480ee1b1...40a1bd6` |
+| Workflow Release APK | build firmata, i18n, test e pubblicazione verdi; unico passo rosso il solito **D1 versions 401** (token admin scaduto) |
+| Sito pubblico `shiftrecorder.pages.dev` | ripubblicato dal repo `UmbertoDiP/TestimoneSite`: "ogni 15 minuti" al posto di "6 ore", `/api/health` 200, `/api/sync/push` 401 senza token (raggiungibile), `/download/` -> `releases/latest` |
+| Pannello `testimone.pages.dev/app/` | ripubblicato: `version.json` 0.1.33 |
+| Worker `testimone-api` | deploy riuscito (version id `1d177fa6...`), quota dichiarata allineata a 50 GB, `/api/health` operativo, `/api/my/state` 401 senza token |
+
+Il sito pubblico e il pannello sono due progetti Pages diversi (`shiftrecorder` e `testimone`) con due
+sorgenti diverse (`TestimoneSite` e `cloud/site`): una modifica alla landing va fatta in **entrambi**,
+altrimenti si aggiorna il pannello e non la pagina che vede chi arriva da Google.
+
+Debito dichiarato: le anteprime del pannello sono screenshot dell'app 0.18.1 (l'interfaccia non e'
+cambiata in modo visibile, ma il numero non e' piu' quello).
