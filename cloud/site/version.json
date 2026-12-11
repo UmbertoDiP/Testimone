@@ -1,8 +1,8 @@
 {
   "product": "testimone",
   "channel": "cloud-panel",
-  "version": "0.1.32",
-  "builtAt": "2026-12-10T17:45:00Z",
+  "version": "0.1.33",
+  "builtAt": "2026-12-11T15:47:08Z",
   "api": "https://testimone-api.dipuortoumberto.workers.dev",
-  "notes": "Chat di esempio sotituite da nomi dichiaratamente finti, seconda figura con contenuto sfocato per privacy (nessun testo reale pubblicato), favicon 16/32/48, vetrina ?demo=1 con righe di esempio, screenshot reali dell'app 0.18.1."
+  "notes": "Sezione 'Registrazioni sincronizzate' nel pannello utente: il telefono manda il metadato (esistenza, impronta, ora) entro secondi dal salvataggio, senza numero ne' audio. Landing allineata: backup ogni 15 minuti, niente promesse di decifratura nel browser."
 }

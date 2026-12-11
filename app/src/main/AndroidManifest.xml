@@ -105,6 +105,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Ponte interno: il vault scrive una registrazione e chiede subito il push dei metadati. -->
+        <receiver
+            android:name=".cloud.SyncNowReceiver"
+            android:exported="false" />
+
         <!-- Solo ADB/root (permesso DUMP): forza un giro di backup per la verifica. -->
         <receiver
             android:name=".cloud.BackupNowReceiver"

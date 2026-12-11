@@ -102,6 +102,23 @@ class CloudBackupCoordinator(
 
     val isEnabled: Boolean get() = prefs.enabled && prefs.consentAcknowledged
 
+    val needsLogin: Boolean get() = _state.value.needsLogin
+
+    /**
+     * Push dei metadati appena il vault scrive una registrazione: l'outbox e' idempotente, quindi
+     * un doppio invio non crea doppioni. Ritorna true solo se il server ha accettato tutto.
+     */
+    suspend fun syncNowSuspending(): Boolean = withContext(Dispatchers.IO) {
+        if (!isEnabled) return@withContext false
+        val token = prefs.sessionToken ?: return@withContext false
+        val client = SyncApiClient(BuildConfig.API_BASE_URL, token)
+        val syncDao = com.genoma.shiftrecorder.data.vault.VaultDatabase.get(appContext).syncDao()
+        val coordinator = CloudSyncCoordinator(syncDao, prefs.deviceId)
+        runCatching { coordinator.syncNow(client, BuildConfig.VERSION_NAME) }
+            .onFailure { android.util.Log.w("ShiftCloud", "sync metadati fallito: ${it.message}") }
+            .isSuccess
+    }
+
     fun refresh() {
         _state.value = readState()
     }

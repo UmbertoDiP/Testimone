@@ -68,6 +68,11 @@ test('GET /api/my/state e owner-scoped e non espone accounts/incidents globali',
   assert.equal(ids.includes('accounts'), false);
   assert.equal(ids.includes('incidents'), false);
   assert.equal(ids.includes('devices'), true);
+  // Le registrazioni sincronizzate dal telefono devono avere una sezione propria: se la fonte
+  // manca la sezione dice il motivo, ma non deve mai sparire dal pannello.
+  assert.equal(ids.includes('recordingsSync'), true);
+  const rec = body.sections.find((s) => s.id === 'recordingsSync');
+  assert.equal(Array.isArray(rec.data?.rows ?? rec.data?.righe ?? []), true);
 });
 
 test('GET /api/my/export restituisce ZIP con solo i backup del proprietario', async () => {

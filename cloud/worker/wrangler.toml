@@ -26,8 +26,9 @@ crons = ["0 3 * * *"]
 
 [vars]
 APP_VERSION = "0.2.0"
-# Quota dichiarata dello storage per il calcolo `usedPct` (byte). 5 GiB = 5368709120.
-STORAGE_QUOTA_BYTES = "5368709120"
+# Quota dichiarata dello storage per il calcolo `usedPct` (byte). 50 GB = 53687091200,
+# la stessa cifra che promettono i piani in `entitlements.js`: due numeri diversi erano una bugia.
+STORAGE_QUOTA_BYTES = "53687091200"
 
 # --- SEGRETI (mai in questo file, mai nel repo) ----------------------------------------------
 #   npx wrangler secret put GOOGLE_CLIENT_ID   # audience del token Google (client id OAuth)

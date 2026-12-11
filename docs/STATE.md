@@ -814,3 +814,34 @@ solito **"Registra la versione servita (D1 versions)" HTTP 401** (token admin sc
 
 Test totali: **315/315** (`:data:vault` 200, `:service:shift` 25, `:app` 90) e `check-i18n` 35 locale /
 484 chiavi OK.
+
+## 2026-12-11 — il pannello sa di una registrazione entro secondi (0.18.7)
+
+Prima: il telefono caricava il backup cifrato col periodico di 15 minuti e **non mandava nessun
+metadato**. L'outbox del sync esisteva (tabelle, merge LWW, worker `/api/sync/push` con 104 test)
+ma `enqueueLocalChange` non era chiamata da nessuna parte: codice corretto e mai collegato.
+
+Adesso il percorso e' chiuso:
+
+| Passo | Dove | Cosa | Prova |
+|---|---|---|---|
+| 1. Scrittura | `VaultRepository.insert` | oltre alla riga, accoda `recording_meta` nell'outbox (id = sessione:segmento, sha256 del file) | `SyncEnqueueTest` 3/3 |
+| 2. Ponte | `SyncTrigger` -> `SyncNowReceiver` | broadcast **esplicito** (i broadcast impliciti sono bloccati da Android 8); nessun permesso nuovo, receiver non esportato | log `metadato nuovo: push immediato richiesto` |
+| 3. Lavoro | `CloudSyncScheduler` + `CloudSyncWorker` | giro unico con debounce (`REPLACE`), rete secondo la preferenza: dati mobili di default, Wi-Fi se l'utente lo impone | riprova con backoff 30 s, `needsLogin` non ritenta |
+| 4. Push | `CloudSyncCoordinator.syncNow` | idempotente su `opId`, quindi nessun doppione | `:data:vault` 203, `:app` 90 |
+| 5. Pannello | `/api/my/state` -> sezione `recordingsSync` | "quando, impronta, backup, versione" delle ultime 10 + conteggio 24h | `cloud/worker` 104 test |
+
+Cosa NON esce dal telefono: numero, contatto, titolo, audio, messaggi. Il server vede solo che
+esiste una registrazione, con un'impronta e un'ora. La regola "niente PII in D1" resta intatta.
+
+Cosa ancora non c'e' (dichiarato): il sync bidirezionale di gruppi, fascicoli e assegnazioni non e'
+collegato; il push copre le registrazioni, non i messaggi. Il pannello non decifra niente.
+
+### Landing allineata a cio' che fa davvero
+
+| Prima diceva | Adesso dice |
+|---|---|
+| "backup cloud facoltativo ogni 6 ore" | ogni 15 minuti (minimo concesso da Android) |
+| "decifratura nel browser" | il pannello mostra backup, spazio e dispositivi; il ripristino si fa nell'app col codice di recupero |
+| "Sync bidirezionale" | backup cifrato incrementale e recupero su un altro dispositivo |
+| piani con `player` e `trascrizioni` | flag rimossi dai piani: nessun client li esegue, e un piano dichiara solo cio' che esiste |

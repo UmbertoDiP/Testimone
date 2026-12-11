@@ -69,6 +69,7 @@ class VaultRepository(
     private val appContext: Context,
     private val folderDao: FolderDao? = null,
     private val caseDao: CaseDao? = null,
+    private val syncDao: SyncDao? = null,
 ) {
 
     private val folders: FolderDao
@@ -218,7 +219,43 @@ class VaultRepository(
             quality = quality.verdict.name,
             qualityBytesPerSecond = quality.bytesPerSecond,
         )
-        dao.insert(entity)
+        val id = dao.insert(entity)
+        // Il pannello deve sapere che esiste una registrazione nuova entro secondi, non entro
+        // 15 minuti: si accoda SOLO il metadato (mai numero, contatto o audio) e si chiede subito
+        // il push. Se l'utente non ha attivato il cloud, l'outbox resta fermo e nessuno contatta
+        // nessun server.
+        enqueueRecordingSync(entity)
+        id
+    }
+
+    /**
+     * Accoda l'operazione di sync per una registrazione appena scritta. Non solleva mai: il vault
+     * e' il dato, il cloud e' un di piu', quindi un errore di sync non puo' perdere la prova.
+     */
+    private suspend fun enqueueRecordingSync(entity: RecordingEntity) {
+        val sync = syncDao ?: return
+        runCatching {
+            val seed = SyncEnqueue.forRecording(
+                opId = java.util.UUID.randomUUID().toString(),
+                sessionId = entity.sessionId,
+                segmentIndex = entity.segmentIndex,
+                payloadSha256 = entity.sha256,
+            )
+            sync.enqueue(
+                SyncOutboxEntity(
+                    opId = seed.opId,
+                    entity = seed.entity,
+                    entityId = seed.entityId,
+                    op = seed.op,
+                    version = seed.version,
+                    payloadSha256 = seed.payloadSha256,
+                    createdAtEpochMs = System.currentTimeMillis(),
+                ),
+            )
+            SyncTrigger.requestPush(appContext)
+        }.onFailure {
+            android.util.Log.w("VaultRepository", "sync non accodato: ${it.message}")
+        }
     }
 
     suspend fun count(): Int = dao.count()

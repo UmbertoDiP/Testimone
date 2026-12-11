@@ -300,6 +300,21 @@ export const SECTIONS_MAP = {
       reasonPath: 'reason',
     },
     {
+      id: 'recordingsSync',
+      title: 'Registrazioni sincronizzate',
+      icon: 'clock',
+      tab: 'panoramica',
+      order: 15,
+      renderer: 'generic',
+      source: 'D1 sync_ops (entity=recording_meta: esistenza, impronta e ora; nessun numero, nessun audio)',
+      reasonPath: 'reason',
+      labels: {
+        last24h: 'ultime 24 ore', quando: 'quando', impronta: 'impronta', backup: 'backup',
+        versione: 'versione', generatedAt: 'letto',
+        rows: 'ultime registrazioni arrivate dal telefono',
+      },
+    },
+    {
       id: 'service',
       title: 'Servizio',
       icon: 'activity',

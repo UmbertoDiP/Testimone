@@ -82,6 +82,7 @@ object ShiftRuntime {
                 app,
                 database.folderDao(),
                 database.caseDao(),
+                database.syncDao(),
             )
             groups = GroupRepository(database.groupDao())
             targets = RecordingTargetRepository(database.recordingTargetDao())
