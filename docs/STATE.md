@@ -723,3 +723,20 @@ Correzioni in **0.18.5**:
 
 Verifica: notifica reale dopo il ripristino da background = "Microfono bloccato dal sistema: apri
 Testimone" (prima non c'era alcun avviso). Test: 306/306 verdi.
+
+## 2026-12-11 11:45 — verifica finale 0.18.5 sul telefono (mic sbloccato)
+
+Sbloccato il PIN e aperta l'app, il servizio in primo piano ha preso il tipo MICROFONO e la cattura
+non e' piu' mutata:
+
+| Controllo | Prima (0.18.4) | Adesso (0.18.5) |
+|---|---|---|
+| `dumpsys activity services` | `types=0x40000001` (DATA_SYNC + SPECIAL_USE) | `types=0x40000081` (**+ MICROPHONE**) |
+| `dumpsys audio` sessione attiva | `silenced:true` | `silenced:false` |
+
+Release `v0.18.5` verificata: `versionCode=1805`, `versionName=0.18.5`, sha256
+`9d978b04...ecfbc91c4` identico a `SHA256SUMS.txt`, firma `480ee1b1...40a1bd6` (stesso keystore
+delle release precedenti). L'APK locale e quello pubblicato hanno hash diversi perche' quello
+distribuito lo ricostruisce la CI dal tag: conta la firma, che coincide.
+
+Resta il test end-to-end con una chiamata reale (gate umano: deve chiamare l'owner).
