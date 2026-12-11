@@ -890,3 +890,16 @@ accanto alle registrazioni. Al server non arriva il testo: solo che un blocco e'
 l'impronta del file sorgente.
 
 Deploy: worker `bd37eafe…`, pannello ripubblicato su `testimone.pages.dev/app/`.
+
+### Release v0.18.8 (2026-12-11 17:25)
+
+| Asset | Dettaglio |
+|---|---|
+| `Testimone-0.18.8.apk` | 56.639.656 byte, `sha256:0aeeddff...d70ce2bd` identico a `SHA256SUMS.txt` |
+| `versionCode` / `versionName` | 1808 / 0.18.8 |
+| Certificato | `480ee1b1...40a1bd6` |
+| Installata in place | si; dopo l'apertura il servizio torna a `types=0x40000081` e `silenced:false` |
+
+Il tipo MICROFONO si perde al riavvio del processo (Android lo concede solo con l'app visibile): e'
+il motivo per cui dopo un aggiornamento l'app va aperta una volta. Se resta `0x40000001` la cattura
+verrebbe mutata, e la notifica lo dice invece di registrare silenzio.
