@@ -461,6 +461,13 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
             ),
             nowMs = nowElapsedMs,
         )
+        // App visibile: e' l'unico momento in cui Android concede il tipo MICROFONO al servizio.
+        // Senza, il sistema muta le registrazioni in background (audio silenzioso).
+        upgradeMicrophone()
+    }
+
+    fun upgradeMicrophone() {
+        runCatching { ShiftForegroundService.upgradeMicrophone(appContext) }
     }
 
     fun onBiometricAuthenticated() {
@@ -1015,6 +1022,13 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
         ShiftForegroundService.forgetAmbient(appContext)
         runtime.coordinator.stopActive()
     }
+
+    /**
+     * L'app e' tornata visibile: e' l'unico momento in cui Android concede il tipo MICROFONO al
+     * servizio in primo piano. Senza quel tipo il sistema muta le registrazioni in background
+     * (misurato 2026-12-11: audio valido ma silenzioso), quindi si riallinea appena si puo'.
+     */
+    fun onAppVisible() = upgradeMicrophone()
 
     private val _shizukuGuide = MutableStateFlow<ShizukuGuide.State?>(null)
     val shizukuGuide: StateFlow<ShizukuGuide.State?> = _shizukuGuide.asStateFlow()

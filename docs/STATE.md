@@ -687,3 +687,39 @@ certificato `480ee1b1…a1bd6`. Step D1 ancora 401 (token admin scaduto), come p
 Debito aperto: il contatore "Chiamate" e il registro mescolano ancora chunk ambientali e chiamate
 (il conteggio corretto e le sezioni per categoria sono in lavorazione), e `files/logs/capture.log`
 non e' esportabile senza root.
+
+## 2026-12-11 — "questo audio non si sente": la cattura era mutata dal sistema
+
+Segnalazione owner su una chiamata delle 10:23 (16 s, 128 KB, "Numero sconosciuto"). Il file era
+regolare (formato e bitrate giusti): **l'audio era silenzio**, perche' il sistema mutava la cattura.
+
+Evidenza (`dumpsys audio`, `Recording Activity`):
+
+| Ora | Evento |
+|---|---|
+| 10:23:23.870 | `rec start uid:10645 src:VOICE_RECOGNITION **silenced**` (cattura della chiamata) |
+| 10:23:40.042 | `rec stop ... silenced` |
+| 11:40:03.416 | `rec update ... **not silenced**` mentre l'app era aperta |
+| 11:40:47.638 | `rec update ... silenced` appena il telefono tornava in background |
+
+Causa: il servizio in primo piano girava con `types=0x40000001` (DATA_SYNC + SPECIAL_USE, **senza
+MICROFONO**). Da Android 14 un'app in background senza `FOREGROUND_SERVICE_TYPE_MICROPHONE` riceve
+solo silenzio. Il tipo microfono non veniva chiesto: `startForeground(..., includeMicrophone=false)`
+per turno e ripristino, e quando veniva chiesto (ambient) l'eccezione era catturata e dimenticata.
+
+Secondo difetto trovato nello stesso giro: `SecureFileStore` verificava e hashavа i file con
+`CipherInputStream` (GCM), che tiene tutto il plaintext in memoria -> `OutOfMemoryError` su un
+segmento da 44 MB (10:33:38), quindi i chunk ambientali grandi non venivano mai protetti ne'
+indicizzati.
+
+Correzioni in **0.18.5**:
+
+| Punto | Prima | Adesso |
+|---|---|---|
+| Tipo del servizio | senza MICROFONO | si chiede sempre; se Android lo rifiuta la notifica dice "Microfono bloccato dal sistema: apri Testimone" |
+| App aperta | nessun riallineamento | `upgradeMicrophone()` su `ON_START`: e' l'unico momento in cui Android concede il tipo |
+| Cattura mutata | invisibile | `CaptureAudibility` legge `isClientSilenced`; avviso in notifica e nota nella riga del vault |
+| Chunk grandi | OOM su 44 MB | verifica e hash a blocchi con `cipher.update()`, memoria costante |
+
+Verifica: notifica reale dopo il ripristino da background = "Microfono bloccato dal sistema: apri
+Testimone" (prima non c'era alcun avviso). Test: 306/306 verdi.

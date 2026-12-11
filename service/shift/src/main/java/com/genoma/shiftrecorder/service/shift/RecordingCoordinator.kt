@@ -62,6 +62,9 @@ class RecordingCoordinator(
     private var activeContact: String? = null
     private var activeContactSource: String? = null
 
+    /** La cattura in corso e' mutata dal sistema (audio silenzioso): resta scritto nel vault. */
+    private var activeSilenced: Boolean = false
+
     private var lastEvent: String? = null
 
     // Traccia se la chiamata SIM corrente e' transitata da RINGING (Regola 191).
@@ -545,8 +548,25 @@ class RecordingCoordinator(
             activeNumber = number
             activeContact = resolvedContact
             activeContactSource = resolvedSource
-            lastEvent = "Registrazione avviata con ${started.engine.label}"
-            ShiftForegroundService.update("Registrazione in corso (${started.engine.label})")
+            // Il sistema puo' mutare la cattura: se succede lo si dice subito e resta scritto nella
+            // riga del vault, invece di consegnare all'utente un file "che non si sente".
+            activeSilenced = CaptureAudibility.isSilenced(appContext)
+            if (activeSilenced) {
+                android.util.Log.w("ShiftCoordinator", "cattura mutata dal sistema: audio silenzioso")
+                appendCaptureLog("avviso kind=$kind cattura mutata dal sistema")
+            }
+            lastEvent = if (activeSilenced) {
+                "Registrazione avviata, ma il sistema sta mutando il microfono"
+            } else {
+                "Registrazione avviata con ${started.engine.label}"
+            }
+            ShiftForegroundService.update(
+                if (activeSilenced) {
+                    "Microfono mutato dal sistema: apri Testimone"
+                } else {
+                    "Registrazione in corso (${started.engine.label})"
+                },
+            )
             refreshState()
             return started
         } else {
@@ -592,6 +612,7 @@ class RecordingCoordinator(
         val callMeta: CallMeta,
         val liveGroupId: String?,
         val liveTitle: String?,
+        val silenced: Boolean,
     )
 
     /**
@@ -612,6 +633,7 @@ class RecordingCoordinator(
         val meta = signals.meta.value
         val group = liveGroupId
         val title = liveTitle
+        val silenced = activeSilenced
 
         engines.stop(finalize = finalize)
         val segments = engines.collectedSegments()
@@ -622,6 +644,7 @@ class RecordingCoordinator(
         activeNumber = null
         activeContact = null
         activeContactSource = null
+        activeSilenced = false
         simRingingAt = 0L
 
         return StoppedCapture(
@@ -635,6 +658,7 @@ class RecordingCoordinator(
             callMeta = meta,
             liveGroupId = group,
             liveTitle = title,
+            silenced = silenced,
         )
     }
 
@@ -690,7 +714,8 @@ class RecordingCoordinator(
                         source = capture.kind?.name ?: "UNKNOWN",
                         segmentIndex = outcome.segment,
                         interrupted = outcome.interrupted,
-                        notes = reason,
+                        notes = listOfNotNull(reason, CaptureAudibility.note(capture.silenced))
+                            .joinToString(" · "),
                         file = outcome.file,
                         callType = capture.callMeta.callType,
                         simSlot = capture.callMeta.simSlot,

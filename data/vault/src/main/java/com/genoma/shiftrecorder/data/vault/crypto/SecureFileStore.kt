@@ -447,26 +447,14 @@ object SecureFileStore {
             WrappedKey(iv = envelope.masterIv, ciphertext = envelope.wrappedDek),
         )
         try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(
-                Cipher.DECRYPT_MODE,
-                SecretKeySpec(dek, "AES"),
-                GCMParameterSpec(GCM_TAG_BITS, envelope.payloadIv),
-            )
             val digest = MessageDigest.getInstance("SHA-256")
             var totalBytes = 0L
-            FileInputStream(cipherFile).use { fis ->
-                CipherInputStream(fis, cipher).use { cis ->
-                    val buf = ByteArray(DEFAULT_BUFFER_SIZE)
-                    while (true) {
-                        val n = cis.read(buf)
-                        if (n < 0) break
-                        if (n > 0) {
-                            totalBytes += n
-                            digest.update(buf, 0, n)
-                        }
-                    }
-                }
+            // Cifratura a blocchi con update(): CipherInputStream con GCM tiene TUTTO il file in
+            // memoria e su un segmento da 44 MB andava in OutOfMemory (misurato il 2026-12-11
+            // 10:33: la cifratura falliva e il file restava non protetto).
+            decryptChunks(cipherFile, envelope, dek) { buffer, length ->
+                totalBytes += length
+                digest.update(buffer, 0, length)
             }
             val sha = digest.digest().joinToString("") { "%02x".format(it) }
             if (totalBytes != envelope.plaintextSizeBytes ||
@@ -476,6 +464,38 @@ object SecureFileStore {
             }
         } finally {
             dek.fill(0)
+        }
+    }
+
+    /**
+     * Decifra a blocchi con memoria costante. Il tag GCM si verifica alla fine (doFinal): se il
+     * file e' stato manomesso l'eccezione arriva li', come con CipherInputStream ma senza tenere
+     * l'intero contenuto in heap.
+     */
+    private fun decryptChunks(
+        cipherFile: File,
+        envelope: Envelope,
+        dek: ByteArray,
+        onPlain: (ByteArray, Int) -> Unit,
+    ) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            SecretKeySpec(dek, "AES"),
+            GCMParameterSpec(GCM_TAG_BITS, envelope.payloadIv),
+        )
+        FileInputStream(cipherFile).use { fis ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val read = fis.read(buffer)
+                if (read < 0) break
+                if (read == 0) continue
+                val plain = cipher.update(buffer, 0, read)
+                if (plain != null && plain.isNotEmpty()) onPlain(plain, plain.size)
+            }
+            // Con GCM l'ultimo blocco (tag) si chiude qui: AEADBadTagException se manomesso.
+            val tail = cipher.doFinal()
+            if (tail != null && tail.isNotEmpty()) onPlain(tail, tail.size)
         }
     }
 
@@ -579,13 +599,64 @@ object SecureFileStore {
      * Stream decifrato che azzera la DEK in memoria alla chiusura.
      */
     private class ZeroingCipherInputStream(
-        source: InputStream,
-        cipher: Cipher,
+        private val source: InputStream,
+        private val cipher: Cipher,
         private val dek: ByteArray,
-    ) : CipherInputStream(source, cipher) {
+    ) : InputStream() {
+
+        private val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        private var plain: ByteArray? = null
+        private var offset = 0
+        private var length = 0
+        private var eof = false
+
+        override fun read(): Int {
+            if (!ensure()) return -1
+            return plain!![offset++].toInt() and 0xFF
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            if (!ensure()) return -1
+            val n = minOf(len, length - offset)
+            System.arraycopy(plain!!, offset, b, off, n)
+            offset += n
+            return n
+        }
+
+        /**
+         * CipherInputStream con GCM tiene tutto il plaintext in memoria: su un segmento da 44 MB
+         * andava in OutOfMemory. Qui si decifra un blocco per volta con update() (memoria costante)
+         * e il tag GCM si verifica alla fine, in doFinal.
+         */
+        private fun ensure(): Boolean {
+            while (length - offset <= 0) {
+                if (eof) return false
+                val read = source.read(buffer)
+                if (read < 0) {
+                    eof = true
+                    val tail = cipher.doFinal()
+                    if (tail != null && tail.isNotEmpty()) {
+                        plain = tail
+                        offset = 0
+                        length = tail.size
+                        return true
+                    }
+                    return false
+                }
+                if (read == 0) continue
+                val out = cipher.update(buffer, 0, read) ?: continue
+                if (out.isEmpty()) continue
+                plain = out
+                offset = 0
+                length = out.size
+            }
+            return true
+        }
+
         override fun close() {
             try {
-                super.close()
+                runCatching { source.close() }
             } finally {
                 dek.fill(0)
             }

@@ -34,6 +34,7 @@ class ShiftForegroundService : Service() {
         const val ACTION_STOP_RECORDING = "com.genoma.shiftrecorder.action.STOP_RECORDING"
         const val ACTION_LIVE_START = "com.genoma.shiftrecorder.action.LIVE_START"
         const val ACTION_LIVE_STOP = "com.genoma.shiftrecorder.action.LIVE_STOP"
+        const val ACTION_UPGRADE_MIC = "com.genoma.shiftrecorder.action.UPGRADE_MIC"
         const val EXTRA_TITLE = "live_title"
 
         private const val STATE_PREFS = "testimone_service_state"
@@ -125,6 +126,20 @@ class ShiftForegroundService : Service() {
                 .edit().putBoolean(KEY_AMBIENT, false).apply()
         }
 
+        /**
+         * Riallinea il tipo MICROFONO del servizio quando l'app torna in primo piano.
+         * Da background Android 14+ puo' rifiutarlo: senza quel tipo il registratore viene mutato
+         * dal sistema e l'audio esce silenzioso (misurato 2026-12-11 su tutte le sessioni).
+         */
+        fun upgradeMicrophone(context: Context) {
+            if (instance == null) return
+            runCatching {
+                context.startService(
+                    Intent(context, ShiftForegroundService::class.java).setAction(ACTION_UPGRADE_MIC),
+                )
+            }
+        }
+
         /** Registratore libero: conversazione dal vivo, salvata a parti nel vault. */
         fun live(context: Context, title: String) {
             ContextCompat.startForegroundService(
@@ -196,8 +211,15 @@ class ShiftForegroundService : Service() {
             }
 
             ACTION_AMBIENT -> {
+                // Il tipo MICROFONO e' quello che tiene sbloccata la cattura in background: senza,
+                // Android muta il registratore e il file esce silenzioso (misurato 2026-12-11:
+                // tutte le nostre sessioni risultavano "silenced" a schermo spento).
                 remember(this, KEY_AMBIENT, true)
-                startInForeground(includeMicrophone = true, text = "Registrazione ambientale")
+                val micOk = startInForeground(includeMicrophone = true, text = "Registrazione ambientale")
+                if (!micOk) {
+                    postNotification("Microfono bloccato dal sistema: apri Testimone")
+                    return START_STICKY
+                }
                 ShiftRuntime.coordinator.startAmbient()
             }
 
@@ -207,7 +229,22 @@ class ShiftForegroundService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                startInForeground(includeMicrophone = false, text = "Turno attivo")
+                // Anche il turno registra: si chiede il tipo MICROFONO. Da background Android 14+
+                // puo' rifiutarlo; in quel caso la notifica lo dice e l'app lo riprende quando
+                // viene aperta (ACTION_UPGRADE_MIC).
+                if (!startInForeground(includeMicrophone = true, text = "Turno attivo")) {
+                    postNotification("Microfono bloccato dal sistema: apri Testimone")
+                }
+            }
+
+            ACTION_UPGRADE_MIC -> {
+                // L'app e' in primo piano: qui il tipo MICROFONO si puo' ottenere davvero.
+                val text = if (alwaysOnMode()) getString(R.string.shift_mode_always) else "Turno attivo"
+                val micOk = startInForeground(includeMicrophone = true, text = text)
+                if (micOk) {
+                    android.util.Log.i("ShiftService", "tipo MICROFONO acquisito con l'app aperta")
+                    if (ambientWanted()) ShiftRuntime.coordinator.startAmbient()
+                }
             }
 
             ACTION_STOP_RECORDING -> {
@@ -276,12 +313,40 @@ class ShiftForegroundService : Service() {
         super.onDestroy()
     }
 
-    private fun startInForeground(includeMicrophone: Boolean, text: String) {
-        val type = foregroundType(includeMicrophone)
-        runCatching {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(text), type)
+    private fun startInForeground(includeMicrophone: Boolean, text: String): Boolean {
+        // Con il microfono richiesto si prova PRIMA il tipo completo: e' quello che sblocca la
+        // cattura in background. Se Android lo rifiuta si resta vivi con gli altri tipi, ma senza
+        // fingere che la registrazione sia udibile.
+        if (includeMicrophone) {
+            val micOk = runCatching {
+                ServiceCompat.startForeground(
+                    this,
+                    NOTIFICATION_ID,
+                    buildNotification(text),
+                    foregroundType(includeMicrophone = true),
+                )
+            }.isSuccess
+            if (micOk) return true
+            android.util.Log.w(
+                "ShiftService",
+                "tipo MICROFONO rifiutato da Android: la cattura verrebbe mutata dal sistema",
+            )
         }
+        runCatching {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                buildNotification(text),
+                foregroundType(includeMicrophone = false),
+            )
+        }
+        // Quando il microfono non era richiesto non c'e' nulla da segnalare: il servizio e' su.
+        return !includeMicrophone
     }
+
+    /** L'ambient e' "voluto" (l'utente l'ha acceso) e non e' ancora partito. */
+    private fun ambientWanted(): Boolean =
+        getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AMBIENT, false)
 
     private fun foregroundType(includeMicrophone: Boolean): Int {
         var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
