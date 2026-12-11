@@ -903,3 +903,28 @@ Deploy: worker `bd37eafe…`, pannello ripubblicato su `testimone.pages.dev/app/
 Il tipo MICROFONO si perde al riavvio del processo (Android lo concede solo con l'app visibile): e'
 il motivo per cui dopo un aggiornamento l'app va aperta una volta. Se resta `0x40000001` la cattura
 verrebbe mutata, e la notifica lo dice invece di registrare silenzio.
+
+## 2026-12-11 20:10 — pipeline verde e cancello visivo superato
+
+| Cancello | Prima | Adesso |
+|---|---|---|
+| Workflow Release APK (v0.18.8, rerun `48823918592`) | rosso su "D1 versions" (401, token scaduto) | **success, zero passi falliti** |
+| Tabella D1 `versions` | vuota per la 0.1.33 | `production 0.1.33 build 133` (verificato su `/api/versions`) |
+| Design gate landing (`/`) | **72**, verdetto NON PRONTA | **97**, verdetto PRONTA (5 difetti minori, nessun bloccante) |
+| Design gate pannello (`/app/`) | 87 | 87 (tap-target, line-height: dichiarati) |
+
+Correzioni applicate al sito pubblico (repo `TestimoneSite`, commit `0234a74`): via i gradienti a due
+tinte da bottoni e promo, via il testo in gradiente sul titolo, via l'alone verde dietro il telefono e
+il glow del pallino, pesi font ridotti a 400/600/700, kicker senza maiuscole forzate, corpo a
+interlinea 1.65 e righe limitate a 70ch.
+
+Trasparenza i18n: landing **153 chiavi `data-it` / 153 `data-en`, zero mancanti**; app **35 locale,
+484 chiavi, parita' e segnaposto OK**.
+
+Prova di 7 giorni: `TRIAL_DAYS = 7`, senza carta, conteggio dall'**attivazione del cloud** (primo
+accesso Google), non dal download. Scelta dichiarata: piu' generosa per chi scarica, e non
+aggirabile come una data mandata dal telefono.
+
+Bloccante dichiarato: **Stripe non configurato** (`stripeState: mancante`, webhook assente). Senza
+chiavi non c'e' incasso ne' validazione del paywall, e l'affiliazione resta provabile solo con due
+account reali.
