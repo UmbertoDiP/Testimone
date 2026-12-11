@@ -786,3 +786,31 @@ Verifica: `:data:vault` 200/200, `:service:shift` 25/25.
 Il contatore "Chiamate" e l'archivio non mescolano piu' ambient e telefonate: `countCalls` conta solo
 `source = SIM|VOIP`, la riga dell'archivio dice "voci" (non "chiamate"), e il registro e' diviso in
 tre sezioni con i propri conteggi (commit `927cfeb`). Il debito precedente era riferito alla 0.18.3.
+
+### Prova sul telefono della 0.18.6 (16:15-16:22, non simulata)
+
+Installata in place (`adb install -r`), database reale con 706 messaggi: la migrazione 13 -> 14 e'
+passata senza crash e senza perdere nulla.
+
+| Passo | Evidenza |
+|---|---|
+| Apertura app | servizio a `types=0x40000081` (MICROFONO), nessun `FATAL`/`Room` nel log |
+| Schermata Messaggi | "Solo non letti (706)" presente; righe con etichetta "Non letto" |
+| Filtro attivo | lista 706 -> 706 (tutti non letti), etichette nascoste (niente rumore) |
+| Aperto un messaggio | chip 706 -> **705** e "705 risultati": la lettura e' scritta nel vault |
+| Registro | sezioni "Chiamate (12)" / "WhatsApp (706)" separate, contatori coerenti |
+
+### Release v0.18.6 (2026-12-11 16:25)
+
+Tag `v0.18.6` -> workflow *Release APK*: build firmata e pubblicazione verdi; unico passo rosso il
+solito **"Registra la versione servita (D1 versions)" HTTP 401** (token admin scaduto, gate umano).
+
+| Asset | Dettaglio |
+|---|---|
+| `Testimone-0.18.6.apk` | 56.623.244 byte, `sha256:32b33160698eef921fff8598447f278265d68fca23a1789e05d2820e2226e76d` |
+| `SHA256SUMS.txt` | 89 byte, hash identico all'asset scaricato |
+| `versionCode` / `versionName` | 1806 / 0.18.6 (`aapt2 dump badging`) |
+| Certificato | SHA-256 `480ee1b1...40a1bd6`, lo stesso della build installata: aggiornamento in place |
+
+Test totali: **315/315** (`:data:vault` 200, `:service:shift` 25, `:app` 90) e `check-i18n` 35 locale /
+484 chiavi OK.
