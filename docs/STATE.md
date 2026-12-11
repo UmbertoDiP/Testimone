@@ -928,3 +928,31 @@ aggirabile come una data mandata dal telefono.
 Bloccante dichiarato: **Stripe non configurato** (`stripeState: mancante`, webhook assente). Senza
 chiavi non c'e' incasso ne' validazione del paywall, e l'affiliazione resta provabile solo con due
 account reali.
+
+## 2026-12-11 21:20 — catalogo Stripe LIVE creato (MCP), vendita ancora chiusa
+
+Creati sull'account `acct_1TPKiFAw8n6ItgId` (livemode) con lo Stripe MCP, allineati a `CATALOG`:
+
+| Voce | Prezzo | ID Stripe |
+|---|---|---|
+| Premium Mensile | 4,99 € / mese | `price_1Ulc06Aw8n6ItgIdZKfKaYLP` |
+| Premium Annuale | 39,99 € / anno | `price_1Ulc07Aw8n6ItgIdXhv1eW7O` |
+| 100 monete | 1,99 € | `price_1Ulc07Aw8n6ItgIdk1g0DZM7` |
+| 500 monete | 7,99 € | `price_1Ulc07Aw8n6ItgIdr15izOQg` |
+| 1500 monete | 19,99 € | `price_1Ulc08Aw8n6ItgIdP1WvsJ77` |
+
+Prodotto `prod_VnCOVL3GfJWEMT` ("Testimone Cloud"), prezzi con `tax_behavior=inclusive` (il prezzo
+mostrato al consumatore contiene l'IVA). Creati anche 5 **payment link** con codici promozionali
+attivi, quindi lo sconto invito del 20% e' applicabile. Mappa completa (senza segreti) in
+`cloud/stripe-catalog.json`.
+
+**Vendita deliberatamente ancora chiusa**, per due blocchi veri:
+
+1. `STRIPE_SECRET_KEY` assente: senza chiave il worker non crea sessioni di checkout e non legge gli
+   abbonamenti. L'MCP crea catalogo e link ma non consegna la chiave dell'account.
+2. Webhook: l'account ha **16 endpoint live** (limite massimo) e l'MCP non espone l'operazione di
+   cancellazione. Serve liberare uno slot dalla dashboard, poi registrare
+   `https://testimone-api.dipuortoumberto.workers.dev/api/stripe/webhook`.
+
+Motivo della scelta: incassare senza webhook significa prendere i soldi e **non attivare il diritto**.
+Meglio nessun bottone di pagamento che un bottone che non consegna.
