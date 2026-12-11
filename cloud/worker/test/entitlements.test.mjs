@@ -40,7 +40,8 @@ test('ciclo trial 7 giorni -> scadenza -> sola lettura 30 giorni -> cleaner (oro
   assert.equal(day8.readOnly, true);
   assert.equal(day8.cleanerEligible, false);
   assert.equal(day8.quota.cloudSync, false);
-  assert.equal(day8.quota.player, true);
+  assert.equal(day8.quota.storageBytes, 50 * 1024 * 1024 * 1024);
+  assert.equal(day8.quota.player, undefined);
 
   // Giorno 38: oltre i 30 giorni di sola lettura -> cleaner oldest-first abilitato
   const day38 = evaluateTrialLifecycle(rec, t0 + (TRIAL_DAYS + READ_ONLY_DAYS + 1) * DAY_MS);

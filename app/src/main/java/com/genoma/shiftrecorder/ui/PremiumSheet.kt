@@ -39,7 +39,8 @@ fun CloudTrialInviteDialog(
         text = {
             Text(
                 "Hai registrato il tuo primo evento. Attiva la prova cloud di 7 giorni senza carta: " +
-                    "50 GB, fino a 3 dispositivi, player e trascrizioni, piu' 50 monete di benvenuto. " +
+                    "50 GB di spazio cifrato, fino a 3 dispositivi collegati e 50 monete di benvenuto. " +
+                    "I file restano cifrati: si riaprono nell'app con il tuo codice di recupero. " +
                     "Puoi restare in locale gratis in qualsiasi momento."
             )
         },

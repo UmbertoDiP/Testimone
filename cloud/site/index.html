@@ -301,7 +301,7 @@
         </article>
         <article class="card">
           <h3 data-i18n="privacySection.p2Title">Cifratura AES-256-GCM lato dispositivo</h3>
-          <p data-i18n="privacySection.p2Body">Se attivi il backup cloud facoltativo ogni 6 ore, i file vengono cifrati sul telefono prima dell'invio. La chiave deriva dal tuo codice di recupero (PBKDF2-HMAC-SHA256): nemmeno chi ospita i server puo' leggerli.</p>
+          <p data-i18n="privacySection.p2Body">Se attivi il backup cloud facoltativo, i file vengono cifrati sul telefono prima dell'invio e il telefono li ricarica ogni 15 minuti (e' Android a decidere quando c'e' rete; con il Wi-Fi facoltativo attivo aspetta una rete Wi-Fi). La chiave deriva dal tuo codice di recupero (PBKDF2-HMAC-SHA256): nemmeno chi ospita i server puo' leggerli, e il ripristino avviene nell'app con quel codice.</p>
         </article>
         <article class="card">
           <h3 data-i18n="privacySection.p3Title">Nessun tracciamento o pubblicita'</h3>
@@ -330,7 +330,7 @@
           <p class="kicker" data-i18n="pricing.cards.trial.tag">7 giorni senza carta</p>
           <h3 data-i18n="pricing.cards.trial.title">Prova Cloud</h3>
           <p data-i18n="pricing.cards.trial.body">
-            Sync bidirezionale, decifratura nel browser e 50 monete di benvenuto all'attivazione. Dopo i 7 giorni passi a 30 giorni in sola lettura, poi pulizia automatica oldest-first dei file cloud più vecchi.
+            Backup cifrato incrementale ogni 15 minuti, recupero su un altro dispositivo con il codice di recupero e 50 monete di benvenuto all'attivazione. Nel pannello vedi spazio usato, backup e dispositivi: i contenuti restano cifrati. Dopo i 7 giorni passi a 30 giorni in sola lettura, poi pulizia automatica oldest-first dei file cloud più vecchi.
           </p>
         </article>
         <article class="card">
@@ -361,7 +361,7 @@
       <div class="faq-list">
         <details class="faq-item">
           <summary data-i18n="faq.items.sync.q">Cosa vedo nel cloud rispetto al telefono?</summary>
-          <p data-i18n="faq.items.sync.a">Le stesse cose: chiamate, messaggi WhatsApp e SMS, gruppi e trascrizioni. Il server conserva solo ciphertext cifrato; dopo l'accesso con Google e l'inserimento del codice di recupero, i contenuti vengono decifrati direttamente nel tuo browser.</p>
+          <p data-i18n="faq.items.sync.a">Il pannello mostra i tuoi backup, lo spazio usato e i dispositivi collegati: non i contenuti in chiaro. I file nel cloud sono ciphertext; per riascoltare o esportare qualcosa lo scarichi e lo riapri nell'app con il codice di recupero. Se non attivi il cloud, l'app non contatta nessun server.</p>
         </details>
         <details class="faq-item">
           <summary data-i18n="faq.items.cert.q">Come funziona la copia certificata?</summary>

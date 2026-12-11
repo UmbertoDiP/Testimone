@@ -7,14 +7,14 @@ export const TRIAL_DAYS = 7;
 export const READ_ONLY_DAYS = 30;
 export const WELCOME_COINS = 50; // non scadenti, una sola volta per account
 
+// Nota: i vecchi flag `player` e `transcriptions` sono stati rimossi dai piani perche' nessun client
+// li sa eseguire (il pannello non decifra e non trascrive): un piano dichiara solo cio' che esiste.
 export const QUOTAS = Object.freeze({
   free: Object.freeze({
     storageBytes: 0,
     maxDevices: 1,
     cloudSync: false,
     dailyReview: false,
-    player: false,
-    transcriptions: false,
     localCaptureAndExport: true,
   }),
   trial: Object.freeze({
@@ -22,8 +22,6 @@ export const QUOTAS = Object.freeze({
     maxDevices: 3,
     cloudSync: true,
     dailyReview: true,
-    player: true,
-    transcriptions: true,
     localCaptureAndExport: true,
   }),
   premium: Object.freeze({
@@ -31,8 +29,6 @@ export const QUOTAS = Object.freeze({
     maxDevices: 3,
     cloudSync: true,
     dailyReview: true,
-    player: true,
-    transcriptions: true,
     localCaptureAndExport: true,
   }),
   read_only: Object.freeze({
@@ -40,8 +36,6 @@ export const QUOTAS = Object.freeze({
     maxDevices: 3,
     cloudSync: false, // sola lettura: nessun nuovo upload
     dailyReview: true,
-    player: true,
-    transcriptions: true,
     localCaptureAndExport: true,
   }),
 });
