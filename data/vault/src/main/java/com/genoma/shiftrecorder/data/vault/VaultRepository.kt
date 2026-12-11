@@ -930,6 +930,7 @@ class VaultRepository(
             )
         }
         val inserted = messageDao.insertAll(rows).count { it > 0L }
+        if (inserted > 0) enqueueMessageSync(sourceSha256)
         return ImportSummary(
             kind = kind,
             sourceName = sourceName,
@@ -942,6 +943,30 @@ class VaultRepository(
             firstAtEpochMs = rows.minOfOrNull { it.sentAtEpochMs },
             lastAtEpochMs = rows.maxOfOrNull { it.sentAtEpochMs },
         )
+    }
+
+    /**
+     * Un solo metadato per import, non uno per messaggio: il pannello deve sapere che e' arrivato
+     * un blocco di messaggi, non ricostruire il testo (che resta nel vault e nel ciphertext).
+     */
+    private suspend fun enqueueMessageSync(sourceSha256: String) {
+        val sync = syncDao ?: return
+        runCatching {
+            sync.enqueue(
+                SyncOutboxEntity(
+                    opId = java.util.UUID.randomUUID().toString(),
+                    entity = "message_meta",
+                    entityId = "import:$sourceSha256".take(128),
+                    op = "upsert",
+                    version = 1,
+                    payloadSha256 = sourceSha256.takeIf { it.length == 64 },
+                    createdAtEpochMs = System.currentTimeMillis(),
+                ),
+            )
+            SyncTrigger.requestPush(appContext)
+        }.onFailure {
+            android.util.Log.w("VaultRepository", "sync messaggi non accodato: ${it.message}")
+        }
     }
 
     suspend fun delete(id: Long) = dao.deleteById(id)

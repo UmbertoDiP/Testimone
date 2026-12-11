@@ -693,6 +693,11 @@ export async function myPanelState(env = {}, accountId, opts = {}) {
     + "WHERE account_id = ?1 AND entity = 'recording_meta' AND op != 'delete' "
     + "AND created_at >= datetime('now', '-1 day')",
     [accountId]);
+  const msgDay = await queryAll(env,
+    'SELECT COUNT(*) AS n FROM sync_ops '
+    + "WHERE account_id = ?1 AND entity = 'message_meta' AND op != 'delete' "
+    + "AND created_at >= datetime('now', '-1 day')",
+    [accountId]);
 
   const trk = await queryTrackSummary(env, { ownerKey: accountId, isAdmin: false }, null, null);
   const ver = await queryAll(env, 'SELECT channel, version, build, published_at, min_supported FROM versions ORDER BY published_at DESC LIMIT 50');
@@ -724,6 +729,7 @@ export async function myPanelState(env = {}, accountId, opts = {}) {
     }, 'D1 backups (proprie ultime 10 righe)'),
     recLast.ok ? section('recordingsSync', {
       last24h: recDay.ok ? (num(recDay.rows?.[0]?.n) || 0) : null,
+      importMessaggi24h: msgDay.ok ? (num(msgDay.rows?.[0]?.n) || 0) : null,
       rows: recLast.rows.map((r) => ({
         quando: r.created_at || null,
         impronta: r.payload_sha256 ? String(r.payload_sha256).slice(0, 12) + '...' : '-',

@@ -881,3 +881,12 @@ Nota di campo: durante l'attesa il cavo USB e' caduto e il telefono e' rimasto r
 in wireless (`adb-0014515BE000241-3Himje._adb-tls-connect._tcp`, 192.168.1.53). Il primo controllo
 interrogava il seriale USB e avrebbe riportato "device not found": i comandi vanno rifatti sul
 seriale wireless, che cambia porta a ogni riconnessione.
+
+### Import dei messaggi nel pannello
+
+Anche l'import WhatsApp/SMS accoda **un** `message_meta` per blocco (non uno per messaggio: migliaia
+di operazioni per un export grande sarebbero rumore). Il pannello mostra "import messaggi (24 ore)"
+accanto alle registrazioni. Al server non arriva il testo: solo che un blocco e' entrato, con
+l'impronta del file sorgente.
+
+Deploy: worker `bd37eafe…`, pannello ripubblicato su `testimone.pages.dev/app/`.

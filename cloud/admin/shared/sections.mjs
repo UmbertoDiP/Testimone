@@ -309,7 +309,8 @@ export const SECTIONS_MAP = {
       source: 'D1 sync_ops (entity=recording_meta: esistenza, impronta e ora; nessun numero, nessun audio)',
       reasonPath: 'reason',
       labels: {
-        last24h: 'ultime 24 ore', quando: 'quando', impronta: 'impronta', backup: 'backup',
+        last24h: 'ultime 24 ore', importMessaggi24h: 'import messaggi (24 ore)',
+        quando: 'quando', impronta: 'impronta', backup: 'backup',
         versione: 'versione', generatedAt: 'letto',
         rows: 'ultime registrazioni arrivate dal telefono',
       },
