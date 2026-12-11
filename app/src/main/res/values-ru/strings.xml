@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Импортируйте экспорт WhatsApp или SMS выбранных контактов: они остаются в телефоне, с датой и временем.</string>
     <string name="messages_system">Система</string>
     <string name="messages_media_only">Только медиа</string>
+    <string name="messages_unread_only">Только непрочитанные</string>
+    <string name="messages_unread_badge">Непрочитано</string>
+    <string name="messages_unread_empty_title">Нет непрочитанных сообщений</string>
+    <string name="messages_unread_empty_hint">Откройте сообщение, чтобы отметить его прочитанным: здесь останутся только непрочитанные.</string>
     <string name="messages_calls_section">Звонки (%1$d)</string>
     <string name="messages_ambient_section">Записи окружения (%1$d)</string>
     <string name="messages_live_section">Свободные сессии (%1$d)</string>

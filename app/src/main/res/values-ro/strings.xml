@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Importă un export WhatsApp sau SMS-urile contactelor alese: rămân pe telefon, cu data și ora.</string>
     <string name="messages_system">Sistem</string>
     <string name="messages_media_only">Doar media</string>
+    <string name="messages_unread_only">Doar necitite</string>
+    <string name="messages_unread_badge">Necitit</string>
+    <string name="messages_unread_empty_title">Niciun mesaj necitit</string>
+    <string name="messages_unread_empty_hint">Deschide un mesaj pentru a-l marca drept citit: aici rămân doar cele pe care nu le-ai citit încă.</string>
     <string name="messages_calls_section">Apeluri (%1$d)</string>
     <string name="messages_ambient_section">Înregistrări de ambient (%1$d)</string>
     <string name="messages_live_section">Sesiuni libere (%1$d)</string>

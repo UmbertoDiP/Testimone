@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">ייבא קובץ ייצוא של WhatsApp או את הודעות ה-SMS של אנשי הקשר שנבחרו: הן נשארות בטלפון, עם תאריך ושעה.</string>
     <string name="messages_system">מערכת</string>
     <string name="messages_media_only">מדיה בלבד</string>
+    <string name="messages_unread_only">רק שלא נקראו</string>
+    <string name="messages_unread_badge">לא נקרא</string>
+    <string name="messages_unread_empty_title">אין הודעות שלא נקראו</string>
+    <string name="messages_unread_empty_hint">פתח הודעה כדי לסמן אותה כנקראה: כאן נשארות רק ההודעות שעוד לא קראת.</string>
     <string name="messages_calls_section">שיחות (%1$d)</string>
     <string name="messages_ambient_section">הקלטות סביבה (%1$d)</string>
     <string name="messages_live_section">הפעלות חופשיות (%1$d)</string>

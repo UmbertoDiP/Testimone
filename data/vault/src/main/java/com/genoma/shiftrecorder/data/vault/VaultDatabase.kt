@@ -33,7 +33,7 @@ import com.genoma.shiftrecorder.data.vault.wallet.CoinWalletEntity
         SyncEntityState::class,
         SyncCursorEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = false,
 )
 abstract class VaultDatabase : RoomDatabase() {
@@ -419,6 +419,17 @@ abstract class VaultDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v14: stato di lettura dei messaggi (`readAtEpochMs`). Additiva: una colonna nullable,
+         * nessuna riga esistente toccata; i messaggi gia' importati restano "non letti" finche'
+         * l'utente non li apre, che e' l'unica cosa vera che possiamo dire di loro.
+         */
+        private val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `messages` ADD COLUMN `readAtEpochMs` INTEGER")
+            }
+        }
+
         /** Migrazioni in un unico punto: l'app e i test di migrazione usano le stesse. */
         fun migrations(): Array<Migration> = arrayOf(
             MIGRATION_1_2,
@@ -433,6 +444,7 @@ abstract class VaultDatabase : RoomDatabase() {
             MIGRATION_10_11,
             MIGRATION_11_12,
             MIGRATION_12_13,
+            MIGRATION_13_14,
         )
 
         @Volatile

@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Uvozi izvoz WhatsApp ali SMS-je izbranih stikov: ostanejo v telefonu, z datumom in uro.</string>
     <string name="messages_system">Sistem</string>
     <string name="messages_media_only">Samo mediji</string>
+    <string name="messages_unread_only">Samo neprebrano</string>
+    <string name="messages_unread_badge">Neprebrano</string>
+    <string name="messages_unread_empty_title">Ni neprebranih sporočil</string>
+    <string name="messages_unread_empty_hint">Odprite sporočilo in ga označite kot prebrano: tu ostanejo le še neprebrana.</string>
     <string name="messages_calls_section">Klici (%1$d)</string>
     <string name="messages_ambient_section">Posnetki okolice (%1$d)</string>
     <string name="messages_live_section">Proste seje (%1$d)</string>

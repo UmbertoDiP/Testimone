@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Importera en WhatsApp-export eller SMS från kontakterna du valde: de stannar på telefonen, med datum och tid.</string>
     <string name="messages_system">System</string>
     <string name="messages_media_only">Endast media</string>
+    <string name="messages_unread_only">Endast olästa</string>
+    <string name="messages_unread_badge">Oläst</string>
+    <string name="messages_unread_empty_title">Inga olästa meddelanden</string>
+    <string name="messages_unread_empty_hint">Öppna ett meddelande för att markera det som läst: här finns bara de du ännu inte har läst.</string>
     <string name="messages_calls_section">Samtal (%1$d)</string>
     <string name="messages_ambient_section">Omgivningsinspelningar (%1$d)</string>
     <string name="messages_live_section">Fria sessioner (%1$d)</string>

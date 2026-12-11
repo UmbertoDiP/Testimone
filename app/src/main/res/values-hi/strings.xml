@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">WhatsApp निर्यात या चुने गए संपर्कों के SMS आयात करें: वे तारीख़ और समय के साथ फ़ोन पर ही रहते हैं।</string>
     <string name="messages_system">सिस्टम</string>
     <string name="messages_media_only">सिर्फ़ मीडिया</string>
+    <string name="messages_unread_only">केवल अपठित</string>
+    <string name="messages_unread_badge">अपठित</string>
+    <string name="messages_unread_empty_title">कोई अपठित संदेश नहीं</string>
+    <string name="messages_unread_empty_hint">संदेश को पढ़ा हुआ चिह्नित करने के लिए उसे खोलें: यहाँ केवल वे संदेश रहते हैं जिन्हें आपने अभी तक नहीं पढ़ा।</string>
     <string name="messages_calls_section">कॉल (%1$d)</string>
     <string name="messages_ambient_section">परिवेश रिकॉर्डिंग (%1$d)</string>
     <string name="messages_live_section">मुक्त सत्र (%1$d)</string>

@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Bir WhatsApp dışa aktarımını ya da seçtiğin kişilerin SMS’lerini içe aktar: telefonda kalır, tarih ve saatle birlikte.</string>
     <string name="messages_system">Sistem</string>
     <string name="messages_media_only">Yalnızca medya</string>
+    <string name="messages_unread_only">Yalnızca okunmamış</string>
+    <string name="messages_unread_badge">Okunmadı</string>
+    <string name="messages_unread_empty_title">Okunmamış mesaj yok</string>
+    <string name="messages_unread_empty_hint">Okundu olarak işaretlemek için bir mesaj açın: burada yalnızca henüz okumadıklarınız kalır.</string>
     <string name="messages_calls_section">Aramalar (%1$d)</string>
     <string name="messages_ambient_section">Ortam kayıtları (%1$d)</string>
     <string name="messages_live_section">Serbest oturumlar (%1$d)</string>

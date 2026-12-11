@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Import a WhatsApp export or the SMS from the contacts you chose: they stay on the phone, with date and time.</string>
     <string name="messages_system">System</string>
     <string name="messages_media_only">Media only</string>
+    <string name="messages_unread_only">Unread only</string>
+    <string name="messages_unread_badge">Unread</string>
+    <string name="messages_unread_empty_title">No unread messages</string>
+    <string name="messages_unread_empty_hint">Open a message to mark it as read: only the messages you have not read yet stay here.</string>
     <string name="messages_calls_section">Calls (%1$d)</string>
     <string name="messages_ambient_section">Ambient recordings (%1$d)</string>
     <string name="messages_live_section">Free sessions (%1$d)</string>

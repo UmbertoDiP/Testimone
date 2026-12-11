@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Importuokite WhatsApp eksportą arba pasirinktų kontaktų SMS: jie lieka telefone, su data ir laiku.</string>
     <string name="messages_system">Sistema</string>
     <string name="messages_media_only">Tik medija</string>
+    <string name="messages_unread_only">Tik neskaityti</string>
+    <string name="messages_unread_badge">Neskaityta</string>
+    <string name="messages_unread_empty_title">Nėra neskaitytų žinučių</string>
+    <string name="messages_unread_empty_hint">Atidarykite žinutę, kad pažymėtumėte ją skaityta: čia liks tik dar neskaitytos.</string>
     <string name="messages_calls_section">Skambučiai (%1$d)</string>
     <string name="messages_ambient_section">Aplinkos įrašai (%1$d)</string>
     <string name="messages_live_section">Laisvos sesijos (%1$d)</string>

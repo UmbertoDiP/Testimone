@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Impor hasil ekspor WhatsApp atau SMS dari kontak yang dipilih: tetap tersimpan di ponsel, lengkap dengan tanggal dan waktu.</string>
     <string name="messages_system">Sistem</string>
     <string name="messages_media_only">Hanya media</string>
+    <string name="messages_unread_only">Hanya belum dibaca</string>
+    <string name="messages_unread_badge">Belum dibaca</string>
+    <string name="messages_unread_empty_title">Tidak ada pesan yang belum dibaca</string>
+    <string name="messages_unread_empty_hint">Buka pesan untuk menandainya sudah dibaca: di sini hanya tersisa pesan yang belum Anda baca.</string>
     <string name="messages_calls_section">Panggilan (%1$d)</string>
     <string name="messages_ambient_section">Rekaman sekitar (%1$d)</string>
     <string name="messages_live_section">Sesi bebas (%1$d)</string>

@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Импортирайте експорт от WhatsApp или SMS от избраните контакти: остават в телефона, с дата и час.</string>
     <string name="messages_system">Система</string>
     <string name="messages_media_only">Само медии</string>
+    <string name="messages_unread_only">Само непрочетени</string>
+    <string name="messages_unread_badge">Непрочетено</string>
+    <string name="messages_unread_empty_title">Няма непрочетени съобщения</string>
+    <string name="messages_unread_empty_hint">Отворете съобщение, за да го отбележите като прочетено: тук остават само непрочетените.</string>
     <string name="messages_calls_section">Обаждания (%1$d)</string>
     <string name="messages_ambient_section">Записи от околната среда (%1$d)</string>
     <string name="messages_live_section">Свободни сесии (%1$d)</string>

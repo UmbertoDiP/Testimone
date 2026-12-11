@@ -92,6 +92,10 @@ class RecordingCoordinator(
     @Volatile
     private var ambientWasOn: Boolean = false
 
+    /** Identifica la parte ambientale in corso: se cambia, il giro di rotazione e' vecchio. */
+    @Volatile
+    private var ambientToken: String? = null
+
     /** Bordo di salita della chiamata VoIP: una riga di registro per chiamata, non una per update. */
     @Volatile
     private var voipSeen: Boolean = false
@@ -141,6 +145,7 @@ class RecordingCoordinator(
         val endingShift = shiftId ?: "manual"
         shiftRunning = false
         shiftId = null
+        ambientToken = null
         lastEvent = "Turno terminato"
         refreshState()
         scope.launch { sessionLock.withLock { finish("Turno terminato", endingShift) } }
@@ -246,12 +251,45 @@ class RecordingCoordinator(
         }
     }
 
+    /**
+     * Una parte ambientale dura [AmbientChunking.CHUNK_MS]: alla scadenza il file si chiude e se ne
+     * apre subito uno nuovo. Cosi' non si arriva piu' a un singolo file da 44 MB che va in
+     * OutOfMemory in cifratura (misurato il 2026-12-11).
+     */
+    private fun launchAmbientChunks(token: String) {
+        scope.launch {
+            delay(AmbientChunking.CHUNK_MS)
+            if (ambientToken != token) return@launch
+            var restarted = false
+            sessionLock.withLock {
+                val mine = ambientToken == token && activeSessionId != null &&
+                    AmbientChunking.shouldRotate(activeKind, liveGroupId, AmbientChunking.CHUNK_MS)
+                if (mine) {
+                    appendCaptureLog("rotazione ambientale: parte da 30 minuti completata")
+                    finishChunk("Parte ambientale completata", shiftId ?: "manual")
+                    if (ambientToken == token) {
+                        // Il nuovo begin prende un token nuovo e lancia il suo giro di rotazione.
+                        restarted = begin(
+                            ActiveKind.AMBIENT,
+                            null,
+                            "Registrazione ambientale",
+                            "manuale",
+                        ) != null
+                    }
+                }
+            }
+            // Avvio non riuscito (microfono occupato): si smette di girare a vuoto.
+            if (!restarted && ambientToken == token) ambientToken = null
+        }
+    }
+
     fun stopActive() {
         val shift = shiftId ?: "manual"
         val hadLiveSession = livePhase == LivePhase.RUNNING && liveGroupId != null
         val cancelPendingStart = livePhase == LivePhase.STARTING
         liveRunning = false
         liveToken = null
+        ambientToken = null
         // Uno stop durante l'avvio annulla l'avvio: nulla di live viene pubblicato, e la
         // cattura che dovesse comunque partire viene chiusa subito (niente microfono appeso).
         if (cancelPendingStart) livePhase = LivePhase.IDLE
@@ -409,6 +447,7 @@ class RecordingCoordinator(
         if (!canPauseAmbient()) return false
         android.util.Log.i("ShiftCoordinator", "chiamata in entrata: ambient in pausa")
         ambientWasOn = true
+        ambientToken = null
         // Solo stop del motore: microfono libero subito, cifratura e hash in background.
         finishChunk("Chiamata in arrivo", shiftId ?: "manual")
         return true
@@ -554,6 +593,13 @@ class RecordingCoordinator(
             if (activeSilenced) {
                 android.util.Log.w("ShiftCoordinator", "cattura mutata dal sistema: audio silenzioso")
                 appendCaptureLog("avviso kind=$kind cattura mutata dal sistema")
+            }
+            // Ambient: parti da 30 minuti, mai un unico file enorme. La sessione libera ha gia'
+            // il suo spezzatino (LIVE_CHUNK_MS) e non deve avere due rotazioni in gara.
+            if (kind == ActiveKind.AMBIENT && liveToken == null) {
+                val token = UUID.randomUUID().toString()
+                ambientToken = token
+                launchAmbientChunks(token)
             }
             lastEvent = if (activeSilenced) {
                 "Registrazione avviata, ma il sistema sta mutando il microfono"

@@ -108,7 +108,12 @@ class CaseImmutabilityTest {
         )
         assertTrue("migrazione 12 -> 13 registrata", db.contains("MIGRATION_12_13"))
         assertTrue("tabelle di sync registrate", db.contains("SyncOutboxEntity::class"))
-        assertTrue("versione 13", db.contains("version = 13"))
+        assertTrue("migrazione 13 -> 14 registrata", db.contains("MIGRATION_13_14"))
+        assertTrue(
+            "lo stato di lettura dei messaggi e' additivo",
+            db.contains("ALTER TABLE `messages` ADD COLUMN `readAtEpochMs`"),
+        )
+        assertTrue("versione 14", db.contains("version = 14"))
     }
 
     @Test

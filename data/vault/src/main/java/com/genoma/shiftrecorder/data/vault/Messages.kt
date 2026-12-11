@@ -50,6 +50,12 @@ data class MessageEntity(
     val fingerprint: String,
     val labels: String = "",
     val createdAtEpochMs: Long,
+    /**
+     * Quando l'utente ha aperto il messaggio la prima volta (null = non letto). Il dato e' nostro:
+     * non esiste nello export WhatsApp, quindi prima della migrazione 13->14 non c'era e il filtro
+     * "solo non letti" non poteva esistere senza inventarlo.
+     */
+    val readAtEpochMs: Long? = null,
 ) {
     val labelList: List<String>
         get() = labels.split('|').map { it.trim() }.filter { it.isNotEmpty() }
@@ -137,6 +143,22 @@ interface MessageDao {
 
     @Query("SELECT COUNT(*) FROM messages")
     suspend fun count(): Int
+
+    /** Marca letto un messaggio: la prima lettura vince, non si riscrive il timestamp. */
+    @Query("UPDATE messages SET readAtEpochMs = :atMs WHERE id = :id AND readAtEpochMs IS NULL")
+    suspend fun markRead(id: Long, atMs: Long): Int
+
+    @Query(
+        "UPDATE messages SET readAtEpochMs = :atMs " +
+            "WHERE threadKey = :threadKey AND readAtEpochMs IS NULL",
+    )
+    suspend fun markThreadRead(threadKey: String, atMs: Long): Int
+
+    @Query("SELECT COUNT(*) FROM messages WHERE readAtEpochMs IS NULL")
+    suspend fun countUnread(): Int
+
+    @Query("SELECT COUNT(*) FROM messages WHERE kind = :kind AND readAtEpochMs IS NULL")
+    suspend fun countUnreadByKind(kind: String): Int
 
     @Query("SELECT * FROM import_batches WHERE sourceSha256 = :sha LIMIT 1")
     suspend fun batchByHash(sha: String): ImportBatchEntity?

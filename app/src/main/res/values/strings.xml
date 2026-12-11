@@ -242,6 +242,10 @@
     <string name="messages_empty_hint">Importa un’esportazione WhatsApp o gli SMS dei contatti scelti: restano sul telefono, con data e ora.</string>
     <string name="messages_system">Sistema</string>
     <string name="messages_media_only">Solo media</string>
+    <string name="messages_unread_only">Solo non letti</string>
+    <string name="messages_unread_badge">Non letto</string>
+    <string name="messages_unread_empty_title">Nessun messaggio non letto</string>
+    <string name="messages_unread_empty_hint">Apri un messaggio per segnarlo come letto: qui restano solo quelli che non hai ancora letto.</string>
     <string name="messages_calls_section">Chiamate (%1$d)</string>
     <string name="messages_ambient_section">Registrazioni ambientali (%1$d)</string>
     <string name="messages_live_section">Sessioni libere (%1$d)</string>

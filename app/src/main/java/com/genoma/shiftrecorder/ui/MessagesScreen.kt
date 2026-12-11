@@ -89,6 +89,7 @@ fun MessagesScreen(
     val waFilter by viewModel.whatsAppMediaFilter.collectAsStateWithLifecycle()
     val waQuery by viewModel.whatsAppQuery.collectAsStateWithLifecycle()
     val waOnlyMedia by viewModel.whatsAppOnlyMedia.collectAsStateWithLifecycle()
+    val waOnlyUnread by viewModel.whatsAppOnlyUnread.collectAsStateWithLifecycle()
     val waSort by viewModel.whatsAppSort.collectAsStateWithLifecycle()
     val activePlayback by viewModel.activeMediaPlayback.collectAsStateWithLifecycle()
 
@@ -122,21 +123,33 @@ fun MessagesScreen(
         partition.live.sortedByDescending { it.startedAtEpochMs }
     }
 
-    val waCounts = remember(allMessages, dayStartMs, waQuery, waOnlyMedia) {
-        MessagesFilterEngine.countWhatsApp(allMessages, dayStartMs, waQuery, waOnlyMedia)
-    }
-    val waGroups = remember(allMessages, waFilter, dayStartMs, unknownContact, waQuery, waOnlyMedia, waSort) {
-        MessagesFilterEngine.groupWhatsApp(
+    val waCounts = remember(allMessages, dayStartMs, waQuery, waOnlyMedia, waOnlyUnread) {
+        MessagesFilterEngine.countWhatsApp(
             allMessages,
-            waFilter,
             dayStartMs,
-            unknownContact,
             waQuery,
             waOnlyMedia,
-            waSort,
+            waOnlyUnread,
+        )
+    }
+    val waGroups = remember(
+        allMessages, waFilter, dayStartMs, unknownContact, waQuery, waOnlyMedia, waOnlyUnread, waSort,
+    ) {
+        MessagesFilterEngine.groupWhatsApp(
+            messages = allMessages,
+            filter = waFilter,
+            dayStartMs = dayStartMs,
+            unknown = unknownContact,
+            query = waQuery,
+            onlyMedia = waOnlyMedia,
+            onlyUnread = waOnlyUnread,
+            sort = waSort,
         )
     }
     val waResults = remember(waGroups) { MessagesFilterEngine.countWhatsAppResults(waGroups) }
+    val waUnread = remember(allMessages, dayStartMs) {
+        MessagesFilterEngine.countUnread(allMessages, dayStartMs)
+    }
 
     Column(
         modifier = Modifier
@@ -292,6 +305,20 @@ fun MessagesScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     FilterChip(
+                        selected = waOnlyUnread,
+                        onClick = { viewModel.setWhatsAppOnlyUnread(!waOnlyUnread) },
+                        label = {
+                            Text(
+                                text = "${stringResource(R.string.messages_unread_only)} ($waUnread)",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .testTag("wa_filter_unread_only"),
+                    )
+                    FilterChip(
                         selected = waOnlyMedia,
                         onClick = { viewModel.setWhatsAppOnlyMedia(!waOnlyMedia) },
                         label = { Text(stringResource(R.string.messages_media_only)) },
@@ -425,11 +452,12 @@ fun MessagesScreen(
             }
         } else {
             if (waGroups.isEmpty()) {
-                val filtersActive = waQuery.isNotBlank() || waOnlyMedia || waFilter != WhatsAppMediaFilter.ALL
-                val emptyTitle = if (filtersActive) {
-                    stringResource(R.string.messages_results, 0)
-                } else {
-                    when (waFilter) {
+                val filtersActive =
+                    waQuery.isNotBlank() || waOnlyMedia || waOnlyUnread || waFilter != WhatsAppMediaFilter.ALL
+                val emptyTitle = when {
+                    waOnlyUnread -> stringResource(R.string.messages_unread_empty_title)
+                    filtersActive -> stringResource(R.string.messages_results, 0)
+                    else -> when (waFilter) {
                         WhatsAppMediaFilter.ALL -> "Nessun messaggio WhatsApp importato"
                         WhatsAppMediaFilter.TEXT -> "Nessun messaggio di testo importato"
                         WhatsAppMediaFilter.AUDIO -> "Nessun audio importato"
@@ -438,9 +466,14 @@ fun MessagesScreen(
                         WhatsAppMediaFilter.DOCUMENT -> "Nessun documento importato"
                     }
                 }
+                val emptyHint = if (waOnlyUnread) {
+                    stringResource(R.string.messages_unread_empty_hint)
+                } else {
+                    "Esporta una chat WhatsApp (con o senza media) e importala per consultarla e riprodurla nel formato originale."
+                }
                 EmptySectionState(
                     title = emptyTitle,
-                    hint = "Esporta una chat WhatsApp (con o senza media) e importala per consultarla e riprodurla nel formato originale.",
+                    hint = emptyHint,
                     testTag = "whatsapp_empty_state",
                 )
             } else {
@@ -462,6 +495,7 @@ fun MessagesScreen(
                         items(group.messages, key = { "wa_${it.id}" }) { entry ->
                             WhatsAppItemRow(
                                 entry = entry,
+                                showUnreadBadge = !waOnlyUnread && entry.readAtEpochMs == null,
                                 onOpenMedia = { viewModel.openMessagePlayback(entry) },
                                 onOpenDetail = { detailMessage = entry },
                             )
@@ -482,6 +516,7 @@ fun MessagesScreen(
     detailMessage?.let { entry ->
         MessageDetailSheet(
             entry = entry,
+            onMarkRead = { viewModel.markMessageRead(entry.id) },
             onOpenMedia = {
                 detailMessage = null
                 viewModel.openMessagePlayback(entry)
@@ -705,6 +740,7 @@ private fun CallRecordingItemRow(
 @Composable
 private fun WhatsAppItemRow(
     entry: MessageEntity,
+    showUnreadBadge: Boolean,
     onOpenMedia: () -> Unit,
     onOpenDetail: () -> Unit,
 ) {
@@ -787,6 +823,18 @@ private fun WhatsAppItemRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (showUnreadBadge) {
+                    // Etichetta testuale: durante il filtro "non letti" non aggiunge rumore.
+                    Text(
+                        text = stringResource(R.string.messages_unread_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("wa_unread_badge_${entry.id}"),
+                    )
+                }
                 Text(
                     text = metaLine,
                     style = MaterialTheme.typography.labelSmall,

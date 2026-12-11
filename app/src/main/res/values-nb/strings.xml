@@ -77,6 +77,10 @@
     <string name="messages_empty_hint">Importer en WhatsApp-eksport eller SMS-ene fra kontaktene du valgte: de blir liggende på telefonen, med dato og klokkeslett.</string>
     <string name="messages_system">System</string>
     <string name="messages_media_only">Bare media</string>
+    <string name="messages_unread_only">Kun uleste</string>
+    <string name="messages_unread_badge">Ulest</string>
+    <string name="messages_unread_empty_title">Ingen uleste meldinger</string>
+    <string name="messages_unread_empty_hint">Åpne en melding for å merke den som lest: her blir bare de du ennå ikke har lest.</string>
     <string name="messages_calls_section">Samtaler (%1$d)</string>
     <string name="messages_ambient_section">Omgivelsesopptak (%1$d)</string>
     <string name="messages_live_section">Frie økter (%1$d)</string>

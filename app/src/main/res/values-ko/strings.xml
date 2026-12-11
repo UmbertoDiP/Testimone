@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">WhatsApp 내보내기 파일이나 선택한 연락처의 SMS를 가져오세요. 날짜와 시간과 함께 휴대폰에 남습니다.</string>
     <string name="messages_system">시스템</string>
     <string name="messages_media_only">미디어만</string>
+    <string name="messages_unread_only">읽지 않음만</string>
+    <string name="messages_unread_badge">읽지 않음</string>
+    <string name="messages_unread_empty_title">읽지 않은 메시지가 없습니다</string>
+    <string name="messages_unread_empty_hint">메시지를 열면 읽음으로 표시됩니다. 여기에는 아직 읽지 않은 메시지만 남습니다.</string>
     <string name="messages_calls_section">통화 (%1$d)</string>
     <string name="messages_ambient_section">주변 녹음 (%1$d)</string>
     <string name="messages_live_section">자유 세션 (%1$d)</string>

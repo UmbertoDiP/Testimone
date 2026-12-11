@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">WhatsApp のエクスポートまたは選んだ連絡先の SMS をインポートしてください。日時とともに端末に残ります。</string>
     <string name="messages_system">システム</string>
     <string name="messages_media_only">メディアのみ</string>
+    <string name="messages_unread_only">未読のみ</string>
+    <string name="messages_unread_badge">未読</string>
+    <string name="messages_unread_empty_title">未読メッセージはありません</string>
+    <string name="messages_unread_empty_hint">メッセージを開くと既読になります。ここにはまだ読んでいないメッセージだけが残ります。</string>
     <string name="messages_calls_section">通話 (%1$d)</string>
     <string name="messages_ambient_section">環境録音 (%1$d)</string>
     <string name="messages_live_section">フリーセッション (%1$d)</string>

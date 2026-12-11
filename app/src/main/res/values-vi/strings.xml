@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Nhập bản xuất WhatsApp hoặc SMS của những liên hệ đã chọn: chúng ở lại trên điện thoại, kèm ngày và giờ.</string>
     <string name="messages_system">Hệ thống</string>
     <string name="messages_media_only">Chỉ media</string>
+    <string name="messages_unread_only">Chỉ chưa đọc</string>
+    <string name="messages_unread_badge">Chưa đọc</string>
+    <string name="messages_unread_empty_title">Không có tin nhắn chưa đọc</string>
+    <string name="messages_unread_empty_hint">Mở một tin nhắn để đánh dấu là đã đọc: ở đây chỉ còn những tin nhắn bạn chưa đọc.</string>
     <string name="messages_calls_section">Cuộc gọi (%1$d)</string>
     <string name="messages_ambient_section">Bản ghi môi trường (%1$d)</string>
     <string name="messages_live_section">Phiên tự do (%1$d)</string>

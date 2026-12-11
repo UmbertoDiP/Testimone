@@ -77,6 +77,10 @@
     <string name="messages_empty_hint">导入 WhatsApp 导出文件或所选联系人的 SMS：它们留在手机上，带有日期和时间。</string>
     <string name="messages_system">系统</string>
     <string name="messages_media_only">仅媒体</string>
+    <string name="messages_unread_only">仅未读</string>
+    <string name="messages_unread_badge">未读</string>
+    <string name="messages_unread_empty_title">没有未读消息</string>
+    <string name="messages_unread_empty_hint">打开消息即可标记为已读：这里只保留尚未阅读的消息。</string>
     <string name="messages_calls_section">通话 (%1$d)</string>
     <string name="messages_ambient_section">环境录音 (%1$d)</string>
     <string name="messages_live_section">自由会话 (%1$d)</string>

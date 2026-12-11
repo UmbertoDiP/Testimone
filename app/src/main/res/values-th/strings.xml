@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">นำเข้าไฟล์ส่งออก WhatsApp หรือ SMS ของรายชื่อผู้ติดต่อที่เลือกไว้ ข้อความจะอยู่บนโทรศัพท์พร้อมวันที่และเวลา</string>
     <string name="messages_system">ระบบ</string>
     <string name="messages_media_only">เฉพาะสื่อ</string>
+    <string name="messages_unread_only">เฉพาะที่ยังไม่อ่าน</string>
+    <string name="messages_unread_badge">ยังไม่อ่าน</string>
+    <string name="messages_unread_empty_title">ไม่มีข้อความที่ยังไม่อ่าน</string>
+    <string name="messages_unread_empty_hint">เปิดข้อความเพื่อทำเครื่องหมายว่าอ่านแล้ว: ที่นี่จะเหลือเฉพาะข้อความที่คุณยังไม่ได้อ่าน</string>
     <string name="messages_calls_section">สายเรียก (%1$d)</string>
     <string name="messages_ambient_section">การบันทึกรอบข้าง (%1$d)</string>
     <string name="messages_live_section">เซสชันอิสระ (%1$d)</string>

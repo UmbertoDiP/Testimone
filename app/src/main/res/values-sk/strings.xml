@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Importujte export WhatsApp alebo SMS vybraných kontaktov: zostávajú v telefóne, s dátumom a časom.</string>
     <string name="messages_system">Systém</string>
     <string name="messages_media_only">Iba médiá</string>
+    <string name="messages_unread_only">Iba neprečítané</string>
+    <string name="messages_unread_badge">Neprečítané</string>
+    <string name="messages_unread_empty_title">Žiadne neprečítané správy</string>
+    <string name="messages_unread_empty_hint">Otvorte správu a označte ju ako prečítanú: zostanú tu len tie, ktoré ste ešte neotvorili.</string>
     <string name="messages_calls_section">Hovory (%1$d)</string>
     <string name="messages_ambient_section">Nahrávky okolia (%1$d)</string>
     <string name="messages_live_section">Voľné relácie (%1$d)</string>

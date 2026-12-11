@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Importez un export WhatsApp ou les SMS des contacts choisis : ils restent sur le téléphone, avec la date et l’heure.</string>
     <string name="messages_system">Système</string>
     <string name="messages_media_only">Médias uniquement</string>
+    <string name="messages_unread_only">Non lus seulement</string>
+    <string name="messages_unread_badge">Non lu</string>
+    <string name="messages_unread_empty_title">Aucun message non lu</string>
+    <string name="messages_unread_empty_hint">Ouvrez un message pour le marquer comme lu : seuls ceux que vous n’avez pas encore lus restent ici.</string>
     <string name="messages_calls_section">Appels (%1$d)</string>
     <string name="messages_ambient_section">Enregistrements d’ambiance (%1$d)</string>
     <string name="messages_live_section">Sessions libres (%1$d)</string>

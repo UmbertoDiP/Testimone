@@ -45,6 +45,7 @@ class MessagesFilterTest {
         mediaKind: String? = null,
         mediaMime: String? = null,
         sentAtMs: Long = 1_700_000_000_000L,
+        readAtMs: Long? = null,
     ) = MessageEntity(
         id = id,
         kind = kind,
@@ -65,6 +66,7 @@ class MessagesFilterTest {
         importId = 1L,
         fingerprint = "fp-$id",
         createdAtEpochMs = sentAtMs,
+        readAtEpochMs = readAtMs,
     )
 
     @Test
@@ -169,6 +171,24 @@ class MessagesFilterTest {
         assertEquals(1, counts[WhatsAppMediaFilter.VIDEO])
         assertEquals(2, counts[WhatsAppMediaFilter.IMAGE])
         assertEquals(1, counts[WhatsAppMediaFilter.DOCUMENT])
+    }
+
+    @Test
+    fun countWhatsApp_segueAncheIlFiltroNonLetti() {
+        // Il numero sul chip non deve mai essere piu' alto di quello che l'utente vede.
+        val messages = listOf(
+            sampleMessage(1, body = "Letto", media = false, readAtMs = 1_700_000_100_000L),
+            sampleMessage(2, body = "Non letto", media = false),
+            sampleMessage(3, media = true, mediaKind = "AUDIO", mediaName = "a.opus"),
+        )
+
+        val tutti = MessagesFilterEngine.countWhatsApp(messages)
+        assertEquals(3, tutti[WhatsAppMediaFilter.ALL])
+
+        val soloNonLetti = MessagesFilterEngine.countWhatsApp(messages, onlyUnread = true)
+        assertEquals(2, soloNonLetti[WhatsAppMediaFilter.ALL])
+        assertEquals(1, soloNonLetti[WhatsAppMediaFilter.TEXT])
+        assertEquals(1, soloNonLetti[WhatsAppMediaFilter.AUDIO])
     }
 
     @Test
@@ -374,6 +394,75 @@ class MessagesFilterTest {
         )
         assertEquals("Mario Rossi", busiest.first().title)
         assertEquals(3, MessagesFilterEngine.countWhatsAppResults(busiest))
+    }
+
+    @Test
+    fun filterWhatsApp_soloNonLettiSiCombinaConTipoMediaERicerca() {
+        val messages = listOf(
+            sampleMessage(1, body = "Turno in officina non letto"),
+            sampleMessage(2, body = "Turno in officina gia' letto", readAtMs = 1_700_000_100_000L),
+            sampleMessage(3, body = "Foto officina", media = true, mediaKind = "IMAGE", mediaName = "turno.jpg"),
+            sampleMessage(4, body = "Foto letta", media = true, mediaKind = "IMAGE", mediaName = "letto.jpg", readAtMs = 1_700_000_200_000L),
+            sampleMessage(5, kind = "SMS", body = "SMS non letto"),
+        )
+
+        val unread = MessagesFilterEngine.filterWhatsApp(messages, WhatsAppMediaFilter.ALL, onlyUnread = true)
+        assertEquals(listOf(1L, 3L), unread.map { it.id })
+
+        val unreadImages = MessagesFilterEngine.filterWhatsApp(
+            messages,
+            WhatsAppMediaFilter.IMAGE,
+            onlyUnread = true,
+        )
+        assertEquals(listOf(3L), unreadImages.map { it.id })
+
+        val unreadQuery = MessagesFilterEngine.filterWhatsApp(
+            messages,
+            WhatsAppMediaFilter.ALL,
+            query = "officina",
+            onlyUnread = true,
+        )
+        assertEquals(listOf(1L, 3L), unreadQuery.map { it.id })
+
+        val allWithoutFilter = MessagesFilterEngine.filterWhatsApp(messages, WhatsAppMediaFilter.ALL)
+        assertEquals(listOf(1L, 2L, 3L, 4L), allWithoutFilter.map { it.id })
+    }
+
+    @Test
+    fun countUnread_contaSoloINonLettiWhatsAppDellaFinestraGiorno() {
+        val dayStart = 1_700_000_000_000L
+        val nextDay = dayStart + 24L * 60 * 60 * 1000
+        val messages = listOf(
+            sampleMessage(1, sentAtMs = dayStart + 1000L),
+            sampleMessage(2, sentAtMs = dayStart + 2000L, readAtMs = dayStart + 5000L),
+            sampleMessage(3, sentAtMs = dayStart + 3000L),
+            sampleMessage(4, sentAtMs = nextDay + 1000L),
+            sampleMessage(5, kind = "SMS", sentAtMs = dayStart + 1000L),
+        )
+
+        assertEquals(3, MessagesFilterEngine.countUnread(messages))
+        assertEquals(2, MessagesFilterEngine.countUnread(messages, dayStart))
+        assertEquals(0, MessagesFilterEngine.countUnread(emptyList()))
+    }
+
+    @Test
+    fun groupWhatsApp_soloNonLettiToglieIThreadLetti() {
+        val annaRead = sampleMessage(1, sentAtMs = 1_700_000_000_000L).copy(
+            threadKey = "wa:anna",
+            threadTitle = "Anna Bianchi",
+            sender = "Anna Bianchi",
+            readAtEpochMs = 1_700_000_100_000L,
+        )
+        val marioUnread = sampleMessage(2, sentAtMs = 1_700_000_500_000L)
+
+        val unreadGroups = MessagesFilterEngine.groupWhatsApp(
+            listOf(annaRead, marioUnread),
+            onlyUnread = true,
+        )
+
+        assertEquals(1, unreadGroups.size)
+        assertEquals("Mario Rossi", unreadGroups.single().title)
+        assertEquals(2, MessagesFilterEngine.groupWhatsApp(listOf(annaRead, marioUnread)).size)
     }
 
     @Test

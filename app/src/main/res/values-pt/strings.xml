@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Importa uma exportação do WhatsApp ou os SMS dos contactos escolhidos: ficam no telemóvel, com data e hora.</string>
     <string name="messages_system">Sistema</string>
     <string name="messages_media_only">Só multimédia</string>
+    <string name="messages_unread_only">Apenas não lidos</string>
+    <string name="messages_unread_badge">Não lido</string>
+    <string name="messages_unread_empty_title">Nenhuma mensagem não lida</string>
+    <string name="messages_unread_empty_hint">Abra uma mensagem para a marcar como lida: aqui ficam apenas as que ainda não leu.</string>
     <string name="messages_calls_section">Chamadas (%1$d)</string>
     <string name="messages_ambient_section">Gravações ambientais (%1$d)</string>
     <string name="messages_live_section">Sessões livres (%1$d)</string>

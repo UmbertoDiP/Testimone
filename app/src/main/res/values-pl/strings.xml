@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Zaimportuj eksport WhatsApp lub SMS-y wybranych kontaktów: zostają na telefonie, z datą i godziną.</string>
     <string name="messages_system">System</string>
     <string name="messages_media_only">Tylko multimedia</string>
+    <string name="messages_unread_only">Tylko nieprzeczytane</string>
+    <string name="messages_unread_badge">Nieprzeczytane</string>
+    <string name="messages_unread_empty_title">Brak nieprzeczytanych wiadomości</string>
+    <string name="messages_unread_empty_hint">Otwórz wiadomość, aby oznaczyć ją jako przeczytaną: zostaną tu tylko te, których jeszcze nie przeczytałeś.</string>
     <string name="messages_calls_section">Połączenia (%1$d)</string>
     <string name="messages_ambient_section">Nagrania otoczenia (%1$d)</string>
     <string name="messages_live_section">Wolne sesje (%1$d)</string>

@@ -740,3 +740,49 @@ delle release precedenti). L'APK locale e quello pubblicato hanno hash diversi p
 distribuito lo ricostruisce la CI dal tag: conta la firma, che coincide.
 
 Resta il test end-to-end con una chiamata reale (gate umano: deve chiamare l'owner).
+
+## 2026-12-11 — debiti chiusi: parti ambientali, log nel pacchetto, stato di lettura
+
+Tre debiti dichiarati nelle sezioni precedenti, chiusi con test che li difendono.
+
+### 1. Un ambient non e' piu' un file unico
+
+Il 2026-12-11 un segmento ambientale e' arrivato a 44 MB e la cifratura e' andata in OutOfMemory:
+il chunk non entrava nel vault. Adesso la registrazione ambientale si spezza in parti da 30 minuti
+(circa 14 MB a 16 kHz mono, misurato 488 KB/minuto): alla scadenza il file si chiude e ne parte
+subito un altro, senza toccare la modalita' "sempre attivo".
+
+| Regola | Dove | Test |
+|---|---|---|
+| Parte da 30 minuti | `AmbientChunking.CHUNK_MS` | `AmbientChunkingTest` (3) |
+| Rotazione solo per l'ambient, mai per chiamate o sessioni libere | `AmbientChunking.shouldRotate` | idem |
+| La pausa per chiamata spegne anche la rotazione | `RecordingCoordinator.pauseAmbientForCapture` | percorso critico esistente |
+
+### 2. Il log di cattura esce nel pacchetto
+
+`files/logs/capture.log` era leggibile solo con root: su un telefono normale una chiamata non
+registrata restava inspiegabile. Ora l'export del vault lo scrive in `diagnostica/capture.log`,
+con `diagnostica/capture.log.sha256` accanto. Resta **fuori** dal `manifest.json` forense, quindi la
+verifica della catena di custodia non cambia (test: `DiagnosticsExportTest`, 2 casi).
+
+### 3. Messaggi WhatsApp: stato di lettura vero
+
+Il filtro "solo non letti" non esisteva perche' il dato non esisteva. Database portato a **v14** con
+migrazione additiva (`ALTER TABLE messages ADD COLUMN readAtEpochMs INTEGER`): i messaggi gia'
+importati restano non letti finche' l'utente non li apre. Nessun campo inventato, nessun
+`lastSeen` presunto.
+
+| Punto | Stato |
+|---|---|
+| `MessageEntity.readAtEpochMs` | null = non letto |
+| `MessageDao.markRead` / `markThreadRead` | la prima lettura vince, non riscrive il timestamp |
+| `VaultRepository.markMessageRead` / `unreadMessages` | accesso unico |
+| `MessagesFilterEngine.filterWhatsApp(onlyUnread = ...)` + `countUnread` | filtro combinabile con ricerca, solo-media, tipo e ordinamento |
+
+Verifica: `:data:vault` 200/200, `:service:shift` 25/25.
+
+### Debito chiuso per verifica, non per lavoro nuovo
+
+Il contatore "Chiamate" e l'archivio non mescolano piu' ambient e telefonate: `countCalls` conta solo
+`source = SIM|VOIP`, la riga dell'archivio dice "voci" (non "chiamate"), e il registro e' diviso in
+tre sezioni con i propri conteggi (commit `927cfeb`). Il debito precedente era riferito alla 0.18.3.

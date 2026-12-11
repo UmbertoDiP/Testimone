@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,9 +42,12 @@ import java.io.File
 @Composable
 fun MessageDetailSheet(
     entry: MessageEntity,
+    onMarkRead: () -> Unit,
     onOpenMedia: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    // Una sola marcatura per apertura: il flusso del vault aggiorna la riga senza rientrare qui.
+    LaunchedEffect(entry.id) { onMarkRead() }
     val clipboard = LocalClipboardManager.current
     var copied by remember(entry.id) { mutableStateOf(false) }
     val kind = remember(entry.id, entry.mediaKind, entry.mediaMime, entry.mediaName, entry.mediaPath) {

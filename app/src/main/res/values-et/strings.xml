@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Impordi WhatsAppi eksport või valitud kontaktide SMS-id: need jäävad telefoni, kuupäeva ja kellaajaga.</string>
     <string name="messages_system">Süsteem</string>
     <string name="messages_media_only">Ainult meedia</string>
+    <string name="messages_unread_only">Ainult lugemata</string>
+    <string name="messages_unread_badge">Lugemata</string>
+    <string name="messages_unread_empty_title">Lugemata sõnumeid pole</string>
+    <string name="messages_unread_empty_hint">Ava sõnum, et see loetuks märkida: siia jäävad ainult veel lugemata sõnumid.</string>
     <string name="messages_calls_section">Kõned (%1$d)</string>
     <string name="messages_ambient_section">Ümbruse salvestused (%1$d)</string>
     <string name="messages_live_section">Vabad seansid (%1$d)</string>

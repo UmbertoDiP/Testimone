@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Uvezi izvoz WhatsApp ili SMS poruke odabranih kontakata: ostaju na telefonu, s datumom i vremenom.</string>
     <string name="messages_system">Sustav</string>
     <string name="messages_media_only">Samo mediji</string>
+    <string name="messages_unread_only">Samo nepročitano</string>
+    <string name="messages_unread_badge">Nepročitano</string>
+    <string name="messages_unread_empty_title">Nema nepročitanih poruka</string>
+    <string name="messages_unread_empty_hint">Otvorite poruku da je označite kao pročitanu: ovdje ostaju samo još nepročitane.</string>
     <string name="messages_calls_section">Pozivi (%1$d)</string>
     <string name="messages_ambient_section">Snimke okoline (%1$d)</string>
     <string name="messages_live_section">Slobodne sesije (%1$d)</string>

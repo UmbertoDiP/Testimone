@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Tuo WhatsApp-vienti tai valitsemiesi yhteystietojen SMS-viestit: ne pysyvät puhelimessa, päivämäärä ja kellonaika mukana.</string>
     <string name="messages_system">Järjestelmä</string>
     <string name="messages_media_only">Vain media</string>
+    <string name="messages_unread_only">Vain lukemattomat</string>
+    <string name="messages_unread_badge">Lukematon</string>
+    <string name="messages_unread_empty_title">Ei lukemattomia viestejä</string>
+    <string name="messages_unread_empty_hint">Avaa viesti merkitäksesi sen luetuksi: täällä näkyvät vain vielä lukemattomat.</string>
     <string name="messages_calls_section">Puhelut (%1$d)</string>
     <string name="messages_ambient_section">Ympäristötallenteet (%1$d)</string>
     <string name="messages_live_section">Vapaat istunnot (%1$d)</string>

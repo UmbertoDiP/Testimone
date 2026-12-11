@@ -235,6 +235,7 @@ class VaultRepository(
         includeAudio: Boolean = true,
         source: String? = null,
         type: String? = null,
+        includeDiagnostics: Boolean = true,
     ): File = withContext(Dispatchers.IO) {
         val filter = ExportFilter(
             source = ExportSourceFilter.parse(source),
@@ -253,8 +254,18 @@ class VaultRepository(
             messages = messages,
             batches = if (messages.isEmpty()) emptyList() else messageDao.batches(),
             filter = filter,
+            diagnosticsLog = if (includeDiagnostics) captureLogText() else null,
         )
     }
+
+    /**
+     * Il registro di cattura vive nei file privati dell'app: senza questo, su un telefono non
+     * rootato una chiamata non registrata non si puo' spiegare. Esportato in `diagnostica/`.
+     */
+    private fun captureLogText(): String? = runCatching {
+        val file = File(appContext.filesDir, "logs/capture.log")
+        if (file.exists() && file.isFile) file.readText() else null
+    }.getOrNull()
 
     /**
      * Export di un sottoinsieme (giorno, contatto, selezione) con nome leggibile e
@@ -737,6 +748,16 @@ class VaultRepository(
     suspend fun messageCount(): Int = messageDao.count()
 
     suspend fun messageBytes(): Long = messageDao.totalBodyBytes()
+
+    /** Il messaggio e' stato aperto: il "non letto" e' un fatto dell'utente, non una deduzione. */
+    suspend fun markMessageRead(id: Long, atMs: Long = System.currentTimeMillis()): Int =
+        messageDao.markRead(id, atMs)
+
+    suspend fun markThreadRead(threadKey: String, atMs: Long = System.currentTimeMillis()): Int =
+        messageDao.markThreadRead(threadKey, atMs)
+
+    suspend fun unreadMessages(kind: String? = null): Int =
+        if (kind == null) messageDao.countUnread() else messageDao.countUnreadByKind(kind)
 
     /**
      * Import di un'esportazione WhatsApp (testo o ZIP con i media). Lo SHA-256 del file

@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Importálj egy WhatsApp-exportot vagy a kiválasztott névjegyek SMS-eit: a telefonon maradnak, dátummal és időponttal.</string>
     <string name="messages_system">Rendszer</string>
     <string name="messages_media_only">Csak média</string>
+    <string name="messages_unread_only">Csak olvasatlan</string>
+    <string name="messages_unread_badge">Olvasatlan</string>
+    <string name="messages_unread_empty_title">Nincs olvasatlan üzenet</string>
+    <string name="messages_unread_empty_hint">Nyiss meg egy üzenetet az olvasottként jelöléshez: itt csak az olvasatlanok maradnak.</string>
     <string name="messages_calls_section">Hívások (%1$d)</string>
     <string name="messages_ambient_section">Környezeti felvételek (%1$d)</string>
     <string name="messages_live_section">Szabad munkamenetek (%1$d)</string>

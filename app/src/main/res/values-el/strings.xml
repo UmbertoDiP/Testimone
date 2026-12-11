@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Εισήγαγε μια εξαγωγή WhatsApp ή τα SMS των επαφών που διάλεξες: μένουν στο τηλέφωνο, με ημερομηνία και ώρα.</string>
     <string name="messages_system">Σύστημα</string>
     <string name="messages_media_only">Μόνο πολυμέσα</string>
+    <string name="messages_unread_only">Μόνο μη αναγνωσμένα</string>
+    <string name="messages_unread_badge">Μη αναγνωσμένο</string>
+    <string name="messages_unread_empty_title">Κανένα μη αναγνωσμένο μήνυμα</string>
+    <string name="messages_unread_empty_hint">Άνοιξε ένα μήνυμα για να το σημειώσεις ως αναγνωσμένο: εδώ μένουν μόνο όσα δεν έχεις διαβάσει ακόμη.</string>
     <string name="messages_calls_section">Κλήσεις (%1$d)</string>
     <string name="messages_ambient_section">Ηχογραφήσεις περιβάλλοντος (%1$d)</string>
     <string name="messages_live_section">Ελεύθερες συνεδρίες (%1$d)</string>

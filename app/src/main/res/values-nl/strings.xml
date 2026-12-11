@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Importeer een WhatsApp-export of de SMS’jes van de gekozen contacten: ze blijven op de telefoon, met datum en tijd.</string>
     <string name="messages_system">Systeem</string>
     <string name="messages_media_only">Alleen media</string>
+    <string name="messages_unread_only">Alleen ongelezen</string>
+    <string name="messages_unread_badge">Ongelezen</string>
+    <string name="messages_unread_empty_title">Geen ongelezen berichten</string>
+    <string name="messages_unread_empty_hint">Open een bericht om het als gelezen te markeren: hier blijven alleen berichten die je nog niet hebt gelezen.</string>
     <string name="messages_calls_section">Oproepen (%1$d)</string>
     <string name="messages_ambient_section">Omgevingsopnames (%1$d)</string>
     <string name="messages_live_section">Vrije sessies (%1$d)</string>

@@ -121,6 +121,9 @@ private data class FascicoloElement(
  */
 object ExportPackager {
 
+    /** Percorso del log di cattura dentro lo ZIP: e' diagnostica, non prova forense. */
+    const val DIAGNOSTICS_ENTRY = "diagnostica/capture.log"
+
     fun exportFascicolo(
         spec: FascicoloSpec,
         records: List<RecordingEntity>,
@@ -572,6 +575,7 @@ object ExportPackager {
         otsCalendars: List<String> = OpenTimestampsProver.DEFAULT_CALENDARS,
         otsTransport: ((calendarUrl: String, digest32: ByteArray) -> ByteArray?)? = null,
         fascicolo: FascicoloSpec? = null,
+        diagnosticsLog: String? = null,
     ): File {
         outputDir.mkdirs()
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
@@ -684,6 +688,18 @@ object ExportPackager {
                         status = otsResult.status,
                         calendarUrl = otsResult.calendarUrl,
                     ),
+                )
+            }
+
+            // Log di cattura: viaggia fuori dal manifest forense (schema invariato) con la sua
+            // impronta accanto, cosi' una chiamata non registrata si puo' diagnosticare senza root.
+            if (!diagnosticsLog.isNullOrBlank()) {
+                val logBytes = diagnosticsLog.toByteArray(Charsets.UTF_8)
+                putBytes(zip, DIAGNOSTICS_ENTRY, logBytes)
+                putText(
+                    zip,
+                    "$DIAGNOSTICS_ENTRY.sha256",
+                    "${ForensicHasher.sha256(logBytes)}  capture.log\n",
                 )
             }
 

@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">استورد تصدير WhatsApp أو رسائل SMS من جهات الاتصال المحددة: تبقى على الهاتف، مع التاريخ والوقت.</string>
     <string name="messages_system">النظام</string>
     <string name="messages_media_only">وسائط فقط</string>
+    <string name="messages_unread_only">غير المقروءة فقط</string>
+    <string name="messages_unread_badge">غير مقروء</string>
+    <string name="messages_unread_empty_title">لا توجد رسائل غير مقروءة</string>
+    <string name="messages_unread_empty_hint">افتح رسالة لوضع علامة مقروءة عليها: تبقى هنا الرسائل التي لم تقرأها بعد فقط.</string>
     <string name="messages_calls_section">الاتصالات (%1$d)</string>
     <string name="messages_ambient_section">التسجيلات المحيطة (%1$d)</string>
     <string name="messages_live_section">الجلسات الحرة (%1$d)</string>

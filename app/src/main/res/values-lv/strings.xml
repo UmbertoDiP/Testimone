@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Importē WhatsApp eksportu vai izvēlēto kontaktu SMS: tie paliek tālrunī, ar datumu un laiku.</string>
     <string name="messages_system">Sistēma</string>
     <string name="messages_media_only">Tikai multivide</string>
+    <string name="messages_unread_only">Tikai nelasītie</string>
+    <string name="messages_unread_badge">Nelasīts</string>
+    <string name="messages_unread_empty_title">Nav nelasītu ziņu</string>
+    <string name="messages_unread_empty_hint">Atveriet ziņu, lai atzīmētu to kā lasītu: šeit paliks tikai vēl nelasītās.</string>
     <string name="messages_calls_section">Zvani (%1$d)</string>
     <string name="messages_ambient_section">Apkārtnes ieraksti (%1$d)</string>
     <string name="messages_live_section">Brīvās sesijas (%1$d)</string>

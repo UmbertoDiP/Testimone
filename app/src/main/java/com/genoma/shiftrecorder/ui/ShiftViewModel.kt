@@ -233,13 +233,19 @@ object MessagesFilterEngine {
         dayStartMs: Long? = null,
         query: String = "",
         onlyMedia: Boolean = false,
+        onlyUnread: Boolean = false,
     ): List<MessageEntity> {
         val base = whatsAppMessagesOnly(messages, dayStartMs)
         val withMedia = if (onlyMedia) base.filter { hasMedia(it) } else base
-        val searched = withMedia.filter { matchesQuery(it, query) }
+        // "Non letto" e' un campo vero del vault (readAtEpochMs), non una deduzione dalla UI.
+        val unread = if (onlyUnread) withMedia.filter { it.readAtEpochMs == null } else withMedia
+        val searched = unread.filter { matchesQuery(it, query) }
         if (filter == WhatsAppMediaFilter.ALL) return searched
         return searched.filter { classifyMessageKind(it) == filter }
     }
+
+    fun countUnread(messages: List<MessageEntity>, dayStartMs: Long? = null): Int =
+        whatsAppMessagesOnly(messages, dayStartMs).count { it.readAtEpochMs == null }
 
     /** Il testo o il contatto contengono la ricerca: entrambe le strade, nessun campo inventato. */
     fun matchesQuery(msg: MessageEntity, query: String): Boolean {
@@ -258,9 +264,15 @@ object MessagesFilterEngine {
         dayStartMs: Long? = null,
         query: String = "",
         onlyMedia: Boolean = false,
+        onlyUnread: Boolean = false,
     ): Map<WhatsAppMediaFilter, Int> {
+        // I numeri dei chip seguono gli stessi filtri delle liste: un filtro attivo non deve
+        // mostrare conteggi piu' alti di quello che l'utente vede davvero.
         val base = whatsAppMessagesOnly(messages, dayStartMs)
-            .filter { matchesQuery(it, query) && (!onlyMedia || hasMedia(it)) }
+            .filter {
+                matchesQuery(it, query) && (!onlyMedia || hasMedia(it)) &&
+                    (!onlyUnread || it.readAtEpochMs == null)
+            }
         val counts = mutableMapOf(
             WhatsAppMediaFilter.ALL to base.size,
             WhatsAppMediaFilter.TEXT to 0,
@@ -310,7 +322,7 @@ object MessagesFilterEngine {
                 ),
             )
 
-    /** Messaggi raggruppati per thread, con ricerca, solo-media e ordinamento combinabili. */
+    /** Messaggi raggruppati per thread, con ricerca, solo-media, solo-non-letti e ordinamento combinabili. */
     fun groupWhatsApp(
         messages: List<MessageEntity>,
         filter: WhatsAppMediaFilter = WhatsAppMediaFilter.ALL,
@@ -318,9 +330,10 @@ object MessagesFilterEngine {
         unknown: String = ContactLabels.UNKNOWN,
         query: String = "",
         onlyMedia: Boolean = false,
+        onlyUnread: Boolean = false,
         sort: WhatsAppSort = WhatsAppSort.NEWEST,
     ): List<MessageThreadGroup> {
-        val groups = filterWhatsApp(messages, filter, dayStartMs, query, onlyMedia)
+        val groups = filterWhatsApp(messages, filter, dayStartMs, query, onlyMedia, onlyUnread)
             .groupBy { it.threadKey.ifBlank { it.threadTitle } }
             .map { (key, rows) ->
                 MessageThreadGroup(
@@ -547,6 +560,9 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
     private val _whatsAppOnlyMedia = MutableStateFlow(false)
     val whatsAppOnlyMedia: StateFlow<Boolean> = _whatsAppOnlyMedia.asStateFlow()
 
+    private val _whatsAppOnlyUnread = MutableStateFlow(false)
+    val whatsAppOnlyUnread: StateFlow<Boolean> = _whatsAppOnlyUnread.asStateFlow()
+
     private val _whatsAppSort = MutableStateFlow(WhatsAppSort.NEWEST)
     val whatsAppSort: StateFlow<WhatsAppSort> = _whatsAppSort.asStateFlow()
 
@@ -571,6 +587,17 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setWhatsAppOnlyMedia(enabled: Boolean) {
         _whatsAppOnlyMedia.value = enabled
+    }
+
+    fun setWhatsAppOnlyUnread(enabled: Boolean) {
+        _whatsAppOnlyUnread.value = enabled
+    }
+
+    /** L'utente ha aperto il messaggio: la lettura e' un evento del vault, la UI non aspetta il DB. */
+    fun markMessageRead(id: Long) {
+        viewModelScope.launch {
+            runCatching { runtime.vault.markMessageRead(id) }
+        }
     }
 
     fun setWhatsAppSort(sort: WhatsAppSort) {

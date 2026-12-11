@@ -196,6 +196,10 @@
     <string name="messages_empty_hint">Importer en WhatsApp-eksport eller SMS’erne fra de valgte kontakter: de bliver på telefonen, med dato og klokkeslæt.</string>
     <string name="messages_system">System</string>
     <string name="messages_media_only">Kun mediefiler</string>
+    <string name="messages_unread_only">Kun ulæste</string>
+    <string name="messages_unread_badge">Ulæst</string>
+    <string name="messages_unread_empty_title">Ingen ulæste beskeder</string>
+    <string name="messages_unread_empty_hint">Åbn en besked for at markere den som læst: her bliver kun dem, du endnu ikke har læst.</string>
     <string name="messages_calls_section">Opkald (%1$d)</string>
     <string name="messages_ambient_section">Omgivelsesoptagelser (%1$d)</string>
     <string name="messages_live_section">Frie sessioner (%1$d)</string>
