@@ -1073,3 +1073,8 @@ Correzioni in 0.18.11:
 
 Debito dichiarato: le traduzioni delle due stringhe Shizuku restano nelle altre 34 lingue con il
 testo vecchio (chiavi e segnaposto in parita', contenuto da ritradurre).
+
+Rilascio di questo giro: **v0.18.11** pubblicata dalla CI (tutti i passi verdi, incluso security scan),
+APK ufficiale `sha256 8e2b7c1d...28d6bb`, `versionCode 1811`, firma `480ee1b1...a1bd6`, **installata in
+place** sul telefono dal file della release (`lastUpdateTime 17:39:29`) e avviata senza errori.
+Landing pubblicata con la copy corretta (`vivavoce` presente, vecchia promessa su Shizuku assente).
