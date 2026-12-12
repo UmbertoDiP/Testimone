@@ -5,11 +5,31 @@
   "product": "prod_VnCOVL3GfJWEMT",
   "productName": "Testimone Cloud",
   "prices": {
-    "premium_monthly": { "id": "price_1Ulc06Aw8n6ItgIdZKfKaYLP", "amountEur": 4.99, "interval": "month" },
-    "premium_yearly": { "id": "price_1Ulc07Aw8n6ItgIdXhv1eW7O", "amountEur": 39.99, "interval": "year" },
-    "coins_100": { "id": "price_1Ulc07Aw8n6ItgIdk1g0DZM7", "amountEur": 1.99, "coins": 100 },
-    "coins_500": { "id": "price_1Ulc07Aw8n6ItgIdr15izOQg", "amountEur": 7.99, "coins": 500 },
-    "coins_1500": { "id": "price_1Ulc08Aw8n6ItgIdP1WvsJ77", "amountEur": 19.99, "coins": 1500 }
+    "premium_monthly": {
+      "id": "price_1Ulc06Aw8n6ItgIdZKfKaYLP",
+      "amountEur": 4.99,
+      "interval": "month"
+    },
+    "premium_yearly": {
+      "id": "price_1Ulc07Aw8n6ItgIdXhv1eW7O",
+      "amountEur": 39.99,
+      "interval": "year"
+    },
+    "coins_100": {
+      "id": "price_1Ulc07Aw8n6ItgIdk1g0DZM7",
+      "amountEur": 1.99,
+      "coins": 100
+    },
+    "coins_500": {
+      "id": "price_1Ulc07Aw8n6ItgIdr15izOQg",
+      "amountEur": 7.99,
+      "coins": 500
+    },
+    "coins_1500": {
+      "id": "price_1Ulc08Aw8n6ItgIdP1WvsJ77",
+      "amountEur": 19.99,
+      "coins": 1500
+    }
   },
   "paymentLinks": {
     "premium_monthly": "https://buy.stripe.com/28E00idkl6GtbCt06AdEs05",
@@ -23,5 +43,15 @@
     "STRIPE_SECRET_KEY assente sul worker: senza chiave non si creano sessioni di checkout lato server e non si leggono gli abbonamenti.",
     "Endpoint webhook non creato: l'account ha 16 endpoint live (limite massimo) e l'MCP non espone l'operazione di cancellazione. Serve liberare uno slot dalla dashboard Stripe, poi creare https://testimone-api.dipuortoumberto.workers.dev/api/stripe/webhook.",
     "Nessun pagamento va mostrato all'utente finche' webhook e chiave non esistono: incassare senza attivare il diritto e' peggio di non vendere."
-  ]
+  ],
+  "coupons": {
+    "referral20": {
+      "couponId": "VudHkpPe",
+      "percentOff": 20,
+      "duration": "once",
+      "promotionCodeId": "promo_1UlkFUAw8n6ItgIdJyYEkOBF",
+      "code": "BENVENUTO20",
+      "active": true
+    }
+  }
 }
