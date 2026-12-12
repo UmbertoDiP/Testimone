@@ -956,3 +956,18 @@ attivi, quindi lo sconto invito del 20% e' applicabile. Mappa completa (senza se
 
 Motivo della scelta: incassare senza webhook significa prendere i soldi e **non attivare il diritto**.
 Meglio nessun bottone di pagamento che un bottone che non consegna.
+
+## 2026-12-12 — account owner premium illimitato e colonna dispositivi mancante
+
+Account owner (`103094770120887133970`, `d***@g***.com`): `premium_yearly` attivo, **unlimited = 1**,
+**100.000 monete**, `premium_until` 2030-12-31 (prima era `null`). Verificato dal vivo con una sessione
+del suo `sub`: `GET /api/my/entitlements` -> `tier: premium`, `unlimited: true`, 50 GB, 3 dispositivi.
+
+**Difetto trovato e corretto**: `devices.js` usa `sync_devices.read_only` (limite dei 3 dispositivi
+attivi) ma nessuna migrazione aveva creato la colonna. Ogni registrazione dispositivo e ogni elenco
+fallivano con 502 `no such column: read_only`; la tabella era vuota per chiunque. Aggiunta la
+migrazione `0010_device_read_only.sql` (additiva, default 0) e applicata al D1 remoto:
+`/api/my/devices` risponde ora **200** con `limit: 3`, `activeCount: 0`, lista vuota.
+
+Restava un passo umano: il telefono non ha mai registrato un dispositivo (`sync_devices` vuota), quindi
+l'accesso Google va fatto una volta dall'app (password e consenso non sono delegabili).
