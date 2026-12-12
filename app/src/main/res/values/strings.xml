@@ -356,12 +356,12 @@
     <string name="complete_battery_title">Batteria senza limiti</string>
     <string name="complete_battery_why">Se Android ferma l\'app per risparmiare energia, la registrazione si interrompe.</string>
     <string name="complete_shizuku_title">Audio chiamate al massimo (Shizuku)</string>
-    <string name="complete_shizuku_why">Con Shizuku registra entrambe le voci della chiamata; senza, usa il registratore standard.</string>
+    <string name="complete_shizuku_why">Su Android 14 e successivi il sistema blocca la cattura audio delle chiamate alle app di terze parti. La via che funziona senza root e il vivavoce: il microfono sente entrambe le voci.</string>
     <string name="complete_pin_title">PIN di sblocco</string>
     <string name="complete_pin_why">Protegge l\'archivio: senza PIN il fascicolo resta aperto a chi usa il telefono.</string>
 
         <string name="shizuku_guide_title_missing">Shizuku non installato</string>
-    <string name="shizuku_guide_body_missing">Shizuku serve per registrare entrambe le voci delle chiamate. 1) Installa Shizuku dal sito ufficiale. 2) Aprilo e avvialo con Wireless debugging o ADB. 3) Concedi l\'accesso a Testimone. 4) Torna qui e premi Ricontrolla.</string>
+    <string name="shizuku_guide_body_missing">Shizuku prova a leggere lo stream interno della chiamata, ma da Android 14 il sistema lo azzera anche con Shizuku attivo: servirebbe un telefono con root. La via che funziona senza root e tramite il vivavoce. 1) Installa Shizuku dal sito ufficiale. 2) Avvialo con Wireless debugging o ADB. 3) Concedi accesso a Testimone.</string>
     <string name="shizuku_guide_title_stopped">Shizuku installato ma spento</string>
     <string name="shizuku_guide_body_stopped">Apri Shizuku e avvialo: senza il servizio attivo il permesso non pu&#242; essere concesso. 1) Apri Shizuku. 2) Avvia il servizio con Wireless debugging o ADB. 3) Torna qui e premi Ricontrolla.</string>
     <string name="shizuku_guide_title_permission">Manca il permesso a Testimone</string>
@@ -369,7 +369,7 @@
     <string name="shizuku_guide_title_shell">Manca l\'accesso audio di sistema</string>
     <string name="shizuku_guide_body_shell">Il permesso c\'e ma il servizio Shizuku non espone CAPTURE_AUDIO_OUTPUT. Apri Shizuku, riavvia il servizio e premi Ricontrolla.</string>
     <string name="shizuku_guide_title_ready">Shizuku pronto</string>
-    <string name="shizuku_guide_body_ready">Audio delle chiamate al massimo: entrambe le voci vengono registrate.</string>
+    <string name="shizuku_guide_body_ready">Shizuku attivo. Da Android 14 il sistema azzera comunque lo stream della chiamata: per sentire entrambe le voci metti la chiamata in vivavoce.</string>
 <string name="shizuku_guide_open_app">Apri Shizuku</string>
     <string name="shizuku_guide_install">Installa Shizuku</string>
     <string name="shizuku_guide_recheck">Ricontrolla</string>

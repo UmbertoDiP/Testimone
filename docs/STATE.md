@@ -1043,3 +1043,33 @@ Verificato sull'artefatto pubblicato, non a occhio: `aapt2 dump xmltree` del APK
 Rilasci: **v0.18.9** (negozio onesto, consegna senza webhook) e **v0.18.10** (questo fix) con APK
 firmato `480ee1b1...a1bd6` e `SHA256SUMS.txt`; 0.18.10 installata in place sul telefono
 (`versionCode 1810`, `lastUpdateTime 11:58:26`).
+
+## 2026-12-12 — chiamate registrate mute: misurato, spiegato, e ora dichiarato
+
+Segnalazione owner: "sembra attualmente registrare le chiamate poi queste risultano essere audio
+che non emettono suono". Misura, non ipotesi:
+
+| File | Durata | mean_volume | max_volume | Esito |
+|---|---|---|---|---|
+| `20261212-161910_Numero-sconosciuto.m4a` | 0:29 | **-91.0 dB** | **-91.0 dB** | silenzio digitale (tutti i campioni a zero) |
+| `20261210-100713_SIM.m4a` | 1:16 | -29.3 dB | -1.0 dB | audio presente |
+
+Servizio al momento del test: `isForeground=true types=0x40000080` (microfono + specialUse
+concessi), quindi il tipo non era il problema: **durante la chiamata Android muta comunque la
+cattura delle app di terze parti** (policy `isClientSilenced`). Da Android 14 `VOICE_CALL` e la
+cattura via Shizuku/UID 2000 restituiscono silenzio: l'unica via senza root e' il **vivavoce**,
+dove il microfono sente anche l'altra persona.
+
+Correzioni in 0.18.11:
+- `AudioLevelProbe`: decodifica i primi 2 s del file e misura il picco PCM. Sotto -72 dBFS il file
+  e' dichiarato muto. Funzione di decisione pura, testata (`AudioLevelProbeTest`, 5 casi).
+- Watchdog `isClientSilenced` ogni 2 s durante la sessione: il muting arriva **dopo** l'aggancio
+  della chiamata, quindi un solo controllo all'inizio non bastava.
+- Notifica durante la chiamata: "metti il vivavoce per sentire entrambe le voci".
+- Riga del registro: `Audio assente` al posto di `Audio`, icona muta e **niente bottone Play**;
+  alla pressione su un file vecchio il player verifica prima e spiega invece di far sentire il vuoto.
+- Copy allineata: landing IT/EN e stringhe dell'app non promettono piu' che Shizuku registri
+  entrambe le voci (non e' vero da Android 14).
+
+Debito dichiarato: le traduzioni delle due stringhe Shizuku restano nelle altre 34 lingue con il
+testo vecchio (chiavi e segnaposto in parita', contenuto da ritradurre).

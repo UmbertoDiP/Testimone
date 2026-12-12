@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VideoFile
+import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -600,8 +601,10 @@ private fun AudioOnlyRecordingRow(
     val title = listOfNotNull(record.liveTitle, record.contactName)
         .firstOrNull { it.isNotBlank() && !ContactLabels.isGeneric(it) }
         ?: fallbackTitle
-    val metaLine = listOf(
+    val noAudio = record.notes?.contains("Audio assente") == true
+    val metaLine = listOfNotNull(
         formatDate(record.startedAtEpochMs),
+        if (noAudio) "Audio assente" else null,
         formatDuration(record.durationMs),
         formatBytes(record.fileSizeBytes),
     ).joinToString(" · ")
@@ -677,10 +680,11 @@ private fun CallRecordingItemRow(
     )
     val numberLine = record.phoneNumber
         ?.takeIf { it.isNotBlank() && !ContactLabels.isGeneric(it) && it != contactLabel }
+    val noAudio = record.notes?.contains("Audio assente") == true
     val metaLine = listOfNotNull(
         formatDate(record.startedAtEpochMs),
         numberLine,
-        "Audio",
+        if (noAudio) "Audio assente" else "Audio",
         formatDuration(record.durationMs),
         formatBytes(record.fileSizeBytes),
     ).joinToString(" · ")
@@ -699,9 +703,9 @@ private fun CallRecordingItemRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.AudioFile,
+                imageVector = if (noAudio) Icons.Rounded.VolumeOff else Icons.Rounded.AudioFile,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = if (noAudio) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -719,7 +723,8 @@ private fun CallRecordingItemRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )            }
-            if (fileExists) {
+            // Niente bottone Play su un file che non ha suono: sarebbe una promessa falsa.
+            if (fileExists && !noAudio) {
                 IconButton(
                     onClick = onPlay,
                     modifier = Modifier

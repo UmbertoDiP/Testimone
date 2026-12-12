@@ -6,13 +6,16 @@ import com.genoma.shiftrecorder.data.vault.ForensicHasher
 import com.genoma.shiftrecorder.data.vault.RecordingDraft
 import com.genoma.shiftrecorder.data.vault.RecordingRenamer
 import com.genoma.shiftrecorder.data.vault.VaultRepository
+import com.genoma.shiftrecorder.engine.audio.AudioLevelProbe
 import com.genoma.shiftrecorder.engine.audio.CaptureOutcome
 import com.genoma.shiftrecorder.engine.audio.CaptureRequest
 import com.genoma.shiftrecorder.engine.audio.CaptureSource
 import com.genoma.shiftrecorder.engine.audio.EngineStart
 import com.genoma.shiftrecorder.engine.audio.HybridAudioEngine
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,6 +67,7 @@ class RecordingCoordinator(
 
     /** La cattura in corso e' mutata dal sistema (audio silenzioso): resta scritto nel vault. */
     private var activeSilenced: Boolean = false
+    private var silenceWatchdog: Job? = null
 
     private var lastEvent: String? = null
 
@@ -593,6 +597,21 @@ class RecordingCoordinator(
             if (activeSilenced) {
                 android.util.Log.w("ShiftCoordinator", "cattura mutata dal sistema: audio silenzioso")
                 appendCaptureLog("avviso kind=$kind cattura mutata dal sistema")
+                if (kind == ActiveKind.SIM) SilentCaptureAlert.speakerphoneHint(appContext)
+            }
+            // Il muting puo' arrivare DOPO: parte quando la chiamata si connette, non prima.
+            // Un solo controllo all'inizio lasciava passare file muti senza nessun avviso.
+            silenceWatchdog?.cancel()
+            silenceWatchdog = scope.launch {
+                while (isActive) {
+                    delay(2_000)
+                    if (!activeSilenced && CaptureAudibility.isSilenced(appContext)) {
+                        activeSilenced = true
+                        android.util.Log.w("ShiftCoordinator", "cattura mutata durante la sessione")
+                        appendCaptureLog("avviso kind=$kind cattura mutata durante la sessione")
+                        if (kind == ActiveKind.SIM) SilentCaptureAlert.speakerphoneHint(appContext)
+                    }
+                }
             }
             // Ambient: parti da 30 minuti, mai un unico file enorme. La sessione libera ha gia'
             // il suo spezzatino (LIVE_CHUNK_MS) e non deve avere due rotazioni in gara.
@@ -681,6 +700,8 @@ class RecordingCoordinator(
         val title = liveTitle
         val silenced = activeSilenced
 
+        silenceWatchdog?.cancel()
+        silenceWatchdog = null
         engines.stop(finalize = finalize)
         val segments = engines.collectedSegments()
 
@@ -706,6 +727,20 @@ class RecordingCoordinator(
             liveTitle = title,
             silenced = silenced,
         )
+    }
+
+    /**
+     * Perche' un file senza audio lo si dice nella riga, con la causa vera e cosa resta comunque.
+     * Durante una chiamata cellulare Android riserva il microfono a chi parla: nessuna app di
+     * terze parti puo' catturare l'altra voce senza root. Il fascicolo (chi, quando, durata) resta.
+     */
+    private fun silentNote(kind: ActiveKind?, silent: Boolean): String? {
+        if (!silent) return null
+        return when (kind) {
+            ActiveKind.SIM -> "Audio assente: durante la chiamata Android riserva il microfono alle app di sistema"
+            ActiveKind.VOIP -> "Audio assente: l'app della chiamata non consente la cattura dell'audio"
+            else -> "Audio assente: il sistema ha mutato il microfono"
+        }
     }
 
     /** Scrive i segmenti nel vault (cifratura, hash della catena, riga). Sempre fuori dal lock. */
@@ -744,6 +779,15 @@ class RecordingCoordinator(
                 segments.joinToString { "${it.engine}:${it.file.name}:${it.bytes}" },
         )
 
+        // Il contenitore puo' essere valido e i campioni tutti a zero: qui si misura, non si presume.
+        val silentFiles: Set<File> = segments.mapNotNull { outcome ->
+            val peak = AudioLevelProbe.peakOf(outcome.file)
+            if (peak != null && AudioLevelProbe.isSilentPeak(peak)) outcome.file else null
+        }.toSet()
+        if (silentFiles.isNotEmpty()) {
+            appendCaptureLog("avviso sessione=${capture.sessionId} file muti=${silentFiles.size}/${segments.size}")
+        }
+
         var saved = 0
         segments.forEach { outcome ->
             runCatching {
@@ -760,8 +804,11 @@ class RecordingCoordinator(
                         source = capture.kind?.name ?: "UNKNOWN",
                         segmentIndex = outcome.segment,
                         interrupted = outcome.interrupted,
-                        notes = listOfNotNull(reason, CaptureAudibility.note(capture.silenced))
-                            .joinToString(" · "),
+                        notes = listOfNotNull(
+                            reason,
+                            CaptureAudibility.note(capture.silenced),
+                            silentNote(capture.kind, silentFiles.contains(outcome.file)),
+                        ).joinToString(" · "),
                         file = outcome.file,
                         callType = capture.callMeta.callType,
                         simSlot = capture.callMeta.simSlot,

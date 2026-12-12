@@ -605,7 +605,28 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openCallPlayback(record: RecordingEntity) {
-        _activeMediaPlayback.value = OriginalMediaResolver.fromRecording(appContext, record)
+        val req = OriginalMediaResolver.fromRecording(appContext, record)
+        if (req == null) {
+            _activeMediaPlayback.value = null
+            return
+        }
+        // Prima di far partire il player si controlla che dentro ci sia audio: durante una chiamata
+        // Android puo' aver consegnato campioni a zero, e il player "muto" sembrerebbe un guasto nostro.
+        viewModelScope.launch {
+            val silent = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val source = java.io.File(req.filePath)
+                val peak = runCatching {
+                    com.genoma.shiftrecorder.engine.audio.AudioLevelProbe.peakOf(source)
+                }.getOrNull()
+                peak != null && com.genoma.shiftrecorder.engine.audio.AudioLevelProbe.isSilentPeak(peak)
+            }
+            if (silent) {
+                _message.value = "Questa registrazione non ha audio: durante la chiamata Android " +
+                    "riserva il microfono alle app di sistema. Chi, quando e durata restano nel fascicolo."
+            } else {
+                _activeMediaPlayback.value = req
+            }
+        }
     }
 
     fun openMessagePlayback(message: MessageEntity) {
