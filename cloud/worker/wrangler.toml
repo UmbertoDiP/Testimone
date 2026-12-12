@@ -22,7 +22,9 @@ binding = "BACKUPS"
 bucket_name = "testimone-backups"
 
 [triggers]
-crons = ["0 3 * * *"]
+# Riconciliazione Stripe ogni 5 minuti: i pagamenti arrivano anche senza webhook.
+# Retention dei dati alle 03:00.
+crons = ["*/5 * * * *", "0 3 * * *"]
 
 [vars]
 APP_VERSION = "0.2.0"

@@ -270,7 +270,7 @@ export function evaluateTrialLifecycle(record, nowMs = Date.now()) {
   };
 }
 
-export function buildEntitlementsPayload(record, { isAdmin = false, nowMs = Date.now() } = {}) {
+export function buildEntitlementsPayload(record, { isAdmin = false, nowMs = Date.now(), checkout = null } = {}) {
   const rec = record || {};
   const unlimited = Boolean(isAdmin || rec.unlimited === 1 || rec.unlimited === true);
   const life = unlimited
@@ -297,6 +297,8 @@ export function buildEntitlementsPayload(record, { isAdmin = false, nowMs = Date
     unlimited,
     features: { ...life.quota },
     catalog: publicCatalog(),
+    // Il negozio dice la verita': se il server non puo' incassare, l'app non mostra un bottone che fallisce.
+    checkout: checkout || { enabled: false, mode: null },
   };
 }
 

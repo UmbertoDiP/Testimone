@@ -82,3 +82,14 @@ test('admin ha unlimited=true e quota premium indipendentemente dal record', () 
   assert.equal(payload.features.maxDevices, 3);
 });
 
+
+test('il negozio dichiara lo stato del checkout: chiuso se non configurato, aperto con la chiave', () => {
+  const row = { plan: 'premium_monthly', status: 'active', credits: 0, unlimited: 0 };
+  const closed = buildEntitlementsPayload(row, { nowMs: Date.now() });
+  assert.equal(closed.checkout.enabled, false);
+  assert.equal(closed.checkout.mode, null);
+
+  const open = buildEntitlementsPayload(row, { nowMs: Date.now(), checkout: { enabled: true, mode: 'test' } });
+  assert.equal(open.checkout.enabled, true);
+  assert.equal(open.checkout.mode, 'test');
+});

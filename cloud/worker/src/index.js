@@ -20,7 +20,7 @@ import { runRetention, queryRetentionHistory, buildCleanerPanelData } from './re
 import { listAdminUsers, deleteMyAccount, pseudonymFor, resolveAccountScope, recordAccountAudit, listAccountAudit } from './users.js';
 import { buildEntitlementsPayload } from './entitlements.js';
 import { consumeCoins, grantWelcomeCoinsOnce } from './coins.js';
-import { handleCheckoutPost, handleStripeWebhook } from './stripe.js';
+import { assertStripeKeyMode, handleCheckoutPost, handleStripeWebhook, handleVerifyCheckout, reconcileStripe } from './stripe.js';
 import { getMyReferral, claimReferralCode, getMyCommissions, prepareShare } from './referral.js';
 const PRODUCT = 'testimone';
 const API_VERSION = 1;
@@ -1120,6 +1120,12 @@ export default {
         const r = await handleStripeWebhook(request, env);
         return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason);
       }
+      if (path === '/api/stripe/verify') {
+        const gate = await requireAccount(request, env);
+        if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
+        const r = await handleVerifyCheckout(request, env, gate);
+        return r.ok ? json(r.body, r.status) : fail(r.status, r.code, r.reason, r.extra || {});
+      }
       if (path === '/api/my/coins/consume') {
         const gate = await requireAccount(request, env);
         if (!gate.ok) return fail(gate.status, gate.code, gate.reason);
@@ -1334,7 +1340,12 @@ export default {
       const isTargetAdmin = gate.role === 'admin' && !gate.switched;
       const granted = await grantWelcomeCoinsOnce(env, gate.subject, { isAdmin: isTargetAdmin });
       if (!granted.ok) return fail(granted.status || 502, granted.code || 'entitlements_error', granted.reason);
-      return json({ ok: true, ...buildEntitlementsPayload(granted.row, { isAdmin: isTargetAdmin }) });
+      const keyCheck = assertStripeKeyMode(env);
+      const checkout = {
+        enabled: Boolean(keyCheck.ok),
+        mode: keyCheck.ok ? (keyCheck.isTest ? 'test' : 'live') : null,
+      };
+      return json({ ok: true, ...buildEntitlementsPayload(granted.row, { isAdmin: isTargetAdmin, checkout }) });
     }
 
     if (path === '/api/referral/me') {
@@ -1413,8 +1424,10 @@ export default {
     return fail(404, 'not_found', 'percorso non previsto: ' + path);
   },
 
-  async scheduled(_event, env = {}, ctx) {
-    const task = runRetention(env);
+  async scheduled(event, env = {}, ctx) {
+    const cron = String((event && event.cron) || '');
+    // Retention di notte; ogni 5 minuti la riconciliazione Stripe, che senza webhook non perde i pagamenti.
+    const task = cron && cron !== '0 3 * * *' ? reconcileStripe(env) : runRetention(env);
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(task);
     else await task;
   },

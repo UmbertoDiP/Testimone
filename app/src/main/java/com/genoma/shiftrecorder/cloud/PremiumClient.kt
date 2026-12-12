@@ -27,6 +27,9 @@ data class EntitlementState(
     val credits: Int,
     val unlimited: Boolean,
     val catalog: List<CatalogItem>,
+    // Se il server non ha la chiave Stripe, il negozio e' chiuso: niente bottoni che falliscono.
+    val checkoutEnabled: Boolean = false,
+    val checkoutMode: String? = null,
 )
 
 sealed class ConsumeResult {
@@ -96,6 +99,8 @@ class PremiumClient(
                 credits = json.optInt("credits", 0),
                 unlimited = json.optBoolean("unlimited", false),
                 catalog = catalog,
+                checkoutEnabled = json.optJSONObject("checkout")?.optBoolean("enabled", false) ?: false,
+                checkoutMode = json.optJSONObject("checkout")?.optString("mode").orEmpty().ifBlank { null },
             )
         }
     }
@@ -184,12 +189,8 @@ class PremiumClient(
                     reason = json.optString("reason", "HTTP $code"),
                 )
             }
-            if (mode != "test") {
-                return@withContext CheckoutResult.Error(
-                    code = "live_checkout_blocked",
-                    reason = "Solo checkout Stripe test-mode consentito in questa build.",
-                )
-            }
+            // Il blocco del modo live vive sul server (STRIPE_LIVE_PIN): qui non si duplica,
+            // altrimenti il pagamento vero resterebbe impossibile anche con tutto configurato.
             CheckoutResult.Ready(
                 sessionId = json.optString("id"),
                 url = url,

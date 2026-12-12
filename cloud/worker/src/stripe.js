@@ -116,6 +116,12 @@ export async function handleCheckoutPost(request, env, gate, fetchImpl = fetch) 
   params.set('metadata[account_id]', gate.subject);
   params.set('metadata[plan_id]', item.id);
   if (item.coins) params.set('metadata[coins]', String(item.coins));
+  // I metadata vanno anche sull'abbonamento: senza, un rinnovo senza webhook non saprebbe a chi appartiene.
+  if (item.mode === 'subscription') {
+    params.set('subscription_data[metadata][product]', 'testimone');
+    params.set('subscription_data[metadata][account_id]', gate.subject);
+    params.set('subscription_data[metadata][plan_id]', item.id);
+  }
   const refCode = normalizeReferralCode(body && (body.referralCode || body.ref || body.promotionCode));
   if (refCode) params.set('metadata[referral_code]', refCode);
   params.set('branding_settings[display_name]', 'Testimone');
@@ -157,6 +163,223 @@ export async function handleCheckoutPost(request, env, gate, fetchImpl = fetch) 
       priceId: item.priceId,
     },
   };
+}
+
+/**
+ * Applica il diritto di una sessione di checkout pagata: monete o abbonamento, piu' la commissione invito.
+ * Una sola funzione per tre strade (webhook, verifica al ritorno, riconciliazione periodica):
+ * tre porte d'ingresso, una sola verita' scritta su D1.
+ */
+export async function fulfillCheckoutSession(env, session, { eventId = null, nowMs = Date.now() } = {}) {
+  const obj = session || {};
+  const meta = obj.metadata || {};
+  const accountId = String(obj.client_reference_id || meta.account_id || '').trim();
+  if (!accountId) return { applied: false, granted: null, reason: 'account_id assente' };
+
+  const item = resolveCatalogItem(String(meta.plan_id || '').trim(), env);
+  await ensureEntitlementRow(env, accountId, { nowMs });
+  const nowIso = new Date(nowMs).toISOString();
+  let granted = null;
+
+  if (item && item.kind === 'coins') {
+    await creditCoins(env, accountId, item.coins, `stripe:${item.id}`, eventId, { nowMs });
+    granted = { kind: 'coins', planId: item.id, coins: item.coins };
+  } else if (item && item.kind === 'subscription') {
+    const days = item.interval === 'year' ? 365 : 30;
+    const untilIso = new Date(nowMs + days * DAY_MS).toISOString();
+    await env.DB.prepare(
+      "UPDATE entitlements SET plan = ?, status = 'active', premium_until = ?, "
+      + 'stripe_customer_id = COALESCE(?, stripe_customer_id), '
+      + 'stripe_subscription_id = COALESCE(?, stripe_subscription_id), '
+      + 'updated_at = ? WHERE account_id = ?',
+    ).bind(
+      item.id,
+      untilIso,
+      obj.customer || null,
+      obj.subscription || null,
+      nowIso,
+      accountId,
+    ).run();
+    granted = { kind: 'subscription', planId: item.id, until: untilIso };
+  }
+
+  const grossCents = Number(obj.amount_total ?? obj.amount_subtotal ?? 0);
+  const currency = String(obj.currency || 'eur').toLowerCase();
+  if (grossCents > 0) {
+    await recordReferralCommissionForPayment(env, {
+      inviteeAccountId: accountId,
+      stripeEventId: eventId || `cs_${obj.id || 'unknown'}`,
+      grossCents,
+      currency,
+      nowMs,
+    }).catch(() => {});
+  }
+
+  return { applied: Boolean(granted), granted, accountId };
+}
+
+function asStripeObject(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  return body.object && body.data && typeof body.data === 'object' && !Array.isArray(body.data) ? body.data : body;
+}
+
+/**
+ * Marcatore unico di "sessione gia' consegnata", condiviso da webhook, verifica e riconciliazione:
+ * senza, lo stesso acquisto arrivato da due strade (es. webhook + cron) verrebbe consegnato due volte.
+ */
+async function claimSessionFulfillment(env, sessionId, { nowMs = Date.now() } = {}) {
+  const key = `session:${sessionId}`;
+  const seen = await env.DB.prepare('SELECT id FROM stripe_events WHERE id = ?').bind(key).first();
+  if (seen) return { claimed: false, key };
+  await env.DB.prepare('INSERT INTO stripe_events (id, type, received_at) VALUES (?, ?, ?)')
+    .bind(key, 'checkout.session.completed', new Date(nowMs).toISOString()).run();
+  return { claimed: true, key };
+}
+
+function asStripeList(body) {
+  if (!body || typeof body !== 'object') return [];
+  if (Array.isArray(body)) return body;
+  return Array.isArray(body.data) ? body.data : [];
+}
+
+/**
+ * POST /api/stripe/verify — l'app torna dal browser e chiede "ho pagato?".
+ * Fonte di verita' l'API Stripe (non il ritorno del browser, falsificabile): la sessione appartiene
+ * all'account che la chiede? e' pagata? solo allora il diritto viene scritto, una sola volta.
+ */
+export async function handleVerifyCheckout(request, env, gate, fetchImpl = fetch) {
+  const keyCheck = assertStripeKeyMode(env);
+  if (!keyCheck.ok) return keyCheck;
+  if (!env.DB) return { ok: false, status: 503, code: 'db_missing', reason: 'binding D1 assente' };
+
+  let body = null;
+  try {
+    body = await request.json();
+  } catch {
+    return { ok: false, status: 400, code: 'invalid_body', reason: 'atteso JSON { sessionId }' };
+  }
+  const sessionId = String((body && (body.sessionId || body.session_id)) || '').trim();
+  if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) {
+    return { ok: false, status: 400, code: 'invalid_session', reason: 'sessionId Stripe non valido' };
+  }
+
+  let res;
+  try {
+    res = await fetchImpl(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, {
+      headers: { authorization: `Bearer ${keyCheck.key}` },
+    });
+  } catch (e) {
+    return { ok: false, status: 502, code: 'stripe_network', reason: String((e && e.message) || e) };
+  }
+  const data = asStripeObject(await res.json().catch(() => null));
+  if (!res.ok || !data || !data.id) {
+    return { ok: false, status: 404, code: 'session_not_found', reason: 'sessione di pagamento non trovata' };
+  }
+
+  const owner = String(data.client_reference_id || (data.metadata && data.metadata.account_id) || '').trim();
+  if (owner !== gate.subject) {
+    return { ok: false, status: 403, code: 'not_your_session', reason: 'la sessione appartiene a un altro account' };
+  }
+  const paid = data.payment_status === 'paid' || data.payment_status === 'no_payment_required';
+  if (!paid) {
+    return { ok: false, status: 409, code: 'not_paid', reason: 'pagamento non ancora completato', extra: { paymentStatus: data.payment_status || null } };
+  }
+
+  const claim = await claimSessionFulfillment(env, data.id, { nowMs: Date.now() });
+  if (!claim.claimed) {
+    return { ok: true, status: 200, body: { ok: true, duplicate: true, sessionId: data.id } };
+  }
+  const out = await fulfillCheckoutSession(env, data, { eventId: claim.key, nowMs: Date.now() });
+  await env.DB.prepare('UPDATE stripe_events SET processed_at = ? WHERE id = ?')
+    .bind(new Date().toISOString(), claim.key).run();
+  return {
+    ok: true,
+    status: 200,
+    body: { ok: true, duplicate: false, sessionId: data.id, granted: out.granted },
+  };
+}
+
+/**
+ * Riconciliazione periodica: senza webhook il pagamento non va perso.
+ * Legge le sessioni pagate delle ultime ore e gli abbonamenti, e scrive il diritto mancante.
+ * Idempotente: la chiave di dedupe e' `cs_<session_id>`, la stessa che usa la verifica al ritorno.
+ */
+export async function reconcileStripe(env, { nowMs = Date.now(), fetchImpl = fetch, lookbackHours = 72, limit = 50 } = {}) {
+  const keyCheck = assertStripeKeyMode(env);
+  if (!keyCheck.ok) return { ok: false, status: keyCheck.status, code: keyCheck.code, reason: keyCheck.reason };
+  if (!env.DB) return { ok: false, status: 503, code: 'db_missing', reason: 'binding D1 assente' };
+
+  const headers = { authorization: `Bearer ${keyCheck.key}` };
+  const sinceSec = Math.floor(nowMs / 1000) - Math.max(1, lookbackHours) * 3600;
+  const report = { ok: true, status: 200, scanned: 0, fulfilled: 0, subscriptions: 0, failed: [] };
+
+  const listUrl = `https://api.stripe.com/v1/checkout/sessions?${new URLSearchParams({
+    limit: String(limit),
+    'created[gte]': String(sinceSec),
+  }).toString()}`;
+
+  try {
+    const res = await fetchImpl(listUrl, { headers });
+    const rows = asStripeList(await res.json().catch(() => null));
+    for (const s of rows) {
+      report.scanned++;
+      if (!s || s.payment_status !== 'paid') continue;
+      const meta = s.metadata || {};
+      // Sull'account Stripe convivono piu' prodotti: si tocca solo cio' che e' nostro.
+      if (String(meta.product || '') !== 'testimone') continue;
+      const claim = await claimSessionFulfillment(env, s.id, { nowMs });
+      if (!claim.claimed) continue;
+      const out = await fulfillCheckoutSession(env, s, { eventId: claim.key, nowMs });
+      await env.DB.prepare('UPDATE stripe_events SET processed_at = ? WHERE id = ?')
+        .bind(new Date(nowMs).toISOString(), claim.key).run();
+      if (out.applied) report.fulfilled++;
+    }
+  } catch (e) {
+    report.failed.push({ stage: 'sessions', reason: String((e && e.message) || e) });
+  }
+
+  // Rinnovi e disdette: senza webhook il periodo pagato va comunque allineato.
+  const subUrl = `https://api.stripe.com/v1/subscriptions?${new URLSearchParams({
+    limit: String(limit),
+    status: 'all',
+  }).toString()}`;
+  try {
+    const res = await fetchImpl(subUrl, { headers });
+    const rows = asStripeList(await res.json().catch(() => null));
+    const nowIso = new Date(nowMs).toISOString();
+    for (const sub of rows) {
+      const meta = (sub && sub.metadata) || {};
+      if (String(meta.product || '') !== 'testimone') continue;
+      const accountId = String(meta.account_id || '').trim();
+      if (!accountId) continue;
+      const item = resolveCatalogItem(String(meta.plan_id || ''), env);
+      if (!item || item.kind !== 'subscription') continue;
+      const periodEnd = Number(sub.current_period_end) || 0;
+      const status = String(sub.status || '');
+      const activeIs = status === 'active' || status === 'trialing';
+      const untilIso = periodEnd ? new Date(periodEnd * 1000).toISOString() : null;
+      if (activeIs) {
+        await env.DB.prepare(
+          "UPDATE entitlements SET plan = ?, status = 'active', premium_until = ?, "
+          + 'stripe_customer_id = COALESCE(?, stripe_customer_id), '
+          + 'stripe_subscription_id = COALESCE(?, stripe_subscription_id), updated_at = ? WHERE account_id = ?',
+        ).bind(item.id, untilIso, sub.customer || null, sub.id || null, nowIso, accountId).run();
+      } else if (status === 'past_due' || status === 'unpaid') {
+        await env.DB.prepare("UPDATE entitlements SET status = 'past_due', updated_at = ? WHERE account_id = ?")
+          .bind(nowIso, accountId).run();
+      } else if (status === 'canceled' || status === 'incomplete_expired') {
+        await env.DB.prepare("UPDATE entitlements SET status = 'inactive', updated_at = ? WHERE account_id = ?")
+          .bind(nowIso, accountId).run();
+      } else {
+        continue;
+      }
+      report.subscriptions++;
+    }
+  } catch (e) {
+    report.failed.push({ stage: 'subscriptions', reason: String((e && e.message) || e) });
+  }
+
+  return report;
 }
 
 /**
@@ -208,40 +431,11 @@ export async function handleStripeWebhook(request, env, { nowMs = Date.now() } =
   const accountId = String(obj.client_reference_id || meta.account_id || '').trim();
 
   if (eventType === 'checkout.session.completed' && accountId) {
-    const planId = String(meta.plan_id || '').trim();
-    const item = resolveCatalogItem(planId, env);
-    await ensureEntitlementRow(env, accountId, { nowMs });
-
-    if (item && item.kind === 'coins') {
-      await creditCoins(env, accountId, item.coins, `stripe:${item.id}`, eventId, { nowMs });
-    } else if (item && item.kind === 'subscription') {
-      const days = item.interval === 'year' ? 365 : 30;
-      const untilIso = new Date(nowMs + days * DAY_MS).toISOString();
-      await env.DB.prepare(
-        "UPDATE entitlements SET plan = ?, status = 'active', premium_until = ?, "
-        + 'stripe_customer_id = COALESCE(?, stripe_customer_id), '
-        + 'stripe_subscription_id = COALESCE(?, stripe_subscription_id), '
-        + 'updated_at = ? WHERE account_id = ?',
-      ).bind(
-        item.id,
-        untilIso,
-        obj.customer || null,
-        obj.subscription || null,
-        nowIso,
-        accountId,
-      ).run();
-    }
-
-    const grossCents = Number(obj.amount_total ?? obj.amount_subtotal ?? 0);
-    const currency = String(obj.currency || 'eur').toLowerCase();
-    if (grossCents > 0) {
-      await recordReferralCommissionForPayment(env, {
-        inviteeAccountId: accountId,
-        stripeEventId: eventId,
-        grossCents,
-        currency,
-        nowMs,
-      }).catch(() => {});
+    const claim = await claimSessionFulfillment(env, String(obj.id || eventId), { nowMs });
+    if (claim.claimed) {
+      await fulfillCheckoutSession(env, obj, { eventId: claim.key, nowMs });
+      await env.DB.prepare('UPDATE stripe_events SET processed_at = ? WHERE id = ?')
+        .bind(nowIso, claim.key).run();
     }
   } else if (eventType === 'invoice.paid') {
     const grossCents = Number(obj.amount_paid ?? obj.amount_due ?? 0);

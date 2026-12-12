@@ -40,9 +40,8 @@
   },
   "taxBehavior": "inclusive",
   "blockers": [
-    "STRIPE_SECRET_KEY assente sul worker: senza chiave non si creano sessioni di checkout lato server e non si leggono gli abbonamenti.",
-    "Endpoint webhook non creato: l'account ha 16 endpoint live (limite massimo) e l'MCP non espone l'operazione di cancellazione. Serve liberare uno slot dalla dashboard Stripe, poi creare https://testimone-api.dipuortoumberto.workers.dev/api/stripe/webhook.",
-    "Nessun pagamento va mostrato all'utente finche' webhook e chiave non esistono: incassare senza attivare il diritto e' peggio di non vendere."
+    "STRIPE_SECRET_KEY assente sul worker: senza chiave il negozio resta chiuso e l'app lo dice (checkout.enabled=false) invece di mostrare un bottone che fallisce.",
+    "Il webhook non e' piu' un blocco: se l'endpoint live non e' creabile (limite 16), il diritto si attiva con la verifica al ritorno e con la riconciliazione ogni 5 minuti."
   ],
   "coupons": {
     "referral20": {
@@ -53,5 +52,20 @@
       "code": "BENVENUTO20",
       "active": true
     }
+  },
+  "activation": {
+    "requires": [
+      "STRIPE_SECRET_KEY (sk_test_ oppure sk_live_)"
+    ],
+    "optional": [
+      "STRIPE_LIVE_PIN (solo se chiave live)",
+      "STRIPE_WEBHOOK_SECRET (webhook: accelerazione, non piu' indispensabile)"
+    ],
+    "fulfillmentPaths": [
+      "webhook /api/stripe/webhook (firma HMAC, fail-closed)",
+      "verifica al ritorno POST /api/stripe/verify (l'API Stripe e' la fonte di verita')",
+      "riconciliazione cron ogni 5 minuti su sessioni pagate e abbonamenti"
+    ],
+    "idempotency": "marcatore unico session:<checkout_session_id> in stripe_events, condiviso dalle tre strade"
   }
 }

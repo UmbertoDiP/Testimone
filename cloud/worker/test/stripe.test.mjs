@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
-import { handleCheckoutPost, handleStripeWebhook } from '../src/stripe.js';
+import { handleCheckoutPost, handleStripeWebhook, handleVerifyCheckout, reconcileStripe } from '../src/stripe.js';
 
 async function signStripePayload(payload, secret, ts) {
   const key = await crypto.subtle.importKey(
@@ -65,6 +65,10 @@ function createFakeStripeDb() {
                   if (sub) row.stripe_subscription_id = sub;
                   row.updated_at = updated_at;
                 }
+              } else if (sql.includes("SET status = 'inactive'")) {
+                const [updated_at, target] = params;
+                const row = entitlements.get(target);
+                if (row) { row.status = 'inactive'; row.updated_at = updated_at; }
               } else if (sql.includes("SET status = 'past_due'")) {
                 const [updated_at, target] = params;
                 for (const row of entitlements.values()) {
@@ -257,3 +261,193 @@ test('webhook idempotente: checkout.session.completed attiva piano e accredita m
   assert.equal(db.entitlements.get('acc-9').status, 'past_due');
 });
 
+
+test('senza webhook: la riconciliazione attiva un pagamento reale una sola volta e ignora gli altri prodotti', async () => {
+  const db = createFakeStripeDb();
+  const env = { DB: db, STRIPE_SECRET_KEY: 'sk_test_fake_key' };
+  const sessions = {
+    object: 'list',
+    data: [
+      {
+        id: 'cs_paid_1',
+        object: 'checkout.session',
+        payment_status: 'paid',
+        amount_total: 499,
+        currency: 'eur',
+        customer: 'cus_1',
+        subscription: 'sub_1',
+        client_reference_id: 'acc-1',
+        metadata: { product: 'testimone', account_id: 'acc-1', plan_id: 'premium_monthly' },
+      },
+      {
+        id: 'cs_other_product',
+        object: 'checkout.session',
+        payment_status: 'paid',
+        amount_total: 2999,
+        currency: 'eur',
+        client_reference_id: 'acc-1',
+        metadata: { product: 'clearcv', account_id: 'acc-1', plan_id: 'premium_monthly' },
+      },
+      {
+        id: 'cs_unpaid',
+        object: 'checkout.session',
+        payment_status: 'unpaid',
+        amount_total: 199,
+        currency: 'eur',
+        client_reference_id: 'acc-1',
+        metadata: { product: 'testimone', account_id: 'acc-1', plan_id: 'coins_100' },
+      },
+    ],
+  };
+  const subscriptions = { object: 'list', data: [] };
+  const fakeFetch = async (url) => new Response(
+    JSON.stringify(String(url).includes('/v1/subscriptions') ? subscriptions : sessions),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  );
+
+  const nowMs = 1764800000000;
+  const r1 = await reconcileStripe(env, { nowMs, fetchImpl: fakeFetch });
+  assert.equal(r1.ok, true);
+  assert.equal(r1.scanned, 3);
+  assert.equal(r1.fulfilled, 1);
+  assert.equal(db.entitlements.get('acc-1').status, 'active');
+  assert.equal(db.entitlements.get('acc-1').plan, 'premium_monthly');
+  assert.equal(db.entitlements.get('acc-1').stripe_subscription_id, 'sub_1');
+  assert.ok(db.stripeEvents.has('session:cs_paid_1'));
+  assert.equal(db.stripeEvents.has('session:cs_unpaid'), false);
+  assert.equal(db.stripeEvents.has('session:cs_other_product'), false);
+
+  const writesAfterFirst = db.writes;
+  const r2 = await reconcileStripe(env, { nowMs, fetchImpl: fakeFetch });
+  assert.equal(r2.fulfilled, 0);
+  assert.equal(db.writes, writesAfterFirst);
+});
+
+test('senza webhook: la riconciliazione allinea rinnovo e disdetta dell abbonamento', async () => {
+  const db = createFakeStripeDb();
+  const env = { DB: db, STRIPE_SECRET_KEY: 'sk_test_fake_key' };
+  const emptySessions = { object: 'list', data: [] };
+  let subs = {
+    object: 'list',
+    data: [{
+      id: 'sub_9',
+      status: 'active',
+      customer: 'cus_9',
+      current_period_end: 1767225600,
+      metadata: { product: 'testimone', account_id: 'acc-9', plan_id: 'premium_yearly' },
+    }],
+  };
+  db.entitlements.set('acc-9', {
+    account_id: 'acc-9', plan: 'premium_monthly', status: 'inactive', credits: 0,
+    unlimited: 0, updated_at: '2026-01-01T00:00:00.000Z',
+  });
+  const fakeFetch = async (url) => new Response(
+    JSON.stringify(String(url).includes('/v1/subscriptions') ? subs : emptySessions),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  );
+
+  const r1 = await reconcileStripe(env, { fetchImpl: fakeFetch });
+  assert.equal(r1.subscriptions, 1);
+  assert.equal(db.entitlements.get('acc-9').status, 'active');
+  assert.equal(db.entitlements.get('acc-9').plan, 'premium_yearly');
+  assert.equal(db.entitlements.get('acc-9').premium_until, new Date(1767225600000).toISOString());
+
+  subs = {
+    object: 'list',
+    data: [{
+      id: 'sub_9',
+      status: 'canceled',
+      customer: 'cus_9',
+      current_period_end: 1767225600,
+      metadata: { product: 'testimone', account_id: 'acc-9', plan_id: 'premium_yearly' },
+    }],
+  };
+  const r2 = await reconcileStripe(env, { fetchImpl: fakeFetch });
+  assert.equal(r2.subscriptions, 1);
+  assert.equal(db.entitlements.get('acc-9').status, 'inactive');
+});
+
+test('verifica al ritorno: solo il proprietario della sessione, solo se pagata, una sola scrittura', async () => {
+  const db = createFakeStripeDb();
+  const env = { DB: db, STRIPE_SECRET_KEY: 'sk_test_fake_key' };
+  let paymentStatus = 'unpaid';
+  const session = {
+    id: 'cs_verify_1',
+    object: 'checkout.session',
+    payment_status: 'unpaid',
+    amount_total: 799,
+    currency: 'eur',
+    client_reference_id: 'acc-1',
+    metadata: { product: 'testimone', account_id: 'acc-1', plan_id: 'coins_500' },
+  };
+  const fakeFetch = async () => new Response(
+    JSON.stringify({ ...session, payment_status: paymentStatus }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  );
+  const req = (sessionId) => new Request('https://api.test/api/stripe/verify', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sessionId }),
+  });
+
+  const pending = await handleVerifyCheckout(req('cs_verify_1'), env, { ok: true, subject: 'acc-1' }, fakeFetch);
+  assert.equal(pending.ok, false);
+  assert.equal(pending.status, 409);
+  assert.equal(db.entitlements.size, 0);
+
+  const foreign = await handleVerifyCheckout(req('cs_verify_1'), env, { ok: true, subject: 'acc-2' }, fakeFetch);
+  assert.equal(foreign.status, 403);
+
+  paymentStatus = 'paid';
+  const paid = await handleVerifyCheckout(req('cs_verify_1'), env, { ok: true, subject: 'acc-1' }, fakeFetch);
+  assert.equal(paid.ok, true);
+  assert.equal(paid.body.granted.kind, 'coins');
+  assert.equal(db.entitlements.get('acc-1').credits, 500);
+
+  const again = await handleVerifyCheckout(req('cs_verify_1'), env, { ok: true, subject: 'acc-1' }, fakeFetch);
+  assert.equal(again.body.duplicate, true);
+  assert.equal(db.entitlements.get('acc-1').credits, 500);
+});
+
+test('riconciliazione senza chiave: 501 fail-closed e nessuna scrittura', async () => {
+  const db = createFakeStripeDb();
+  const r = await reconcileStripe({ DB: db }, { fetchImpl: async () => new Response('{}') });
+  assert.equal(r.ok, false);
+  assert.equal(r.status, 501);
+  assert.equal(db.writes, 0);
+});
+
+test('webhook e riconciliazione sullo stesso acquisto: un solo accredito, nessuna doppia consegna', async () => {
+  const db = createFakeStripeDb();
+  const secret = 'whsec_test_secret';
+  const nowSec = 1764800000;
+  const nowMs = nowSec * 1000;
+  const session = {
+    id: 'cs_dup_1',
+    object: 'checkout.session',
+    payment_status: 'paid',
+    amount_total: 799,
+    currency: 'eur',
+    client_reference_id: 'acc-7',
+    metadata: { product: 'testimone', account_id: 'acc-7', plan_id: 'coins_500' },
+  };
+
+  const payload = JSON.stringify({ id: 'evt_dup_1', type: 'checkout.session.completed', data: { object: session } });
+  const sig = await signStripePayload(payload, secret, nowSec);
+  const r1 = await handleStripeWebhook(
+    new Request('https://api.test/api/stripe/webhook', { method: 'POST', headers: { 'stripe-signature': sig }, body: payload }),
+    { DB: db, STRIPE_WEBHOOK_SECRET: secret },
+    { nowMs },
+  );
+  assert.equal(r1.ok, true);
+  assert.equal(db.entitlements.get('acc-7').credits, 500);
+
+  const env = { DB: db, STRIPE_SECRET_KEY: 'sk_test_fake_key' };
+  const fakeFetch = async (url) => new Response(
+    JSON.stringify(String(url).includes('/v1/subscriptions') ? { data: [] } : { object: 'list', data: [session] }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  );
+  const r2 = await reconcileStripe(env, { nowMs, fetchImpl: fakeFetch });
+  assert.equal(r2.fulfilled, 0);
+  assert.equal(db.entitlements.get('acc-7').credits, 500);
+});

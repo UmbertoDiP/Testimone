@@ -971,3 +971,42 @@ migrazione `0010_device_read_only.sql` (additiva, default 0) e applicata al D1 r
 
 Restava un passo umano: il telefono non ha mai registrato un dispositivo (`sync_devices` vuota), quindi
 l'accesso Google va fatto una volta dall'app (password e consenso non sono delegabili).
+
+## 2026-12-12 — vendita pronta anche senza webhook, negozio onesto, release 0.18.9
+
+Tre difetti veri chiusi, tutti misurati e non dichiarati:
+
+1. **Pagamento consegnabile senza webhook.** Prima l'unica strada era `/api/stripe/webhook`: se l'endpoint
+   non si poteva creare (account con 16 endpoint live, limite massimo), chi pagava restava senza diritto.
+   Ora la consegna ha tre porte e una sola verita':
+   - webhook firmato (quando c'e' `STRIPE_WEBHOOK_SECRET`);
+   - `POST /api/stripe/verify`: l'app torna dal browser e il server chiede a Stripe se la sessione e'
+     pagata e se appartiene a chi la chiede (`client_reference_id` = `sub` dell'account);
+   - riconciliazione `*/5 * * * *` su sessioni pagate delle ultime 72 ore e abbonamenti
+     (active/trialing -> attivo con `current_period_end`; past_due/unpaid -> `past_due`; canceled -> `inactive`).
+   Idempotenza unica: marcatore `session:<checkout_session_id>` in `stripe_events`, condiviso dalle tre
+   strade, quindi webhook + cron sullo stesso acquisto **non** accreditano due volte (test dedicato).
+   Il checkout ora scrive i metadata anche sull'abbonamento (`subscription_data[metadata]`), altrimenti un
+   rinnovo senza webhook non saprebbe a chi appartiene.
+
+2. **Il negozio dice la verita'.** `/api/my/entitlements` restituisce `checkout: { enabled, mode }`.
+   Senza chiave Stripe l'app mostra i piani ma **disabilita** il bottone e scrive "Acquisti in apertura:
+   il pagamento non e' ancora attivo, quindi nessun bottone puo' prendere soldi". Nessun bottone che
+   fallisce, nessuna promessa non consegnata.
+
+3. **Blocco live duplicato rimosso lato app.** `PremiumClient` rifiutava ogni checkout non test
+   (`live_checkout_blocked`): il pagamento vero sarebbe stato impossibile anche con tutto configurato.
+   Il gate resta dove conta, sul server (`STRIPE_LIVE_PIN`). In cambio l'app chiede conferma esplicita
+   con importo prima di aprire il browser.
+
+Verifiche di questo giro:
+- worker: **110/110** test verdi (5 nuovi: riconciliazione, rinnovo/disdetta, verifica al ritorno,
+  fail-closed senza chiave, nessuna doppia consegna webhook+cron)
+- `GET /api/my/entitlements` live: `tier premium`, `unlimited true`, 100.000 monete, `checkout {enabled:false}`
+- deploy worker `acb1655a` con due cron: `*/5 * * * *` (riconciliazione) e `0 3 * * *` (retention)
+- design gate: **99/100 PRONTA** (landing 100, pannello 98, privacy 100); restano due difetti minori
+  dichiarati (colori di testo del pannello, card uniformi del calendario) che non cambiano la sostanza
+- APK release 0.18.9 (versionCode 1809), firma `480ee1b1...a1bd6`
+
+Resta **una sola cosa umana**: incollare `STRIPE_SECRET_KEY`. Con quella il negozio si apre da solo
+(`checkout.enabled` diventa true) e le tre strade di consegna sono gia' attive.

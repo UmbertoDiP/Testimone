@@ -17,6 +17,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -122,7 +126,8 @@ fun PremiumSheetContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Premium e Monete (Stripe Test Mode)", style = MaterialTheme.typography.titleLarge)
+        var pending by remember { mutableStateOf<CatalogItem?>(null) }
+        Text("Premium e Monete", style = MaterialTheme.typography.titleLarge)
 
         Card(
             modifier = Modifier
@@ -202,16 +207,56 @@ fun PremiumSheetContent(
                     }
                     Spacer(Modifier.height(8.dp))
                     Button(
-                        onClick = { onSelectPlan(item) },
+                        onClick = { pending = item },
+                        enabled = state.checkoutEnabled,
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag("premium_buy_${item.id}"),
                     ) {
-                        Text("Checkout Test")
+                        Text("Acquista")
                     }
                 }
             }
+        }
+
+        if (!state.checkoutEnabled) {
+            Text(
+                "Acquisti in apertura: il pagamento non e' ancora attivo, quindi nessun bottone puo' prendere soldi. "
+                    + "La prova gratuita di 7 giorni non richiede pagamento.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("premium_checkout_closed"),
+            )
+        }
+
+        val chosen = pending
+        if (chosen != null) {
+            AlertDialog(
+                onDismissRequest = { pending = null },
+                title = { Text(chosen.label) },
+                text = {
+                    Text(
+                        "Stai per aprire il pagamento reale di "
+                            + String.format("%.2f EUR", chosen.priceEur)
+                            + ". Paghi su Stripe e il diritto si attiva da solo quando il pagamento risulta incassato.",
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            pending = null
+                            onSelectPlan(chosen)
+                        },
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        Text("Continua")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pending = null }) { Text("Annulla") }
+                },
+            )
         }
     }
 }
