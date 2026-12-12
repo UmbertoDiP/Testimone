@@ -9,7 +9,6 @@
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application>
@@ -17,7 +16,7 @@
         <service
             android:name="com.genoma.shiftrecorder.service.shift.ShiftForegroundService"
             android:exported="false"
-            android:foregroundServiceType="microphone|dataSync|specialUse">
+            android:foregroundServiceType="microphone|specialUse">
 
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"

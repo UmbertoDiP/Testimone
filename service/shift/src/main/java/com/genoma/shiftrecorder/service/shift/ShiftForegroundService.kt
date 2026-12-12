@@ -7,8 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -348,16 +346,8 @@ class ShiftForegroundService : Service() {
     private fun ambientWanted(): Boolean =
         getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AMBIENT, false)
 
-    private fun foregroundType(includeMicrophone: Boolean): Int {
-        var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-        if (includeMicrophone) {
-            type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-        }
-        return type
-    }
+    private fun foregroundType(includeMicrophone: Boolean): Int =
+        ForegroundTypePolicy.types(includeMicrophone)
 
     private fun postNotification(text: String) {
         runCatching {

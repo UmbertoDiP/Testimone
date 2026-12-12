@@ -1010,3 +1010,36 @@ Verifiche di questo giro:
 
 Resta **una sola cosa umana**: incollare `STRIPE_SECRET_KEY`. Con quella il negozio si apre da solo
 (`checkout.enabled` diventa true) e le tre strade di consegna sono gia' attive.
+
+## 2026-12-12 — crash reale trovato sul telefono: dataSync ucciso da Android 15 dopo 6 ore
+
+Installando la 0.18.9 ho letto il crash buffer del telefono e c'era una morte vera delle 00:08:
+
+```
+FATAL EXCEPTION: main
+Process: com.genoma.shiftrecorder
+android.app.RemoteServiceException$ForegroundServiceDidNotStopInTimeException:
+  A foreground service of type dataSync did not stop within its timeout:
+  ComponentInfo{.../com.genoma.shiftrecorder.service.shift.ShiftForegroundService}
+```
+
+Causa misurata: il servizio dichiarava `types = DATA_SYNC | MICROPHONE | SPECIAL_USE` (0x40000081).
+Android 15 impone un tetto di **6 ore cumulative ogni 24** al tipo `dataSync`: allo scadere il sistema
+ferma il servizio e chiude l'app **anche con la registrazione in corso**. Su un turno lungo non era un
+avviso, era la fine della cattura.
+
+Correzione:
+- `ForegroundTypePolicy.types(includeMicrophone, sdkInt)`: solo `MICROPHONE` quando serve, piu'
+  `SPECIAL_USE` da Android 14. **Mai `DATA_SYNC`** (il servizio non fa sync di rete: quello sta in
+  WorkManager, dove il tetto non esiste).
+- manifest del servizio: `foregroundServiceType="microphone|specialUse"`, via il permesso
+  `FOREGROUND_SERVICE_DATA_SYNC`.
+- test `ForegroundTypePolicyTest` (3 casi, SDK 31..35): il bit `DATA_SYNC` non compare mai.
+
+Verificato sull'artefatto pubblicato, non a occhio: `aapt2 dump xmltree` del APK mostra
+`foregroundServiceType=0x40000080` (microfono + specialUse, senza il bit 0x1) e i permessi
+`FOREGROUND_SERVICE`, `..._MICROPHONE`, `..._SPECIAL_USE` (niente `..._DATA_SYNC`).
+
+Rilasci: **v0.18.9** (negozio onesto, consegna senza webhook) e **v0.18.10** (questo fix) con APK
+firmato `480ee1b1...a1bd6` e `SHA256SUMS.txt`; 0.18.10 installata in place sul telefono
+(`versionCode 1810`, `lastUpdateTime 11:58:26`).
