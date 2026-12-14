@@ -126,6 +126,9 @@
     <string name="export_empty">Vælg mindst én post.</string>
     <string name="export_cancel">Annuller</string>
     <string name="share_chooser">Send til…</string>
+    <string name="share_audio">Del fil</string>
+    <string name="share_failed">Ingen app kan modtage filen</string>
+    <string name="share_unavailable">Deling er ikke tilgængelig</string>
     <string name="selection_count">%1$d valgt</string>
     <string name="selection_all">Alle</string>
     <string name="selection_clear">Fjern valg</string>

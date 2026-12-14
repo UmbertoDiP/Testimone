@@ -126,6 +126,9 @@
     <string name="export_empty">Selectează cel puțin o intrare.</string>
     <string name="export_cancel">Anulează</string>
     <string name="share_chooser">Trimite către…</string>
+    <string name="share_audio">Distribuie fișierul</string>
+    <string name="share_failed">Nicio aplicație nu poate primi fișierul</string>
+    <string name="share_unavailable">Distribuirea nu este disponibilă</string>
     <string name="selection_count">%1$d selectate</string>
     <string name="selection_all">Toate</string>
     <string name="selection_clear">Deselectează</string>

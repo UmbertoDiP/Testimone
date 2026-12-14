@@ -126,6 +126,9 @@
     <string name="export_empty">Valitse vähintään yksi merkintä.</string>
     <string name="export_cancel">Peruuta</string>
     <string name="share_chooser">Lähetä…</string>
+    <string name="share_audio">Jaa tiedosto</string>
+    <string name="share_failed">Mikään sovellus ei voi vastaanottaa tiedostoa</string>
+    <string name="share_unavailable">Jakaminen ei ole käytettävissä</string>
     <string name="selection_count">%1$d valittu</string>
     <string name="selection_all">Kaikki</string>
     <string name="selection_clear">Poista valinnat</string>

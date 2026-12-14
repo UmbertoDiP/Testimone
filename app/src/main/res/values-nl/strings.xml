@@ -126,6 +126,9 @@
     <string name="export_empty">Selecteer minstens één vermelding.</string>
     <string name="export_cancel">Annuleren</string>
     <string name="share_chooser">Versturen naar…</string>
+    <string name="share_audio">Bestand delen</string>
+    <string name="share_failed">Geen app kan het bestand ontvangen</string>
+    <string name="share_unavailable">Delen niet beschikbaar</string>
     <string name="selection_count">%1$d geselecteerd</string>
     <string name="selection_all">Alle</string>
     <string name="selection_clear">Selectie wissen</string>

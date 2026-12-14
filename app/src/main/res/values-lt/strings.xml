@@ -126,6 +126,9 @@
     <string name="export_empty">Pasirink bent vieną įrašą.</string>
     <string name="export_cancel">Atšaukti</string>
     <string name="share_chooser">Siųsti į…</string>
+    <string name="share_audio">Bendrinti failą</string>
+    <string name="share_failed">Jokia programėlė negali priimti failo</string>
+    <string name="share_unavailable">Bendrinimas nepasiekiamas</string>
     <string name="selection_count">Pasirinkta: %1$d</string>
     <string name="selection_all">Visi</string>
     <string name="selection_clear">Atšaukti pasirinkimą</string>

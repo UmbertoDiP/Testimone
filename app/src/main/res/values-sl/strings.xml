@@ -126,6 +126,9 @@
     <string name="export_empty">Izberi vsaj en vnos.</string>
     <string name="export_cancel">Prekliči</string>
     <string name="share_chooser">Pošlji v…</string>
+    <string name="share_audio">Deli datoteko</string>
+    <string name="share_failed">Nobena aplikacija ne more prejeti datoteke</string>
+    <string name="share_unavailable">Deljenje ni na voljo</string>
     <string name="selection_count">%1$d izbranih</string>
     <string name="selection_all">Vse</string>
     <string name="selection_clear">Odznači</string>

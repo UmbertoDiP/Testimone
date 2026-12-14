@@ -126,6 +126,9 @@
     <string name="export_empty">בחר לפחות רשומה אחת.</string>
     <string name="export_cancel">ביטול</string>
     <string name="share_chooser">שלח אל…</string>
+    <string name="share_audio">שיתוף קובץ</string>
+    <string name="share_failed">אין אפליקציה שיכולה לקבל את הקובץ</string>
+    <string name="share_unavailable">השיתוף אינו זמין</string>
     <string name="selection_count">נבחרו %1$d</string>
     <string name="selection_all">הכול</string>
     <string name="selection_clear">בטל בחירה</string>

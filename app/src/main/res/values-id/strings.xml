@@ -126,6 +126,9 @@
     <string name="export_empty">Pilih setidaknya satu entri.</string>
     <string name="export_cancel">Batal</string>
     <string name="share_chooser">Kirim ke…</string>
+    <string name="share_audio">Bagikan berkas</string>
+    <string name="share_failed">Tidak ada aplikasi yang dapat menerima berkas</string>
+    <string name="share_unavailable">Berbagi tidak tersedia</string>
     <string name="selection_count">%1$d terpilih</string>
     <string name="selection_all">Semua</string>
     <string name="selection_clear">Batalkan pilihan</string>

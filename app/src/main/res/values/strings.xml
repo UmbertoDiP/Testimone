@@ -165,6 +165,9 @@
     <string name="export_empty">Seleziona almeno una voce.</string>
     <string name="export_cancel">Annulla</string>
     <string name="share_chooser">Invia a…</string>
+    <string name="share_audio">Condividi file</string>
+    <string name="share_failed">Nessuna app disponibile per la condivisione</string>
+    <string name="share_unavailable">Condivisione non disponibile</string>
 
     <!-- Selezione e ricerca -->
     <string name="selection_count">%1$d selezionate</string>

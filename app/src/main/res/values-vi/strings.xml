@@ -126,6 +126,9 @@
     <string name="export_empty">Chọn ít nhất một mục.</string>
     <string name="export_cancel">Hủy</string>
     <string name="share_chooser">Gửi đến…</string>
+    <string name="share_audio">Chia sẻ tệp</string>
+    <string name="share_failed">Không có ứng dụng nào nhận được tệp</string>
+    <string name="share_unavailable">Chia sẻ không khả dụng</string>
     <string name="selection_count">Đã chọn %1$d</string>
     <string name="selection_all">Tất cả</string>
     <string name="selection_clear">Bỏ chọn</string>

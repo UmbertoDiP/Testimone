@@ -126,6 +126,9 @@
     <string name="export_empty">Выберите хотя бы одну запись.</string>
     <string name="export_cancel">Отмена</string>
     <string name="share_chooser">Отправить в…</string>
+    <string name="share_audio">Поделиться файлом</string>
+    <string name="share_failed">Ни одно приложение не примет файл</string>
+    <string name="share_unavailable">Отправка недоступна</string>
     <string name="selection_count">%1$d выбрано</string>
     <string name="selection_all">Все</string>
     <string name="selection_clear">Снять выбор</string>

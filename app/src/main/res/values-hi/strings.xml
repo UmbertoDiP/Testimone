@@ -126,6 +126,9 @@
     <string name="export_empty">कम से कम एक प्रविष्टि चुनें।</string>
     <string name="export_cancel">रद्द करें</string>
     <string name="share_chooser">भेजें…</string>
+    <string name="share_audio">फ़ाइल साझा करें</string>
+    <string name="share_failed">कोई ऐप फ़ाइल नहीं ले सकता</string>
+    <string name="share_unavailable">साझा करना उपलब्ध नहीं है</string>
     <string name="selection_count">%1$d चयनित</string>
     <string name="selection_all">सभी</string>
     <string name="selection_clear">चयन हटाएँ</string>

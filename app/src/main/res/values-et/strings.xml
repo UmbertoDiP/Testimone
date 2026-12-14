@@ -126,6 +126,9 @@
     <string name="export_empty">Vali vähemalt üks salvestis.</string>
     <string name="export_cancel">Tühista</string>
     <string name="share_chooser">Saada…</string>
+    <string name="share_audio">Jaga faili</string>
+    <string name="share_failed">Ükski rakendus ei saa faili vastu võtta</string>
+    <string name="share_unavailable">Jagamine pole saadaval</string>
     <string name="selection_count">Valitud: %1$d</string>
     <string name="selection_all">Kõik</string>
     <string name="selection_clear">Tühista valik</string>

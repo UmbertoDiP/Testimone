@@ -126,6 +126,9 @@
     <string name="export_empty">기록을 하나 이상 선택하세요.</string>
     <string name="export_cancel">취소</string>
     <string name="share_chooser">보낼 곳…</string>
+    <string name="share_audio">파일 공유</string>
+    <string name="share_failed">파일을 받을 수 있는 앱이 없습니다</string>
+    <string name="share_unavailable">공유할 수 없습니다</string>
     <string name="selection_count">%1$d개 선택됨</string>
     <string name="selection_all">전체</string>
     <string name="selection_clear">선택 해제</string>

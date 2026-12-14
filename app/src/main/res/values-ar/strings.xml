@@ -126,6 +126,9 @@
     <string name="export_empty">حدّد مدخلًا واحدًا على الأقل.</string>
     <string name="export_cancel">إلغاء</string>
     <string name="share_chooser">أرسل إلى…</string>
+    <string name="share_audio">مشاركة ملف</string>
+    <string name="share_failed">لا يوجد تطبيق لاستقبال الملف</string>
+    <string name="share_unavailable">المشاركة غير متاحة</string>
     <string name="selection_count">تم تحديد %1$d</string>
     <string name="selection_all">الكل</string>
     <string name="selection_clear">إلغاء التحديد</string>

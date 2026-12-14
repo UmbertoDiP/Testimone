@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -54,6 +55,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,6 +96,7 @@ import com.genoma.shiftrecorder.data.vault.RecordingEntity
 import com.genoma.shiftrecorder.data.vault.crypto.SecureFileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -480,6 +483,7 @@ fun MediaPlayerSheet(
     val file = remember(request.filePath) { File(request.filePath) }
     val exists = remember(request.filePath) { file.exists() && file.canRead() }
     var fullScreen by remember { mutableStateOf(false) }
+    val shareScope = rememberCoroutineScope()
 
     if (fullScreen && request.mediaKind == OriginalMediaResolver.KIND_VIDEO && exists) {
         Dialog(
@@ -560,6 +564,37 @@ fun MediaPlayerSheet(
                     Icon(
                         Icons.Rounded.Download,
                         contentDescription = stringResource(R.string.save_to_downloads),
+                    )
+                }
+                // Condivisione: la copia in chiaro vive in cache, il vault resta cifrato.
+                IconButton(
+                    onClick = {
+                        shareScope.launch {
+                            val shownName = DeviceExport.downloadName(request.subtitle ?: file.name, file.name)
+                            val prepared = withContext(Dispatchers.IO) {
+                                SharePrep.prepare(context, file, shownName)
+                            }
+                            val shared = prepared != null && ShareGateway.shareAudio(
+                                context = context,
+                                audio = prepared,
+                                title = request.title,
+                                mime = SharePrep.mimeOrDefault(request.mimeType),
+                            )
+                            val failure = when {
+                                prepared == null -> R.string.share_unavailable
+                                !shared -> R.string.share_failed
+                                else -> null
+                            }
+                            failure?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                        }
+                    },
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("media_share"),
+                ) {
+                    Icon(
+                        Icons.Rounded.Share,
+                        contentDescription = stringResource(R.string.share_audio),
                     )
                 }
                 IconButton(

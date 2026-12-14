@@ -126,6 +126,9 @@
     <string name="export_empty">Jelölj ki legalább egy bejegyzést.</string>
     <string name="export_cancel">Mégse</string>
     <string name="share_chooser">Küldés…</string>
+    <string name="share_audio">Fájl megosztása</string>
+    <string name="share_failed">Egyetlen alkalmazás sem fogadja a fájlt</string>
+    <string name="share_unavailable">A megosztás nem elérhető</string>
     <string name="selection_count">%1$d kijelölve</string>
     <string name="selection_all">Mind</string>
     <string name="selection_clear">Kijelölés törlése</string>

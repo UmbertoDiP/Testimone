@@ -126,6 +126,9 @@
     <string name="export_empty">Odaberi barem jedan unos.</string>
     <string name="export_cancel">Odustani</string>
     <string name="share_chooser">Pošalji u…</string>
+    <string name="share_audio">Podijeli datoteku</string>
+    <string name="share_failed">Nijedna aplikacija ne može primiti datoteku</string>
+    <string name="share_unavailable">Dijeljenje nije dostupno</string>
     <string name="selection_count">%1$d odabranih</string>
     <string name="selection_all">Sve</string>
     <string name="selection_clear">Odznači</string>

@@ -126,6 +126,9 @@
     <string name="export_empty">Markera minst en post.</string>
     <string name="export_cancel">Avbryt</string>
     <string name="share_chooser">Skicka till…</string>
+    <string name="share_audio">Dela fil</string>
+    <string name="share_failed">Ingen app kan ta emot filen</string>
+    <string name="share_unavailable">Delning är inte tillgänglig</string>
     <string name="selection_count">%1$d markerade</string>
     <string name="selection_all">Alla</string>
     <string name="selection_clear">Avmarkera</string>

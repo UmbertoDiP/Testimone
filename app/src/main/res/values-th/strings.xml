@@ -126,6 +126,9 @@
     <string name="export_empty">เลือกอย่างน้อยหนึ่งรายการ</string>
     <string name="export_cancel">ยกเลิก</string>
     <string name="share_chooser">ส่งไปที่…</string>
+    <string name="share_audio">แชร์ไฟล์</string>
+    <string name="share_failed">ไม่มีแอปที่รับไฟล์ได้</string>
+    <string name="share_unavailable">การแชร์ไม่พร้อมใช้งาน</string>
     <string name="selection_count">เลือกแล้ว %1$d รายการ</string>
     <string name="selection_all">ทั้งหมด</string>
     <string name="selection_clear">ยกเลิกการเลือก</string>

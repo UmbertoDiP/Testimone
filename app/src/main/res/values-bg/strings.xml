@@ -126,6 +126,9 @@
     <string name="export_empty">Избери поне един запис.</string>
     <string name="export_cancel">Отказ</string>
     <string name="share_chooser">Изпрати до…</string>
+    <string name="share_audio">Споделяне на файл</string>
+    <string name="share_failed">Няма приложение, което да получи файла</string>
+    <string name="share_unavailable">Споделянето не е налично</string>
     <string name="selection_count">%1$d избрани</string>
     <string name="selection_all">Всички</string>
     <string name="selection_clear">Отмени избора</string>

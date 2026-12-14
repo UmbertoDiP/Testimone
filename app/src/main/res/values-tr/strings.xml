@@ -126,6 +126,9 @@
     <string name="export_empty">En az bir kayıt seç.</string>
     <string name="export_cancel">İptal</string>
     <string name="share_chooser">Şuna gönder…</string>
+    <string name="share_audio">Dosyayı paylaş</string>
+    <string name="share_failed">Dosyayı alabilecek uygulama yok</string>
+    <string name="share_unavailable">Paylaşım kullanılamıyor</string>
     <string name="selection_count">%1$d seçildi</string>
     <string name="selection_all">Tümü</string>
     <string name="selection_clear">Seçimi kaldır</string>

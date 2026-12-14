@@ -126,6 +126,9 @@
     <string name="export_empty">Wybierz co najmniej jeden wpis.</string>
     <string name="export_cancel">Anuluj</string>
     <string name="share_chooser">Wyślij do…</string>
+    <string name="share_audio">Udostępnij plik</string>
+    <string name="share_failed">Żadna aplikacja nie może odebrać pliku</string>
+    <string name="share_unavailable">Udostępnianie niedostępne</string>
     <string name="selection_count">%1$d zaznaczonych</string>
     <string name="selection_all">Wszystkie</string>
     <string name="selection_clear">Odznacz</string>

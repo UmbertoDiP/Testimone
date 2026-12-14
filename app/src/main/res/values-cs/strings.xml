@@ -126,6 +126,9 @@
     <string name="export_empty">Vyberte alespoň jeden záznam.</string>
     <string name="export_cancel">Zrušit</string>
     <string name="share_chooser">Odeslat do…</string>
+    <string name="share_audio">Sdílet soubor</string>
+    <string name="share_failed">Žádná aplikace nemůže soubor přijmout</string>
+    <string name="share_unavailable">Sdílení není k dispozici</string>
     <string name="selection_count">%1$d vybraných</string>
     <string name="selection_all">Vše</string>
     <string name="selection_clear">Zrušit výběr</string>

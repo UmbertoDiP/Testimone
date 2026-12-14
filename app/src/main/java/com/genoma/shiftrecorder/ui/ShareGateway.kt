@@ -25,8 +25,8 @@ object ShareGateway {
     fun shareArchive(context: Context, archive: File, title: String): Boolean =
         shareFiles(context, listOf(archive), ZIP_MIME, title)
 
-    fun shareAudio(context: Context, audio: File, title: String): Boolean =
-        if (audio.exists()) shareFiles(context, listOf(audio), AUDIO_MIME, title) else false
+    fun shareAudio(context: Context, audio: File, title: String, mime: String = AUDIO_MIME): Boolean =
+        if (audio.exists()) shareFiles(context, listOf(audio), mime, title) else false
 
     fun shareFiles(context: Context, files: List<File>, mime: String, title: String): Boolean {
         val existing = files.filter { it.exists() && it.isFile }

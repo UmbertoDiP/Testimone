@@ -126,6 +126,9 @@
     <string name="export_empty">Виберіть хоча б один запис.</string>
     <string name="export_cancel">Скасувати</string>
     <string name="share_chooser">Надіслати до…</string>
+    <string name="share_audio">Поділитися файлом</string>
+    <string name="share_failed">Жоден застосунок не прийме файл</string>
+    <string name="share_unavailable">Надсилання недоступне</string>
     <string name="selection_count">%1$d вибраних</string>
     <string name="selection_all">Усі</string>
     <string name="selection_clear">Зняти вибір</string>

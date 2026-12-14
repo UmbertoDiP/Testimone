@@ -126,6 +126,9 @@
     <string name="export_empty">Διάλεξε τουλάχιστον μία καταχώριση.</string>
     <string name="export_cancel">Ακύρωση</string>
     <string name="share_chooser">Αποστολή σε…</string>
+    <string name="share_audio">Κοινή χρήση αρχείου</string>
+    <string name="share_failed">Καμία εφαρμογή δεν μπορεί να λάβει το αρχείο</string>
+    <string name="share_unavailable">Η κοινή χρήση δεν είναι διαθέσιμη</string>
     <string name="selection_count">%1$d επιλεγμένες</string>
     <string name="selection_all">Όλες</string>
     <string name="selection_clear">Αποεπιλογή</string>

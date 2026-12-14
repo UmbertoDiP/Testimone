@@ -126,6 +126,9 @@
     <string name="export_empty">Atlasīt vismaz vienu ierakstu.</string>
     <string name="export_cancel">Atcelt</string>
     <string name="share_chooser">Sūtīt uz…</string>
+    <string name="share_audio">Kopīgot failu</string>
+    <string name="share_failed">Neviena lietotne nevar saņemt failu</string>
+    <string name="share_unavailable">Kopīgošana nav pieejama</string>
     <string name="selection_count">Atlasīti: %1$d</string>
     <string name="selection_all">Visi</string>
     <string name="selection_clear">Noņemt atlasi</string>

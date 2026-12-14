@@ -126,6 +126,9 @@
     <string name="export_empty">Selecciona al menos una entrada.</string>
     <string name="export_cancel">Cancelar</string>
     <string name="share_chooser">Enviar a…</string>
+    <string name="share_audio">Compartir archivo</string>
+    <string name="share_failed">Ninguna app puede recibir el archivo</string>
+    <string name="share_unavailable">Compartir no disponible</string>
     <string name="selection_count">%1$d seleccionadas</string>
     <string name="selection_all">Todas</string>
     <string name="selection_clear">Deseleccionar</string>
