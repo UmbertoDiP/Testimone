@@ -1078,3 +1078,22 @@ Rilascio di questo giro: **v0.18.11** pubblicata dalla CI (tutti i passi verdi, 
 APK ufficiale `sha256 8e2b7c1d...28d6bb`, `versionCode 1811`, firma `480ee1b1...a1bd6`, **installata in
 place** sul telefono dal file della release (`lastUpdateTime 17:39:29`) e avviata senza errori.
 Landing pubblicata con la copy corretta (`vivavoce` presente, vecchia promessa su Shizuku assente).
+
+## 2026-12-14 — condivisione e trascrizione on-device (0.18.13, draft)
+
+- **Condividi**: `SharePrep` (decifra in `cacheDir/share`, pulizia 24 h) + pulsante nel player
+  accanto a Download; share sheet di sistema con `ClipData` e permesso di lettura. Commit `f16f8ea`.
+- **Trascrizione**: nuovo modulo `:engine:transcription` con `MlKitTranscriber` (Basic, primario),
+  `VoskTranscriber` (riserva, modello `vosk-model-small-it-0.22`, 49.665.141 byte, sha256
+  `9ec65e75861d1c6c2e457cccd932705340dcdf233f5b239f00733b4de0bf3267`), `TranscriptionPolicy`,
+  `TranscriptQuality` (durata >= 3 s, picco > 8, >= 3 parole, confidenza >= 0,55, fail-closed),
+  `TranscriptionWorker` + `VoskModelWorker` (UNMETERED, single-flight), Room 14 -> 15 additiva.
+  Commit `a321892`.
+- **Misure ASR** (10-misc-experiments/asr-poc): Vosk small-it 2,13% / 4,26% / 4,92% di errore
+  (pulito / banda telefonica / dialogo); whisper base 19,15-34,43% e tronca a 30 s. Per questo
+  whisper non e' stato integrato.
+- **APK 0.18.13**: 79.320.882 byte (`sha256 88b4f16b...8c5798`), ABI arm64-v8a + x86_64
+  (le altre ABI di `libvosk.so` escluse: -20 MB). Firma release `480ee1b1...a1bd6`.
+- **Release draft** creata su GitHub (non pubblicata): serve la prova sul telefono di ML Kit in
+  italiano, caricamento della `.so` Vosk, download del modello 49,7 MB, migrazione 14 -> 15 e
+  WorkManager. Poi si pubblica.
