@@ -28,8 +28,7 @@ object ShareGateway {
     fun shareAudio(context: Context, audio: File, title: String, mime: String = AUDIO_MIME): Boolean =
         if (audio.exists()) shareFiles(context, listOf(audio), mime, title) else false
 
-    fun shareFiles(context: Context, files: List<File>, mime: String, title: String): Boolean {
-        val existing = files.filter { it.exists() && it.isFile }
+    fun shareFiles(context: Context, files: List<File>, mime: String, title: String): Boolean {        val existing = files.filter { it.exists() && it.isFile }
         if (existing.isEmpty()) return false
 
         val uris = existing.map { uriFor(context, it) }
@@ -50,6 +49,26 @@ object ShareGateway {
             if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         if (send.resolveActivity(resolver) == null) return false
+        context.startActivity(chooser)
+        return true
+    }
+
+    /**
+     * Consegna il testo di una trascrizione alla share sheet. Text/plain, nessun file
+     * temporaneo: il verbale esce solo quando l'utente sceglie l'app.
+     */
+    fun shareText(context: Context, text: String, title: String): Boolean {
+        val clean = text.trim()
+        if (clean.isEmpty()) return false
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = TEXT_MIME
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_TEXT, clean)
+        }
+        if (send.resolveActivity(context.packageManager) == null) return false
+        val chooser = Intent.createChooser(send, title).apply {
+            if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         context.startActivity(chooser)
         return true
     }

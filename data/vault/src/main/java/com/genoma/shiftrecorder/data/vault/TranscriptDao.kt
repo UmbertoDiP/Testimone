@@ -1,0 +1,60 @@
+package com.genoma.shiftrecorder.data.vault
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Accesso alle trascrizioni. Una riga per registrazione (indice unico): chi riscrive
+ * aggiorna la stessa riga, cosi' la UI non vede mai due trascrizioni dello stesso audio.
+ */
+@Dao
+interface TranscriptDao {
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: TranscriptEntity): Long
+
+    @Query(
+        "UPDATE transcripts SET text = :text, engine = :engine, modelVersion = :modelVersion, " +
+            "meanConfidence = :meanConfidence, durationMs = :durationMs, status = :status, " +
+            "reason = :reason, createdAtEpochMs = :createdAtEpochMs WHERE id = :id",
+    )
+    suspend fun update(
+        id: Long,
+        text: String,
+        engine: String,
+        modelVersion: String,
+        meanConfidence: Double,
+        durationMs: Long,
+        status: String,
+        reason: String,
+        createdAtEpochMs: Long,
+    ): Int
+
+    @Query("SELECT * FROM transcripts WHERE recordingId = :recordingId ORDER BY createdAtEpochMs DESC LIMIT 1")
+    suspend fun byRecording(recordingId: Long): TranscriptEntity?
+
+    @Query("SELECT * FROM transcripts WHERE recordingId = :recordingId ORDER BY createdAtEpochMs DESC LIMIT 1")
+    fun observeByRecording(recordingId: Long): Flow<TranscriptEntity?>
+
+    @Query("SELECT * FROM transcripts ORDER BY createdAtEpochMs DESC LIMIT :limit")
+    suspend fun latest(limit: Int): List<TranscriptEntity>
+
+    /** Solo le trascrizioni pubblicabili: la lista mostra l'icona quando il testo esiste. */
+    @Query("SELECT recordingId FROM transcripts WHERE status = 'OK'")
+    fun observeReadyRecordingIds(): Flow<List<Long>>
+
+    @Query("DELETE FROM transcripts WHERE recordingId = :recordingId")
+    suspend fun deleteByRecording(recordingId: Long): Int
+
+    @Query("DELETE FROM transcripts")
+    suspend fun deleteAll(): Int
+
+    @Query("SELECT COUNT(*) FROM transcripts")
+    suspend fun count(): Int
+
+    @Query("SELECT COUNT(*) FROM transcripts WHERE status = :status")
+    suspend fun countByStatus(status: String): Int
+}

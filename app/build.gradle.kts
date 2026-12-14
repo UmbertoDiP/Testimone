@@ -113,11 +113,22 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        // Telefono reale arm64 e emulatore x86_64: le altre ABI di libvosk pesano 28 MB e non servono.
+        jniLibs {
+            excludes += listOf(
+                "lib/armeabi/**",
+                "lib/armeabi-v7a/**",
+                "lib/mips/**",
+                "lib/mips64/**",
+                "lib/x86/**",
+            )
+        }
     }
 }
 
 dependencies {
     implementation(project(":engine:audio"))
+    implementation(project(":engine:transcription"))
     implementation(project(":service:shift"))
     implementation(project(":data:vault"))
     // Il manifest dell'app dichiara ShizukuProvider: la dipendenza va anche qui, non solo

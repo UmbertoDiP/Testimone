@@ -68,6 +68,9 @@ interface RecordingDao {
     @Query("SELECT COALESCE(SUM(fileSizeBytes), 0) FROM recordings")
     suspend fun totalBytes(): Long
 
+    @Query("SELECT * FROM recordings WHERE id = :id")
+    suspend fun byId(id: Long): RecordingEntity?
+
     @Query("DELETE FROM recordings WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

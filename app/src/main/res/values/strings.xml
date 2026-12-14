@@ -524,4 +524,30 @@
     <string name="report_status_note_added">Nota testuale aggiunta alla timeline.</string>
     <string name="report_error_note_save">Errore salvataggio nota: %1$s</string>
     <string name="nav_calendar">Calendario</string>
+
+    <!-- Trascrizione on-device: il testo non esce dal telefono. -->
+    <string name="transcribe_action">Trascrivi</string>
+    <string name="transcribe_running">Trascrizione in corso…</string>
+    <string name="transcribe_title">Trascrizione</string>
+    <string name="transcribe_copy">Copia</string>
+    <string name="transcribe_copy_done">Trascrizione copiata</string>
+    <string name="transcribe_share">Condividi come testo</string>
+    <string name="transcribe_engine">Motore: %1$s</string>
+    <string name="transcribe_confidence">Confidenza: %1$s</string>
+    <string name="transcribe_unavailable">Trascrizione non disponibile: %1$s</string>
+    <string name="transcribe_reason_short_audio">audio troppo corto</string>
+    <string name="transcribe_reason_silent">audio muto</string>
+    <string name="transcribe_reason_thin_text">testo insufficiente</string>
+    <string name="transcribe_reason_low_confidence">confidenza bassa</string>
+    <string name="transcribe_reason_engine">motore non disponibile</string>
+    <string name="transcribe_reason_empty">nessuna voce riconosciuta</string>
+    <string name="transcribe_model_preparing">Modello in preparazione: %1$d%%</string>
+    <string name="transcribe_retry">Riprova</string>
+    <string name="transcribe_model_channel">Trascrizione</string>
+    <string name="transcribe_model_downloading">Scaricamento del modello: %1$d%%</string>
+    <string name="transcribe_model_ready">Modello pronto: la trascrizione parte da sola</string>
+    <string name="transcribe_model_failed">Download del modello non riuscito</string>
+    <string name="settings_transcribe_auto">Trascrivi automaticamente le chiamate</string>
+    <string name="settings_transcribe_auto_hint">La trascrizione avviene sul telefono: l\'audio non esce dal dispositivo.</string>
+    <string name="vault_has_transcript">Trascrizione disponibile</string>
 </resources>

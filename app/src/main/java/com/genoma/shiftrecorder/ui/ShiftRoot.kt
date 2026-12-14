@@ -470,6 +470,7 @@ private fun ShiftRootContent(
                     }
                 }
                 item { EngineCard(state, viewModel) }
+                item { TranscriptionSettingsCard() }
                 item {
                     TargetsCard(
                         count = targets.size,

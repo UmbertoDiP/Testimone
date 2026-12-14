@@ -225,6 +225,9 @@ class VaultRepository(
         // il push. Se l'utente non ha attivato il cloud, l'outbox resta fermo e nessuno contatta
         // nessun server.
         enqueueRecordingSync(entity)
+        // La trascrizione non blocca il salvataggio: il worker decide se e come, e il vault
+        // resta la prova anche se il motore on-device non e' pronto.
+        if (id > 0L) TranscriptionTrigger.requestTranscribe(appContext, id, durationMs)
         id
     }
 

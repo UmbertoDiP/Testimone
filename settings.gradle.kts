@@ -19,6 +19,7 @@ rootProject.name = "ShiftRecorder"
 
 include(":app")
 include(":engine:audio")
+include(":engine:transcription")
 include(":service:shift")
 include(":data:vault")
 include(":bridge-api")

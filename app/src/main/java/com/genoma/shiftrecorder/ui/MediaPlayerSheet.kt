@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -94,6 +95,7 @@ import com.genoma.shiftrecorder.data.vault.MediaKinds
 import com.genoma.shiftrecorder.data.vault.MessageEntity
 import com.genoma.shiftrecorder.data.vault.RecordingEntity
 import com.genoma.shiftrecorder.data.vault.crypto.SecureFileStore
+import com.genoma.shiftrecorder.transcription.TranscriptionScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -116,6 +118,8 @@ data class MediaPlaybackRequest(
     val mediaKind: String,
     val mimeType: String,
     val durationHintMs: Long = 0L,
+    /** Solo per le registrazioni del vault: i messaggi importati non hanno trascrizione. */
+    val recordingId: Long? = null,
 )
 
 /**
@@ -228,6 +232,7 @@ object OriginalMediaResolver {
             mediaKind = KIND_AUDIO,
             mimeType = mime,
             durationHintMs = record.durationMs,
+            recordingId = record.id,
         )
     }
 
@@ -597,6 +602,22 @@ fun MediaPlayerSheet(
                         contentDescription = stringResource(R.string.share_audio),
                     )
                 }
+                // Trascrizione on-device: accanto a Share e Download, solo per le registrazioni.
+                if (request.recordingId != null && request.mediaKind == OriginalMediaResolver.KIND_AUDIO) {
+                    IconButton(
+                        onClick = {
+                            TranscriptionScheduler.enqueue(context, request.recordingId, force = true)
+                        },
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .testTag("media_transcribe"),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Subtitles,
+                            contentDescription = stringResource(R.string.transcribe_action),
+                        )
+                    }
+                }
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
@@ -641,6 +662,14 @@ fun MediaPlayerSheet(
                     mimeType = request.mimeType,
                     onOpen = { OriginalMediaResolver.openDocumentExternal(context, file, request.mimeType) },
                     onDismiss = onDismiss,
+                )
+            }
+
+            request.recordingId?.let { recordingId ->
+                TranscriptCard(
+                    recordingId = recordingId,
+                    durationMs = request.durationHintMs,
+                    title = request.title,
                 )
             }
         }

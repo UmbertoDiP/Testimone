@@ -151,6 +151,7 @@ fun VaultScreen(
     onOpenCompleteness: () -> Unit = {},
 ) {
     val recordings by viewModel.recordings.collectAsStateWithLifecycle()
+    val transcribedIds by viewModel.transcribedRecordingIds.collectAsStateWithLifecycle()
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     val folders by viewModel.folders.collectAsStateWithLifecycle()
     val contactFolders by viewModel.contactFolders.collectAsStateWithLifecycle()
@@ -233,6 +234,7 @@ fun VaultScreen(
             recordings = RecordingGrouping.byContact(visible, unknownLabel)
                 .firstOrNull { it.key == contact },
             player = player,
+            transcribedIds = transcribedIds,
             onBack = { selectedContact = null },
             messages = messages.filter { message ->
                 val title = contact.nameKey ?: contact.number
@@ -268,6 +270,7 @@ fun VaultScreen(
             messages = messages.filter { it.dayEpochLocal() == day },
             unknownLabel = unknownLabel,
             player = player,
+            transcribedIds = transcribedIds,
             onBack = { selectedDay = null },
             onOpenContact = { selectedContact = it },
             onOpenMessages = {
@@ -804,6 +807,7 @@ private fun DayVoices(
     onOpenMessages: () -> Unit,
     onExport: suspend (List<RecordingEntity>, String, Boolean, Boolean, Boolean, Boolean) -> File?,
     onShare: (File, String) -> Boolean,
+    transcribedIds: Set<Long> = emptySet(),
 ) {
     val groups = remember(recordings) { RecordingGrouping.byContact(recordings, unknownLabel) }
     var selection by remember(recordings) { mutableStateOf(emptySet<Long>()) }
@@ -849,6 +853,7 @@ private fun DayVoices(
                 },
                 onOpenContact = { onOpenContact(group.key) },
                 player = player,
+                transcribedIds = transcribedIds,
             )
         }
         if (messages.isNotEmpty()) {
@@ -930,6 +935,7 @@ private fun ContactVoices(
     folderId: String?,
     folderKey: String?,
     onAssignFolder: (String?) -> Unit,
+    transcribedIds: Set<Long> = emptySet(),
 ) {
     var exportTarget by remember { mutableStateOf<List<RecordingEntity>?>(null) }
     var labelTarget by remember { mutableStateOf<RecordingEntity?>(null) }
@@ -996,7 +1002,14 @@ private fun ContactVoices(
         }
         items(items, key = { it.id }) { record ->
             Column {
-                RecordingRow(record = record, showDate = true, selected = null, player = player, onToggle = null)
+                RecordingRow(
+                    record = record,
+                    showDate = true,
+                    selected = null,
+                    player = player,
+                    onToggle = null,
+                    hasTranscript = record.id in transcribedIds,
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (record.labelList.isEmpty()) {
                         Text(
@@ -1170,6 +1183,7 @@ private fun ContactBlock(
     onToggle: (RecordingEntity) -> Unit,
     onOpenContact: () -> Unit,
     player: TrackPlayerState,
+    transcribedIds: Set<Long> = emptySet(),
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1194,6 +1208,7 @@ private fun ContactBlock(
                     selected = record.id in selection,
                     player = player,
                     onToggle = { onToggle(record) },
+                    hasTranscript = record.id in transcribedIds,
                 )
             }
         }
@@ -1231,6 +1246,7 @@ private fun RecordingRow(
     selected: Boolean?,
     player: TrackPlayerState,
     onToggle: (() -> Unit)?,
+    hasTranscript: Boolean = false,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         if (onToggle != null) {
@@ -1248,12 +1264,16 @@ private fun RecordingRow(
                 else timeLabel(record.startedAtEpochMs),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Text(
-                text = "${formatDuration(record.durationMs)} · ${record.sha256.take(8)}",
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "${formatDuration(record.durationMs)} · ${record.sha256.take(8)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // Segno discreto, sulla stessa riga: la lista non si allarga di un pixel.
+                if (hasTranscript) TranscriptBadge()
+            }
         }
         IconButton(onClick = { player.toggle(record) }) {
             Icon(

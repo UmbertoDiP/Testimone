@@ -113,7 +113,12 @@ class CaseImmutabilityTest {
             "lo stato di lettura dei messaggi e' additivo",
             db.contains("ALTER TABLE `messages` ADD COLUMN `readAtEpochMs`"),
         )
-        assertTrue("versione 14", db.contains("version = 14"))
+        assertTrue("migrazione 14 -> 15 registrata", db.contains("MIGRATION_14_15"))
+        assertTrue(
+            "la tabella delle trascrizioni e' additiva",
+            db.contains("TranscriptSchema.CREATE_TABLE") && db.contains("TranscriptEntity::class"),
+        )
+        assertTrue("versione 15", db.contains("version = 15"))
     }
 
     @Test

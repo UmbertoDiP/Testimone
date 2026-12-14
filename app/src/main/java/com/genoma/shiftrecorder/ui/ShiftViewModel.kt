@@ -385,6 +385,12 @@ class ShiftViewModel(application: Application) : AndroidViewModel(application) {
     val recordings: StateFlow<List<RecordingEntity>> = runtime.vault.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Registrazioni con una trascrizione pubblicabile: la lista mostra l'icona. */
+    val transcribedRecordingIds: StateFlow<Set<Long>> =
+        VaultDatabase.get(appContext).transcriptDao().observeReadyRecordingIds()
+            .map { ids -> ids.toSet() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
     val targets: StateFlow<List<RecordingTargetEntity>> = runtime.targets.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

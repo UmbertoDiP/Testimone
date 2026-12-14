@@ -32,8 +32,9 @@ import com.genoma.shiftrecorder.data.vault.wallet.CoinWalletEntity
         SyncOutboxEntity::class,
         SyncEntityState::class,
         SyncCursorEntity::class,
+        TranscriptEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = false,
 )
 abstract class VaultDatabase : RoomDatabase() {
@@ -53,6 +54,8 @@ abstract class VaultDatabase : RoomDatabase() {
     abstract fun caseDao(): CaseDao
 
     abstract fun syncDao(): SyncDao
+
+    abstract fun transcriptDao(): TranscriptDao
 
     companion object {
         private const val DB_NAME = "shift-vault.db"
@@ -430,6 +433,18 @@ abstract class VaultDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v15: trascrizioni on-device. Additiva: una tabella nuova con indice unico su
+         * `recordingId`, nessuna riga esistente toccata. La DDL vive in [TranscriptSchema]
+         * perche' lo stesso testo lo verifica il test JVM contro l'entita'.
+         */
+        private val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(TranscriptSchema.CREATE_TABLE)
+                db.execSQL(TranscriptSchema.CREATE_INDEX)
+            }
+        }
+
         /** Migrazioni in un unico punto: l'app e i test di migrazione usano le stesse. */
         fun migrations(): Array<Migration> = arrayOf(
             MIGRATION_1_2,
@@ -445,6 +460,7 @@ abstract class VaultDatabase : RoomDatabase() {
             MIGRATION_11_12,
             MIGRATION_12_13,
             MIGRATION_13_14,
+            MIGRATION_14_15,
         )
 
         @Volatile
