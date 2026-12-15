@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Aramaları otomatik yazıya dök</string>
     <string name="settings_transcribe_auto_hint">Döküm telefonda yapılır: ses cihazdan çıkmaz.</string>
     <string name="vault_has_transcript">Döküm mevcut</string>
+    <string name="transcribe_summary_title">Özet</string>
+    <string name="transcribe_summary_source_ai">AI özeti</string>
+    <string name="transcribe_summary_source_local">yerel özet</string>
+    <string name="transcribe_summary_missing">Özet yok</string>
+    <string name="transcribe_summary_preparing">Özet hazırlanıyor…</string>
+    <string name="transcribe_summary_copy">Özeti kopyala</string>
+    <string name="transcribe_summary_copied">Özet kopyalandı</string>
+    <string name="transcribe_toggle_full">Tam metin</string>
+    <string name="transcribe_toggle_hide">Metni gizle</string>
+    <string name="transcribe_download">İndir</string>
+    <string name="transcribe_download_done">İndirilenler/Testimone konumuna kaydedildi: %1$s</string>
+    <string name="transcribe_download_failed">Kaydetme başarısız</string>
+    <string name="transcribe_regenerate">Yeniden oluştur</string>
+    <string name="transcribe_export_title">Başlık</string>
+    <string name="transcribe_export_datetime">Tarih ve saat</string>
+    <string name="transcribe_export_duration">Süre</string>
+    <string name="transcribe_export_engine">Motor</string>
+    <string name="transcribe_export_confidence">Güven</string>
+    <string name="transcribe_export_summary">ÖZET</string>
+    <string name="transcribe_export_fulltext">TAM METİN</string>
 </resources>

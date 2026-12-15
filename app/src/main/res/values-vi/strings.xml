@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Tự động phiên âm cuộc gọi</string>
     <string name="settings_transcribe_auto_hint">Phiên âm diễn ra trên điện thoại: âm thanh không rời khỏi thiết bị.</string>
     <string name="vault_has_transcript">Bản phiên âm có sẵn</string>
+    <string name="transcribe_summary_title">Tóm tắt</string>
+    <string name="transcribe_summary_source_ai">tóm tắt AI</string>
+    <string name="transcribe_summary_source_local">tóm tắt cục bộ</string>
+    <string name="transcribe_summary_missing">Tóm tắt không khả dụng</string>
+    <string name="transcribe_summary_preparing">Đang chuẩn bị tóm tắt…</string>
+    <string name="transcribe_summary_copy">Sao chép tóm tắt</string>
+    <string name="transcribe_summary_copied">Đã sao chép tóm tắt</string>
+    <string name="transcribe_toggle_full">Toàn văn</string>
+    <string name="transcribe_toggle_hide">Ẩn văn bản</string>
+    <string name="transcribe_download">Tải xuống</string>
+    <string name="transcribe_download_done">Đã lưu vào Tải xuống/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Lưu không thành công</string>
+    <string name="transcribe_regenerate">Tạo lại</string>
+    <string name="transcribe_export_title">Tiêu đề</string>
+    <string name="transcribe_export_datetime">Ngày và giờ</string>
+    <string name="transcribe_export_duration">Thời lượng</string>
+    <string name="transcribe_export_engine">Bộ máy</string>
+    <string name="transcribe_export_confidence">Độ tin cậy</string>
+    <string name="transcribe_export_summary">TÓM TẮT</string>
+    <string name="transcribe_export_fulltext">TOÀN VĂN</string>
 </resources>

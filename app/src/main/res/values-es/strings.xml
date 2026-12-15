@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Transcribir las llamadas automáticamente</string>
     <string name="settings_transcribe_auto_hint">La transcripción se hace en el teléfono: el audio no sale del dispositivo.</string>
     <string name="vault_has_transcript">Transcripción disponible</string>
+    <string name="transcribe_summary_title">Resumen</string>
+    <string name="transcribe_summary_source_ai">resumen AI</string>
+    <string name="transcribe_summary_source_local">resumen local</string>
+    <string name="transcribe_summary_missing">Resumen no disponible</string>
+    <string name="transcribe_summary_preparing">Preparando el resumen…</string>
+    <string name="transcribe_summary_copy">Copiar resumen</string>
+    <string name="transcribe_summary_copied">Resumen copiado</string>
+    <string name="transcribe_toggle_full">Texto completo</string>
+    <string name="transcribe_toggle_hide">Ocultar texto</string>
+    <string name="transcribe_download">Descargar</string>
+    <string name="transcribe_download_done">Guardado en Descargas/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">No se pudo guardar</string>
+    <string name="transcribe_regenerate">Regenerar</string>
+    <string name="transcribe_export_title">Título</string>
+    <string name="transcribe_export_datetime">Fecha y hora</string>
+    <string name="transcribe_export_duration">Duración</string>
+    <string name="transcribe_export_engine">Motor</string>
+    <string name="transcribe_export_confidence">Confianza</string>
+    <string name="transcribe_export_summary">RESUMEN</string>
+    <string name="transcribe_export_fulltext">TEXTO COMPLETO</string>
 </resources>

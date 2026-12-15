@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Transcrie apelurile automat</string>
     <string name="settings_transcribe_auto_hint">Transcrierea are loc pe telefon: audio nu părăsește dispozitivul.</string>
     <string name="vault_has_transcript">Transcriere disponibilă</string>
+    <string name="transcribe_summary_title">Rezumat</string>
+    <string name="transcribe_summary_source_ai">rezumat AI</string>
+    <string name="transcribe_summary_source_local">rezumat local</string>
+    <string name="transcribe_summary_missing">Rezumatul nu este disponibil</string>
+    <string name="transcribe_summary_preparing">Se pregătește rezumatul…</string>
+    <string name="transcribe_summary_copy">Copiază rezumatul</string>
+    <string name="transcribe_summary_copied">Rezumat copiat</string>
+    <string name="transcribe_toggle_full">Text complet</string>
+    <string name="transcribe_toggle_hide">Ascunde textul</string>
+    <string name="transcribe_download">Descarcă</string>
+    <string name="transcribe_download_done">Salvat în Descărcări/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Salvarea a eșuat</string>
+    <string name="transcribe_regenerate">Regenerează</string>
+    <string name="transcribe_export_title">Titlu</string>
+    <string name="transcribe_export_datetime">Data și ora</string>
+    <string name="transcribe_export_duration">Durată</string>
+    <string name="transcribe_export_engine">Motor</string>
+    <string name="transcribe_export_confidence">Încredere</string>
+    <string name="transcribe_export_summary">REZUMAT</string>
+    <string name="transcribe_export_fulltext">TEXT COMPLET</string>
 </resources>

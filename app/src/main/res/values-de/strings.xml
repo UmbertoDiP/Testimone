@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Anrufe automatisch transkribieren</string>
     <string name="settings_transcribe_auto_hint">Die Transkription läuft auf dem Telefon: Audio verlässt das Gerät nicht.</string>
     <string name="vault_has_transcript">Transkript verfügbar</string>
+    <string name="transcribe_summary_title">Zusammenfassung</string>
+    <string name="transcribe_summary_source_ai">KI-Zusammenfassung</string>
+    <string name="transcribe_summary_source_local">lokale Zusammenfassung</string>
+    <string name="transcribe_summary_missing">Zusammenfassung nicht verfügbar</string>
+    <string name="transcribe_summary_preparing">Zusammenfassung wird erstellt…</string>
+    <string name="transcribe_summary_copy">Zusammenfassung kopieren</string>
+    <string name="transcribe_summary_copied">Zusammenfassung kopiert</string>
+    <string name="transcribe_toggle_full">Volltext</string>
+    <string name="transcribe_toggle_hide">Text ausblenden</string>
+    <string name="transcribe_download">Herunterladen</string>
+    <string name="transcribe_download_done">In Downloads/Testimone gespeichert: %1$s</string>
+    <string name="transcribe_download_failed">Speichern fehlgeschlagen</string>
+    <string name="transcribe_regenerate">Neu erstellen</string>
+    <string name="transcribe_export_title">Titel</string>
+    <string name="transcribe_export_datetime">Datum und Uhrzeit</string>
+    <string name="transcribe_export_duration">Dauer</string>
+    <string name="transcribe_export_engine">Motor</string>
+    <string name="transcribe_export_confidence">Konfidenz</string>
+    <string name="transcribe_export_summary">ZUSAMMENFASSUNG</string>
+    <string name="transcribe_export_fulltext">VOLLTEXT</string>
 </resources>

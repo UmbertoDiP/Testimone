@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Transkribera samtal automatiskt</string>
     <string name="settings_transcribe_auto_hint">Transkriberingen sker på telefonen: ljudet lämnar inte enheten.</string>
     <string name="vault_has_transcript">Transkribering tillgänglig</string>
+    <string name="transcribe_summary_title">Sammanfattning</string>
+    <string name="transcribe_summary_source_ai">AI-sammanfattning</string>
+    <string name="transcribe_summary_source_local">lokal sammanfattning</string>
+    <string name="transcribe_summary_missing">Sammanfattning saknas</string>
+    <string name="transcribe_summary_preparing">Sammanfattningen förbereds…</string>
+    <string name="transcribe_summary_copy">Kopiera sammanfattning</string>
+    <string name="transcribe_summary_copied">Sammanfattning kopierad</string>
+    <string name="transcribe_toggle_full">Full text</string>
+    <string name="transcribe_toggle_hide">Dölj text</string>
+    <string name="transcribe_download">Ladda ner</string>
+    <string name="transcribe_download_done">Sparat i Nedladdningar/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Det gick inte att spara</string>
+    <string name="transcribe_regenerate">Skapa igen</string>
+    <string name="transcribe_export_title">Titel</string>
+    <string name="transcribe_export_datetime">Datum och tid</string>
+    <string name="transcribe_export_duration">Längd</string>
+    <string name="transcribe_export_engine">Motor</string>
+    <string name="transcribe_export_confidence">Tillförlitlighet</string>
+    <string name="transcribe_export_summary">SAMMANFATTNING</string>
+    <string name="transcribe_export_fulltext">FULL TEXT</string>
 </resources>

@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Automatski prepiši pozive</string>
     <string name="settings_transcribe_auto_hint">Prepis se odvija na telefonu: zvuk ne napušta uređaj.</string>
     <string name="vault_has_transcript">Prepis je dostupan</string>
+    <string name="transcribe_summary_title">Sažetak</string>
+    <string name="transcribe_summary_source_ai">sažetak AI</string>
+    <string name="transcribe_summary_source_local">lokalni sažetak</string>
+    <string name="transcribe_summary_missing">Sažetak nije dostupan</string>
+    <string name="transcribe_summary_preparing">Priprema sažetka…</string>
+    <string name="transcribe_summary_copy">Kopiraj sažetak</string>
+    <string name="transcribe_summary_copied">Sažetak kopiran</string>
+    <string name="transcribe_toggle_full">Cijeli tekst</string>
+    <string name="transcribe_toggle_hide">Sakrij tekst</string>
+    <string name="transcribe_download">Preuzmi</string>
+    <string name="transcribe_download_done">Spremljeno u Preuzimanja/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Spremanje nije uspjelo</string>
+    <string name="transcribe_regenerate">Ponovno izradi</string>
+    <string name="transcribe_export_title">Naslov</string>
+    <string name="transcribe_export_datetime">Datum i vrijeme</string>
+    <string name="transcribe_export_duration">Trajanje</string>
+    <string name="transcribe_export_engine">Motor</string>
+    <string name="transcribe_export_confidence">Pouzdanost</string>
+    <string name="transcribe_export_summary">SAŽETAK</string>
+    <string name="transcribe_export_fulltext">CIJELI TEKST</string>
 </resources>

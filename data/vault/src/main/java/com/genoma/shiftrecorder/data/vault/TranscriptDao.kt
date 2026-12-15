@@ -16,10 +16,15 @@ interface TranscriptDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: TranscriptEntity): Long
 
+    /**
+     * Riscrive la trascrizione e azzera il riassunto: un riassunto del testo vecchio accanto
+     * al testo nuovo sarebbe una bugia, quindi sparisce insieme al testo che l'ha prodotto.
+     */
     @Query(
         "UPDATE transcripts SET text = :text, engine = :engine, modelVersion = :modelVersion, " +
             "meanConfidence = :meanConfidence, durationMs = :durationMs, status = :status, " +
-            "reason = :reason, createdAtEpochMs = :createdAtEpochMs WHERE id = :id",
+            "reason = :reason, createdAtEpochMs = :createdAtEpochMs, summary = NULL, " +
+            "summarySource = NULL, summaryUpdatedAt = NULL WHERE id = :id",
     )
     suspend fun update(
         id: Long,
@@ -35,6 +40,16 @@ interface TranscriptDao {
 
     @Query("SELECT * FROM transcripts WHERE recordingId = :recordingId ORDER BY createdAtEpochMs DESC LIMIT 1")
     suspend fun byRecording(recordingId: Long): TranscriptEntity?
+
+    /**
+     * Scrive il riassunto senza toccare il testo trascritto: il worker del riassunto e quello
+     * della trascrizione possono finire in qualunque ordine e nessuno dei due cancella l'altro.
+     */
+    @Query(
+        "UPDATE transcripts SET summary = :summary, summarySource = :source, " +
+            "summaryUpdatedAt = :updatedAt WHERE recordingId = :recordingId",
+    )
+    suspend fun updateSummary(recordingId: Long, summary: String, source: String, updatedAt: Long): Int
 
     @Query("SELECT * FROM transcripts WHERE recordingId = :recordingId ORDER BY createdAtEpochMs DESC LIMIT 1")
     fun observeByRecording(recordingId: Long): Flow<TranscriptEntity?>

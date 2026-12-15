@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">통화 자동 받아쓰기</string>
     <string name="settings_transcribe_auto_hint">받아쓰기는 휴대폰에서 이루어집니다: 오디오는 기기를 떠나지 않습니다.</string>
     <string name="vault_has_transcript">받아쓴 글 있음</string>
+    <string name="transcribe_summary_title">요약</string>
+    <string name="transcribe_summary_source_ai">AI 요약</string>
+    <string name="transcribe_summary_source_local">로컬 요약</string>
+    <string name="transcribe_summary_missing">요약을 사용할 수 없음</string>
+    <string name="transcribe_summary_preparing">요약 준비 중…</string>
+    <string name="transcribe_summary_copy">요약 복사</string>
+    <string name="transcribe_summary_copied">요약이 복사됨</string>
+    <string name="transcribe_toggle_full">전체 텍스트</string>
+    <string name="transcribe_toggle_hide">텍스트 숨기기</string>
+    <string name="transcribe_download">다운로드</string>
+    <string name="transcribe_download_done">다운로드/Testimone에 저장했습니다: %1$s</string>
+    <string name="transcribe_download_failed">저장하지 못했습니다</string>
+    <string name="transcribe_regenerate">다시 생성</string>
+    <string name="transcribe_export_title">제목</string>
+    <string name="transcribe_export_datetime">날짜 및 시간</string>
+    <string name="transcribe_export_duration">길이</string>
+    <string name="transcribe_export_engine">엔진</string>
+    <string name="transcribe_export_confidence">신뢰도</string>
+    <string name="transcribe_export_summary">요약</string>
+    <string name="transcribe_export_fulltext">전체 텍스트</string>
 </resources>

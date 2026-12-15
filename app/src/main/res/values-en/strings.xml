@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Transcribe calls automatically</string>
     <string name="settings_transcribe_auto_hint">Transcription runs on the phone: audio never leaves the device.</string>
     <string name="vault_has_transcript">Transcript available</string>
+    <string name="transcribe_summary_title">Summary</string>
+    <string name="transcribe_summary_source_ai">AI summary</string>
+    <string name="transcribe_summary_source_local">local summary</string>
+    <string name="transcribe_summary_missing">Summary not available</string>
+    <string name="transcribe_summary_preparing">Preparing summary…</string>
+    <string name="transcribe_summary_copy">Copy summary</string>
+    <string name="transcribe_summary_copied">Summary copied</string>
+    <string name="transcribe_toggle_full">Full text</string>
+    <string name="transcribe_toggle_hide">Hide text</string>
+    <string name="transcribe_download">Download</string>
+    <string name="transcribe_download_done">Saved to Downloads/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Save failed</string>
+    <string name="transcribe_regenerate">Regenerate</string>
+    <string name="transcribe_export_title">Title</string>
+    <string name="transcribe_export_datetime">Date and time</string>
+    <string name="transcribe_export_duration">Duration</string>
+    <string name="transcribe_export_engine">Engine</string>
+    <string name="transcribe_export_confidence">Confidence</string>
+    <string name="transcribe_export_summary">SUMMARY</string>
+    <string name="transcribe_export_fulltext">FULL TEXT</string>
 </resources>

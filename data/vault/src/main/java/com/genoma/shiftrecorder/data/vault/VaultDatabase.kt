@@ -34,7 +34,7 @@ import com.genoma.shiftrecorder.data.vault.wallet.CoinWalletEntity
         SyncCursorEntity::class,
         TranscriptEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = false,
 )
 abstract class VaultDatabase : RoomDatabase() {
@@ -445,6 +445,18 @@ abstract class VaultDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v16: riassunto della trascrizione (pallini, fonte, data). Additiva e idempotente:
+         * le righe esistenti restano valide con riassunto nullo, cioe' "non ancora generato".
+         */
+        private val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                TranscriptSchema.SUMMARY_COLUMNS.forEach { (column, type) ->
+                    db.addColumnIfMissing(TranscriptSchema.TABLE, column, type)
+                }
+            }
+        }
+
         /** Migrazioni in un unico punto: l'app e i test di migrazione usano le stesse. */
         fun migrations(): Array<Migration> = arrayOf(
             MIGRATION_1_2,
@@ -461,6 +473,7 @@ abstract class VaultDatabase : RoomDatabase() {
             MIGRATION_12_13,
             MIGRATION_13_14,
             MIGRATION_14_15,
+            MIGRATION_15_16,
         )
 
         @Volatile

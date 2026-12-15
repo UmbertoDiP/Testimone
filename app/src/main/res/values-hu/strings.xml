@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Hívások automatikus átírása</string>
     <string name="settings_transcribe_auto_hint">Az átírás a telefonon történik: a hang nem hagyja el az eszközt.</string>
     <string name="vault_has_transcript">Átirat elérhető</string>
+    <string name="transcribe_summary_title">Összefoglaló</string>
+    <string name="transcribe_summary_source_ai">AI-összefoglaló</string>
+    <string name="transcribe_summary_source_local">helyi összefoglaló</string>
+    <string name="transcribe_summary_missing">Az összefoglaló nem érhető el</string>
+    <string name="transcribe_summary_preparing">Összefoglaló készítése…</string>
+    <string name="transcribe_summary_copy">Összefoglaló másolása</string>
+    <string name="transcribe_summary_copied">Összefoglaló másolva</string>
+    <string name="transcribe_toggle_full">Teljes szöveg</string>
+    <string name="transcribe_toggle_hide">Szöveg elrejtése</string>
+    <string name="transcribe_download">Letöltés</string>
+    <string name="transcribe_download_done">Mentve: Letöltések/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">A mentés nem sikerült</string>
+    <string name="transcribe_regenerate">Újragenerálás</string>
+    <string name="transcribe_export_title">Cím</string>
+    <string name="transcribe_export_datetime">Dátum és idő</string>
+    <string name="transcribe_export_duration">Hossz</string>
+    <string name="transcribe_export_engine">Motor</string>
+    <string name="transcribe_export_confidence">Megbízhatóság</string>
+    <string name="transcribe_export_summary">ÖSSZEFOGLALÓ</string>
+    <string name="transcribe_export_fulltext">TELJES SZÖVEG</string>
 </resources>

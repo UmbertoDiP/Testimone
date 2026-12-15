@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Transkripsikan panggilan otomatis</string>
     <string name="settings_transcribe_auto_hint">Transkripsi berjalan di ponsel: audio tidak keluar dari perangkat.</string>
     <string name="vault_has_transcript">Transkrip tersedia</string>
+    <string name="transcribe_summary_title">Ringkasan</string>
+    <string name="transcribe_summary_source_ai">ringkasan AI</string>
+    <string name="transcribe_summary_source_local">ringkasan lokal</string>
+    <string name="transcribe_summary_missing">Ringkasan tidak tersedia</string>
+    <string name="transcribe_summary_preparing">Menyiapkan ringkasan…</string>
+    <string name="transcribe_summary_copy">Salin ringkasan</string>
+    <string name="transcribe_summary_copied">Ringkasan disalin</string>
+    <string name="transcribe_toggle_full">Teks lengkap</string>
+    <string name="transcribe_toggle_hide">Sembunyikan teks</string>
+    <string name="transcribe_download">Unduh</string>
+    <string name="transcribe_download_done">Disimpan ke Unduhan/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Gagal menyimpan</string>
+    <string name="transcribe_regenerate">Buat ulang</string>
+    <string name="transcribe_export_title">Judul</string>
+    <string name="transcribe_export_datetime">Tanggal dan waktu</string>
+    <string name="transcribe_export_duration">Durasi</string>
+    <string name="transcribe_export_engine">Mesin</string>
+    <string name="transcribe_export_confidence">Keyakinan</string>
+    <string name="transcribe_export_summary">RINGKASAN</string>
+    <string name="transcribe_export_fulltext">TEKS LENGKAP</string>
 </resources>

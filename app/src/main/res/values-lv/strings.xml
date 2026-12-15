@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Automātiski pārrakstīt zvanus</string>
     <string name="settings_transcribe_auto_hint">Pārraksts notiek tālrunī: audio neiziet no ierīces.</string>
     <string name="vault_has_transcript">Pārraksts pieejams</string>
+    <string name="transcribe_summary_title">Kopsavilkums</string>
+    <string name="transcribe_summary_source_ai">AI kopsavilkums</string>
+    <string name="transcribe_summary_source_local">vietējais kopsavilkums</string>
+    <string name="transcribe_summary_missing">Kopsavilkums nav pieejams</string>
+    <string name="transcribe_summary_preparing">Sagatavo kopsavilkumu…</string>
+    <string name="transcribe_summary_copy">Kopēt kopsavilkumu</string>
+    <string name="transcribe_summary_copied">Kopsavilkums nokopēts</string>
+    <string name="transcribe_toggle_full">Pilns teksts</string>
+    <string name="transcribe_toggle_hide">Slēpt tekstu</string>
+    <string name="transcribe_download">Lejupielādēt</string>
+    <string name="transcribe_download_done">Saglabāts mapē Lejupielādes/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Saglabāšana neizdevās</string>
+    <string name="transcribe_regenerate">Izveidot no jauna</string>
+    <string name="transcribe_export_title">Nosaukums</string>
+    <string name="transcribe_export_datetime">Datums un laiks</string>
+    <string name="transcribe_export_duration">Ilgums</string>
+    <string name="transcribe_export_engine">Dzinējs</string>
+    <string name="transcribe_export_confidence">Uzticamība</string>
+    <string name="transcribe_export_summary">KOPSAVILKUMS</string>
+    <string name="transcribe_export_fulltext">PILNS TEKSTS</string>
 </resources>

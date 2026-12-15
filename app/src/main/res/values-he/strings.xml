@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">תמלל שיחות אוטומטית</string>
     <string name="settings_transcribe_auto_hint">התמלול מתבצע בטלפון: השמע לא יוצא מהמכשיר.</string>
     <string name="vault_has_transcript">תמלול זמין</string>
+    <string name="transcribe_summary_title">סיכום</string>
+    <string name="transcribe_summary_source_ai">סיכום AI</string>
+    <string name="transcribe_summary_source_local">סיכום מקומי</string>
+    <string name="transcribe_summary_missing">הסיכום אינו זמין</string>
+    <string name="transcribe_summary_preparing">מכין סיכום…</string>
+    <string name="transcribe_summary_copy">העתק סיכום</string>
+    <string name="transcribe_summary_copied">הסיכום הועתק</string>
+    <string name="transcribe_toggle_full">טקסט מלא</string>
+    <string name="transcribe_toggle_hide">הסתר טקסט</string>
+    <string name="transcribe_download">הורדה</string>
+    <string name="transcribe_download_done">נשמר בהורדות/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">השמירה נכשלה</string>
+    <string name="transcribe_regenerate">צור מחדש</string>
+    <string name="transcribe_export_title">כותרת</string>
+    <string name="transcribe_export_datetime">תאריך ושעה</string>
+    <string name="transcribe_export_duration">משך</string>
+    <string name="transcribe_export_engine">מנוע</string>
+    <string name="transcribe_export_confidence">מהימנות</string>
+    <string name="transcribe_export_summary">סיכום</string>
+    <string name="transcribe_export_fulltext">טקסט מלא</string>
 </resources>

@@ -549,5 +549,27 @@
     <string name="transcribe_model_failed">Download del modello non riuscito</string>
     <string name="settings_transcribe_auto">Trascrivi automaticamente le chiamate</string>
     <string name="settings_transcribe_auto_hint">La trascrizione avviene sul telefono: l\'audio non esce dal dispositivo.</string>
+    <!-- Riassunto della trascrizione: e' il contenuto principale della card, il testo completo si apre. -->
+    <string name="transcribe_summary_title">Riassunto</string>
+    <string name="transcribe_summary_source_ai">riassunto AI</string>
+    <string name="transcribe_summary_source_local">riassunto locale</string>
+    <string name="transcribe_summary_missing">Riassunto non disponibile</string>
+    <string name="transcribe_summary_preparing">Riassunto in preparazione…</string>
+    <string name="transcribe_summary_copy">Copia riassunto</string>
+    <string name="transcribe_summary_copied">Riassunto copiato</string>
+    <string name="transcribe_toggle_full">Testo completo</string>
+    <string name="transcribe_toggle_hide">Nascondi testo</string>
+    <string name="transcribe_download">Scarica</string>
+    <string name="transcribe_download_done">Salvato in Download/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Salvataggio non riuscito</string>
+    <string name="transcribe_regenerate">Rigenera</string>
+    <!-- Intestazioni del file .txt scaricato. -->
+    <string name="transcribe_export_title">Titolo</string>
+    <string name="transcribe_export_datetime">Data e ora</string>
+    <string name="transcribe_export_duration">Durata</string>
+    <string name="transcribe_export_engine">Motore</string>
+    <string name="transcribe_export_confidence">Confidenza</string>
+    <string name="transcribe_export_summary">RIASSUNTO</string>
+    <string name="transcribe_export_fulltext">TESTO COMPLETO</string>
     <string name="vault_has_transcript">Trascrizione disponibile</string>
 </resources>

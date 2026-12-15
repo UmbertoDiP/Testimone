@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">कॉल अपने आप ट्रांसक्राइब करें</string>
     <string name="settings_transcribe_auto_hint">ट्रांसक्रिप्शन फ़ोन पर होता है: ऑडियो डिवाइस से बाहर नहीं जाता।</string>
     <string name="vault_has_transcript">ट्रांसक्रिप्ट उपलब्ध</string>
+    <string name="transcribe_summary_title">सारांश</string>
+    <string name="transcribe_summary_source_ai">AI सारांश</string>
+    <string name="transcribe_summary_source_local">स्थानीय सारांश</string>
+    <string name="transcribe_summary_missing">सारांश उपलब्ध नहीं</string>
+    <string name="transcribe_summary_preparing">सारांश तैयार हो रहा है…</string>
+    <string name="transcribe_summary_copy">सारांश कॉपी करें</string>
+    <string name="transcribe_summary_copied">सारांश कॉपी हो गया</string>
+    <string name="transcribe_toggle_full">पूरा पाठ</string>
+    <string name="transcribe_toggle_hide">पाठ छिपाएँ</string>
+    <string name="transcribe_download">डाउनलोड करें</string>
+    <string name="transcribe_download_done">डाउनलोड/Testimone में सहेजा गया: %1$s</string>
+    <string name="transcribe_download_failed">सहेजना विफल रहा</string>
+    <string name="transcribe_regenerate">फिर से बनाएँ</string>
+    <string name="transcribe_export_title">शीर्षक</string>
+    <string name="transcribe_export_datetime">दिनांक और समय</string>
+    <string name="transcribe_export_duration">अवधि</string>
+    <string name="transcribe_export_engine">इंजन</string>
+    <string name="transcribe_export_confidence">विश्वास</string>
+    <string name="transcribe_export_summary">सारांश</string>
+    <string name="transcribe_export_fulltext">पूरा पाठ</string>
 </resources>

@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Transskribér opkald automatisk</string>
     <string name="settings_transcribe_auto_hint">Transskriptionen sker på telefonen: lyden forlader ikke enheden.</string>
     <string name="vault_has_transcript">Transskription tilgængelig</string>
+    <string name="transcribe_summary_title">Resumé</string>
+    <string name="transcribe_summary_source_ai">AI-resumé</string>
+    <string name="transcribe_summary_source_local">lokalt resumé</string>
+    <string name="transcribe_summary_missing">Resumé ikke tilgængeligt</string>
+    <string name="transcribe_summary_preparing">Resuméet forberedes…</string>
+    <string name="transcribe_summary_copy">Kopier resumé</string>
+    <string name="transcribe_summary_copied">Resumé kopieret</string>
+    <string name="transcribe_toggle_full">Fuld tekst</string>
+    <string name="transcribe_toggle_hide">Skjul tekst</string>
+    <string name="transcribe_download">Hent</string>
+    <string name="transcribe_download_done">Gemt i Downloads/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Lagring mislykkedes</string>
+    <string name="transcribe_regenerate">Genskab</string>
+    <string name="transcribe_export_title">Titel</string>
+    <string name="transcribe_export_datetime">Dato og tid</string>
+    <string name="transcribe_export_duration">Varighed</string>
+    <string name="transcribe_export_engine">Motor</string>
+    <string name="transcribe_export_confidence">Sikkerhed</string>
+    <string name="transcribe_export_summary">RESUMÉ</string>
+    <string name="transcribe_export_fulltext">FULD TEKST</string>
 </resources>

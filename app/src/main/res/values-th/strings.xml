@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">ถอดเสียงสายเรียกเข้าอัตโนมัติ</string>
     <string name="settings_transcribe_auto_hint">การถอดเสียงทำบนโทรศัพท์: เสียงไม่ออกจากเครื่อง</string>
     <string name="vault_has_transcript">มีข้อความถอดเสียง</string>
+    <string name="transcribe_summary_title">สรุป</string>
+    <string name="transcribe_summary_source_ai">สรุป AI</string>
+    <string name="transcribe_summary_source_local">สรุปในเครื่อง</string>
+    <string name="transcribe_summary_missing">ไม่มีสรุป</string>
+    <string name="transcribe_summary_preparing">กำลังเตรียมสรุป…</string>
+    <string name="transcribe_summary_copy">คัดลอกสรุป</string>
+    <string name="transcribe_summary_copied">คัดลอกสรุปแล้ว</string>
+    <string name="transcribe_toggle_full">ข้อความเต็ม</string>
+    <string name="transcribe_toggle_hide">ซ่อนข้อความ</string>
+    <string name="transcribe_download">ดาวน์โหลด</string>
+    <string name="transcribe_download_done">บันทึกใน ดาวน์โหลด/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">บันทึกไม่สำเร็จ</string>
+    <string name="transcribe_regenerate">สร้างใหม่</string>
+    <string name="transcribe_export_title">ชื่อเรื่อง</string>
+    <string name="transcribe_export_datetime">วันที่และเวลา</string>
+    <string name="transcribe_export_duration">ระยะเวลา</string>
+    <string name="transcribe_export_engine">เอนจิน</string>
+    <string name="transcribe_export_confidence">ความเชื่อมั่น</string>
+    <string name="transcribe_export_summary">สรุป</string>
+    <string name="transcribe_export_fulltext">ข้อความเต็ม</string>
 </resources>

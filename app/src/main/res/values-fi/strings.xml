@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Litteroi puhelut automaattisesti</string>
     <string name="settings_transcribe_auto_hint">Litterointi tapahtuu puhelimessa: ääni ei poistu laitteesta.</string>
     <string name="vault_has_transcript">Litterointi saatavilla</string>
+    <string name="transcribe_summary_title">Yhteenveto</string>
+    <string name="transcribe_summary_source_ai">AI-yhteenveto</string>
+    <string name="transcribe_summary_source_local">paikallinen yhteenveto</string>
+    <string name="transcribe_summary_missing">Yhteenveto ei saatavilla</string>
+    <string name="transcribe_summary_preparing">Yhteenvetoa valmistellaan…</string>
+    <string name="transcribe_summary_copy">Kopioi yhteenveto</string>
+    <string name="transcribe_summary_copied">Yhteenveto kopioitu</string>
+    <string name="transcribe_toggle_full">Koko teksti</string>
+    <string name="transcribe_toggle_hide">Piilota teksti</string>
+    <string name="transcribe_download">Lataa</string>
+    <string name="transcribe_download_done">Tallennettu kansioon Lataukset/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Tallennus epäonnistui</string>
+    <string name="transcribe_regenerate">Luo uudelleen</string>
+    <string name="transcribe_export_title">Otsikko</string>
+    <string name="transcribe_export_datetime">Päivä ja kello</string>
+    <string name="transcribe_export_duration">Kesto</string>
+    <string name="transcribe_export_engine">Moottori</string>
+    <string name="transcribe_export_confidence">Luotettavuus</string>
+    <string name="transcribe_export_summary">YHTEENVETO</string>
+    <string name="transcribe_export_fulltext">KOKO TEKSTI</string>
 </resources>

@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Αυτόματη μεταγραφή κλήσεων</string>
     <string name="settings_transcribe_auto_hint">Η μεταγραφή γίνεται στο τηλέφωνο: ο ήχος δεν φεύγει από τη συσκευή.</string>
     <string name="vault_has_transcript">Διαθέσιμη μεταγραφή</string>
+    <string name="transcribe_summary_title">Σύνοψη</string>
+    <string name="transcribe_summary_source_ai">σύνοψη AI</string>
+    <string name="transcribe_summary_source_local">τοπική σύνοψη</string>
+    <string name="transcribe_summary_missing">Η σύνοψη δεν είναι διαθέσιμη</string>
+    <string name="transcribe_summary_preparing">Προετοιμασία σύνοψης…</string>
+    <string name="transcribe_summary_copy">Αντιγραφή σύνοψης</string>
+    <string name="transcribe_summary_copied">Η σύνοψη αντιγράφηκε</string>
+    <string name="transcribe_toggle_full">Πλήρες κείμενο</string>
+    <string name="transcribe_toggle_hide">Απόκρυψη κειμένου</string>
+    <string name="transcribe_download">Λήψη</string>
+    <string name="transcribe_download_done">Αποθηκεύτηκε στη Λήψεις/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Η αποθήκευση απέτυχε</string>
+    <string name="transcribe_regenerate">Δημιουργία ξανά</string>
+    <string name="transcribe_export_title">Τίτλος</string>
+    <string name="transcribe_export_datetime">Ημερομηνία και ώρα</string>
+    <string name="transcribe_export_duration">Διάρκεια</string>
+    <string name="transcribe_export_engine">Μηχανή</string>
+    <string name="transcribe_export_confidence">Βεβαιότητα</string>
+    <string name="transcribe_export_summary">ΣΥΝΟΨΗ</string>
+    <string name="transcribe_export_fulltext">ΠΛΗΡΕΣ ΚΕΙΜΕΝΟ</string>
 </resources>

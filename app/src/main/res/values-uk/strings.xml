@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Автоматично розшифровувати дзвінки</string>
     <string name="settings_transcribe_auto_hint">Розшифрування відбувається на телефоні: звук не залишає пристрій.</string>
     <string name="vault_has_transcript">Розшифрування доступне</string>
+    <string name="transcribe_summary_title">Підсумок</string>
+    <string name="transcribe_summary_source_ai">підсумок AI</string>
+    <string name="transcribe_summary_source_local">локальний підсумок</string>
+    <string name="transcribe_summary_missing">Підсумок недоступний</string>
+    <string name="transcribe_summary_preparing">Готуємо підсумок…</string>
+    <string name="transcribe_summary_copy">Копіювати підсумок</string>
+    <string name="transcribe_summary_copied">Підсумок скопійовано</string>
+    <string name="transcribe_toggle_full">Повний текст</string>
+    <string name="transcribe_toggle_hide">Сховати текст</string>
+    <string name="transcribe_download">Завантажити</string>
+    <string name="transcribe_download_done">Збережено в Завантаження/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Не вдалося зберегти</string>
+    <string name="transcribe_regenerate">Створити заново</string>
+    <string name="transcribe_export_title">Назва</string>
+    <string name="transcribe_export_datetime">Дата й час</string>
+    <string name="transcribe_export_duration">Тривалість</string>
+    <string name="transcribe_export_engine">Рушій</string>
+    <string name="transcribe_export_confidence">Упевненість</string>
+    <string name="transcribe_export_summary">ПІДСУМОК</string>
+    <string name="transcribe_export_fulltext">ПОВНИЙ ТЕКСТ</string>
 </resources>

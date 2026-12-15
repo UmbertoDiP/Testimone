@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Автоматически расшифровывать звонки</string>
     <string name="settings_transcribe_auto_hint">Расшифровка выполняется на телефоне: звук не покидает устройство.</string>
     <string name="vault_has_transcript">Расшифровка доступна</string>
+    <string name="transcribe_summary_title">Сводка</string>
+    <string name="transcribe_summary_source_ai">сводка AI</string>
+    <string name="transcribe_summary_source_local">локальная сводка</string>
+    <string name="transcribe_summary_missing">Сводка недоступна</string>
+    <string name="transcribe_summary_preparing">Подготовка сводки…</string>
+    <string name="transcribe_summary_copy">Копировать сводку</string>
+    <string name="transcribe_summary_copied">Сводка скопирована</string>
+    <string name="transcribe_toggle_full">Полный текст</string>
+    <string name="transcribe_toggle_hide">Скрыть текст</string>
+    <string name="transcribe_download">Скачать</string>
+    <string name="transcribe_download_done">Сохранено в Загрузки/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Не удалось сохранить</string>
+    <string name="transcribe_regenerate">Создать заново</string>
+    <string name="transcribe_export_title">Название</string>
+    <string name="transcribe_export_datetime">Дата и время</string>
+    <string name="transcribe_export_duration">Длительность</string>
+    <string name="transcribe_export_engine">Движок</string>
+    <string name="transcribe_export_confidence">Уверенность</string>
+    <string name="transcribe_export_summary">СВОДКА</string>
+    <string name="transcribe_export_fulltext">ПОЛНЫЙ ТЕКСТ</string>
 </resources>

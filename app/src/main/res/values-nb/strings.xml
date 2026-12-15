@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Transkriber anrop automatisk</string>
     <string name="settings_transcribe_auto_hint">Transkriberingen skjer på telefonen: lyden forlater ikke enheten.</string>
     <string name="vault_has_transcript">Transkribering tilgjengelig</string>
+    <string name="transcribe_summary_title">Sammendrag</string>
+    <string name="transcribe_summary_source_ai">AI-sammendrag</string>
+    <string name="transcribe_summary_source_local">lokalt sammendrag</string>
+    <string name="transcribe_summary_missing">Sammendrag ikke tilgjengelig</string>
+    <string name="transcribe_summary_preparing">Sammendraget forberedes…</string>
+    <string name="transcribe_summary_copy">Kopier sammendrag</string>
+    <string name="transcribe_summary_copied">Sammendrag kopiert</string>
+    <string name="transcribe_toggle_full">Full tekst</string>
+    <string name="transcribe_toggle_hide">Skjul tekst</string>
+    <string name="transcribe_download">Last ned</string>
+    <string name="transcribe_download_done">Lagret i Nedlastinger/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Lagring mislyktes</string>
+    <string name="transcribe_regenerate">Lag på nytt</string>
+    <string name="transcribe_export_title">Tittel</string>
+    <string name="transcribe_export_datetime">Dato og klokkeslett</string>
+    <string name="transcribe_export_duration">Varighet</string>
+    <string name="transcribe_export_engine">Motor</string>
+    <string name="transcribe_export_confidence">Sikkerhet</string>
+    <string name="transcribe_export_summary">SAMMENDRAG</string>
+    <string name="transcribe_export_fulltext">FULL TEKST</string>
 </resources>

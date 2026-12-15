@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Transcrire les appels automatiquement</string>
     <string name="settings_transcribe_auto_hint">La transcription se fait sur le téléphone : l\'audio ne quitte pas l\'appareil.</string>
     <string name="vault_has_transcript">Transcription disponible</string>
+    <string name="transcribe_summary_title">Résumé</string>
+    <string name="transcribe_summary_source_ai">résumé IA</string>
+    <string name="transcribe_summary_source_local">résumé local</string>
+    <string name="transcribe_summary_missing">Résumé indisponible</string>
+    <string name="transcribe_summary_preparing">Préparation du résumé…</string>
+    <string name="transcribe_summary_copy">Copier le résumé</string>
+    <string name="transcribe_summary_copied">Résumé copié</string>
+    <string name="transcribe_toggle_full">Texte intégral</string>
+    <string name="transcribe_toggle_hide">Masquer le texte</string>
+    <string name="transcribe_download">Télécharger</string>
+    <string name="transcribe_download_done">Enregistré dans Téléchargements/Testimone : %1$s</string>
+    <string name="transcribe_download_failed">Échec de l’enregistrement</string>
+    <string name="transcribe_regenerate">Régénérer</string>
+    <string name="transcribe_export_title">Titre</string>
+    <string name="transcribe_export_datetime">Date et heure</string>
+    <string name="transcribe_export_duration">Durée</string>
+    <string name="transcribe_export_engine">Moteur</string>
+    <string name="transcribe_export_confidence">Confiance</string>
+    <string name="transcribe_export_summary">RÉSUMÉ</string>
+    <string name="transcribe_export_fulltext">TEXTE INTÉGRAL</string>
 </resources>

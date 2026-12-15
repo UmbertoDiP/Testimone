@@ -118,7 +118,12 @@ class CaseImmutabilityTest {
             "la tabella delle trascrizioni e' additiva",
             db.contains("TranscriptSchema.CREATE_TABLE") && db.contains("TranscriptEntity::class"),
         )
-        assertTrue("versione 15", db.contains("version = 15"))
+        assertTrue("migrazione 15 -> 16 registrata", db.contains("MIGRATION_15_16"))
+        assertTrue(
+            "il riassunto e' additivo e idempotente",
+            db.contains("TranscriptSchema.SUMMARY_COLUMNS") && db.contains("addColumnIfMissing"),
+        )
+        assertTrue("versione 16", db.contains("version = 16"))
     }
 
     @Test

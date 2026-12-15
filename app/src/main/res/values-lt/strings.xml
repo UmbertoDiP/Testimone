@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Automatiškai transkribuoti skambučius</string>
     <string name="settings_transcribe_auto_hint">Transkripcija vyksta telefone: garsas nepalieka įrenginio.</string>
     <string name="vault_has_transcript">Transkripcija pasiekiama</string>
+    <string name="transcribe_summary_title">Santrauka</string>
+    <string name="transcribe_summary_source_ai">AI santrauka</string>
+    <string name="transcribe_summary_source_local">vietinė santrauka</string>
+    <string name="transcribe_summary_missing">Santrauka nepasiekiama</string>
+    <string name="transcribe_summary_preparing">Rengiama santrauka…</string>
+    <string name="transcribe_summary_copy">Kopijuoti santrauką</string>
+    <string name="transcribe_summary_copied">Santrauka nukopijuota</string>
+    <string name="transcribe_toggle_full">Visas tekstas</string>
+    <string name="transcribe_toggle_hide">Slėpti tekstą</string>
+    <string name="transcribe_download">Atsisiųsti</string>
+    <string name="transcribe_download_done">Įrašyta į Atsisiuntimai/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Įrašyti nepavyko</string>
+    <string name="transcribe_regenerate">Sukurti iš naujo</string>
+    <string name="transcribe_export_title">Pavadinimas</string>
+    <string name="transcribe_export_datetime">Data ir laikas</string>
+    <string name="transcribe_export_duration">Trukmė</string>
+    <string name="transcribe_export_engine">Variklis</string>
+    <string name="transcribe_export_confidence">Patikimumas</string>
+    <string name="transcribe_export_summary">SANTRAUKA</string>
+    <string name="transcribe_export_fulltext">VISAS TEKSTAS</string>
 </resources>

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -21,6 +23,25 @@ val appVersionCode = (System.getenv("VERSION_CODE") ?: project.findProperty("ver
 val keystorePath = System.getenv("KEYSTORE_FILE")
 val hasReleaseSigning = !keystorePath.isNullOrBlank() && File(keystorePath).exists()
 
+/**
+ * Chiave del modello di riassunto: mai nel repo. Arriva da local.properties o dall'ambiente,
+ * e senza chiave resta vuota: l'app usa il riassunto locale e non chiede niente alla rete.
+ */
+fun deepSeekKey(): String {
+    fun cleaned(value: String?): String = value.orEmpty().trim().replace("\"", "").replace("\n", "")
+    val fromEnvironment = cleaned(System.getenv("DEEPSEEK_API_KEY"))
+    if (fromEnvironment.isNotEmpty()) return fromEnvironment
+    val fromProperty = cleaned(project.findProperty("DEEPSEEK_API_KEY")?.toString())
+    if (fromProperty.isNotEmpty()) return fromProperty
+    val local = rootProject.file("local.properties")
+    if (!local.exists()) return ""
+    val properties = Properties()
+    local.inputStream().use { properties.load(it) }
+    return cleaned(properties.getProperty("DEEPSEEK_API_KEY"))
+}
+
+val deepSeekApiKey = deepSeekKey()
+
 android {
     namespace = "com.genoma.shiftrecorder"
     compileSdk = 35
@@ -28,6 +49,8 @@ android {
     testOptions {
         // Un processo per test: nessuno stato Compose condiviso tra i casi.
         execution = "ANDROIDX_TEST_ORCHESTRATOR"
+        // Robolectric apre manifest e risorse vere: le card si provano senza emulatore.
+        unitTests.isIncludeAndroidResources = true
     }
 
     defaultConfig {
@@ -48,6 +71,12 @@ android {
             "String",
             "API_BASE_URL",
             "\"https://shiftrecorder.pages.dev\"",
+        )
+        // Vuota quando la chiave non e' configurata: la compilazione non dipende da un segreto.
+        buildConfigField(
+            "String",
+            "DEEPSEEK_API_KEY",
+            "\"${deepSeekApiKey.replace("\\", "\\\\")}\"",
         )
     }
 
@@ -167,6 +196,11 @@ dependencies {
     implementation(libs.calendar.compose)
 
     testImplementation(libs.junit)
+    // La card si prova sul vero motore Compose, con le risorse dell'app: nessun emulatore.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 

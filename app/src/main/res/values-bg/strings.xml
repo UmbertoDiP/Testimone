@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Автоматична транскрипция на обажданията</string>
     <string name="settings_transcribe_auto_hint">Транскрипцията се извършва на телефона: звукът не напуска устройството.</string>
     <string name="vault_has_transcript">Транскрипцията е налична</string>
+    <string name="transcribe_summary_title">Резюме</string>
+    <string name="transcribe_summary_source_ai">резюме AI</string>
+    <string name="transcribe_summary_source_local">местно резюме</string>
+    <string name="transcribe_summary_missing">Резюмето не е налично</string>
+    <string name="transcribe_summary_preparing">Подготвя се резюме…</string>
+    <string name="transcribe_summary_copy">Копирай резюмето</string>
+    <string name="transcribe_summary_copied">Резюмето е копирано</string>
+    <string name="transcribe_toggle_full">Пълен текст</string>
+    <string name="transcribe_toggle_hide">Скрий текста</string>
+    <string name="transcribe_download">Изтегли</string>
+    <string name="transcribe_download_done">Запазено в Изтегляния/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Запазването не успя</string>
+    <string name="transcribe_regenerate">Създай отново</string>
+    <string name="transcribe_export_title">Заглавие</string>
+    <string name="transcribe_export_datetime">Дата и час</string>
+    <string name="transcribe_export_duration">Продължителност</string>
+    <string name="transcribe_export_engine">Двигател</string>
+    <string name="transcribe_export_confidence">Надеждност</string>
+    <string name="transcribe_export_summary">РЕЗЮМЕ</string>
+    <string name="transcribe_export_fulltext">ПЪЛЕН ТЕКСТ</string>
 </resources>

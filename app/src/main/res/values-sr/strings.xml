@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Аутоматски транскрибуј позиве</string>
     <string name="settings_transcribe_auto_hint">Транскрипција се одвија на телефону: звук не напушта уређај.</string>
     <string name="vault_has_transcript">Транскрипт је доступан</string>
+    <string name="transcribe_summary_title">Сажетак</string>
+    <string name="transcribe_summary_source_ai">сажетак AI</string>
+    <string name="transcribe_summary_source_local">локални сажетак</string>
+    <string name="transcribe_summary_missing">Сажетак није доступан</string>
+    <string name="transcribe_summary_preparing">Припрема сажетка…</string>
+    <string name="transcribe_summary_copy">Копирај сажетак</string>
+    <string name="transcribe_summary_copied">Сажетак копиран</string>
+    <string name="transcribe_toggle_full">Цео текст</string>
+    <string name="transcribe_toggle_hide">Сакриј текст</string>
+    <string name="transcribe_download">Преузми</string>
+    <string name="transcribe_download_done">Сачувано у Preuzimanja/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Чување није успело</string>
+    <string name="transcribe_regenerate">Поново изради</string>
+    <string name="transcribe_export_title">Наслов</string>
+    <string name="transcribe_export_datetime">Датум и време</string>
+    <string name="transcribe_export_duration">Трајање</string>
+    <string name="transcribe_export_engine">Мотор</string>
+    <string name="transcribe_export_confidence">Поузданост</string>
+    <string name="transcribe_export_summary">САЖЕТАК</string>
+    <string name="transcribe_export_fulltext">ЦЕО ТЕКСТ</string>
 </resources>

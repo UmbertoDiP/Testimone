@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Automaticky přepisovat hovory</string>
     <string name="settings_transcribe_auto_hint">Přepis probíhá v telefonu: zvuk neopouští zařízení.</string>
     <string name="vault_has_transcript">Přepis je k dispozici</string>
+    <string name="transcribe_summary_title">Shrnutí</string>
+    <string name="transcribe_summary_source_ai">shrnutí AI</string>
+    <string name="transcribe_summary_source_local">místní shrnutí</string>
+    <string name="transcribe_summary_missing">Shrnutí není k dispozici</string>
+    <string name="transcribe_summary_preparing">Připravuje se shrnutí…</string>
+    <string name="transcribe_summary_copy">Kopírovat shrnutí</string>
+    <string name="transcribe_summary_copied">Shrnutí zkopírováno</string>
+    <string name="transcribe_toggle_full">Plný text</string>
+    <string name="transcribe_toggle_hide">Skrýt text</string>
+    <string name="transcribe_download">Stáhnout</string>
+    <string name="transcribe_download_done">Uloženo do Stažených/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Uložení se nezdařilo</string>
+    <string name="transcribe_regenerate">Vytvořit znovu</string>
+    <string name="transcribe_export_title">Název</string>
+    <string name="transcribe_export_datetime">Datum a čas</string>
+    <string name="transcribe_export_duration">Délka</string>
+    <string name="transcribe_export_engine">Engine</string>
+    <string name="transcribe_export_confidence">Spolehlivost</string>
+    <string name="transcribe_export_summary">SHRNUTÍ</string>
+    <string name="transcribe_export_fulltext">PLNÝ TEXT</string>
 </resources>

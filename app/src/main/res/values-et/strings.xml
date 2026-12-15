@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Transkribeeri kõned automaatselt</string>
     <string name="settings_transcribe_auto_hint">Transkriptsioon toimub telefonis: heli ei lahku seadmest.</string>
     <string name="vault_has_transcript">Transkriptsioon on saadaval</string>
+    <string name="transcribe_summary_title">Kokkuvõte</string>
+    <string name="transcribe_summary_source_ai">AI kokkuvõte</string>
+    <string name="transcribe_summary_source_local">kohalik kokkuvõte</string>
+    <string name="transcribe_summary_missing">Kokkuvõte pole saadaval</string>
+    <string name="transcribe_summary_preparing">Kokkuvõtet koostatakse…</string>
+    <string name="transcribe_summary_copy">Kopeeri kokkuvõte</string>
+    <string name="transcribe_summary_copied">Kokkuvõte kopeeritud</string>
+    <string name="transcribe_toggle_full">Täistekst</string>
+    <string name="transcribe_toggle_hide">Peida tekst</string>
+    <string name="transcribe_download">Laadi alla</string>
+    <string name="transcribe_download_done">Salvestatud kausta Allalaadimised/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Salvestamine ebaõnnestus</string>
+    <string name="transcribe_regenerate">Loo uuesti</string>
+    <string name="transcribe_export_title">Pealkiri</string>
+    <string name="transcribe_export_datetime">Kuupäev ja kellaaeg</string>
+    <string name="transcribe_export_duration">Kestus</string>
+    <string name="transcribe_export_engine">Mootor</string>
+    <string name="transcribe_export_confidence">Usaldusväärsus</string>
+    <string name="transcribe_export_summary">KOKKUVÕTE</string>
+    <string name="transcribe_export_fulltext">TÄISTEKST</string>
 </resources>

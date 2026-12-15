@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">Automatycznie transkrybuj połączenia</string>
     <string name="settings_transcribe_auto_hint">Transkrypcja odbywa się na telefonie: dźwięk nie opuszcza urządzenia.</string>
     <string name="vault_has_transcript">Transkrypcja dostępna</string>
+    <string name="transcribe_summary_title">Podsumowanie</string>
+    <string name="transcribe_summary_source_ai">podsumowanie AI</string>
+    <string name="transcribe_summary_source_local">podsumowanie lokalne</string>
+    <string name="transcribe_summary_missing">Podsumowanie niedostępne</string>
+    <string name="transcribe_summary_preparing">Przygotowywanie podsumowania…</string>
+    <string name="transcribe_summary_copy">Kopiuj podsumowanie</string>
+    <string name="transcribe_summary_copied">Podsumowanie skopiowane</string>
+    <string name="transcribe_toggle_full">Pełny tekst</string>
+    <string name="transcribe_toggle_hide">Ukryj tekst</string>
+    <string name="transcribe_download">Pobierz</string>
+    <string name="transcribe_download_done">Zapisano w Pobrane/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">Zapisanie nie powiodło się</string>
+    <string name="transcribe_regenerate">Wygeneruj ponownie</string>
+    <string name="transcribe_export_title">Tytuł</string>
+    <string name="transcribe_export_datetime">Data i godzina</string>
+    <string name="transcribe_export_duration">Czas trwania</string>
+    <string name="transcribe_export_engine">Silnik</string>
+    <string name="transcribe_export_confidence">Pewność</string>
+    <string name="transcribe_export_summary">PODSUMOWANIE</string>
+    <string name="transcribe_export_fulltext">PEŁNY TEKST</string>
 </resources>

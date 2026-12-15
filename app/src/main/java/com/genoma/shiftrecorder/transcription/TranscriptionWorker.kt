@@ -14,6 +14,7 @@ import com.genoma.shiftrecorder.engine.transcription.TranscriptQuality
 import com.genoma.shiftrecorder.engine.transcription.TranscriptRows
 import com.genoma.shiftrecorder.engine.transcription.TranscriptionPolicy
 import com.genoma.shiftrecorder.engine.transcription.VoskTranscriber
+import com.genoma.shiftrecorder.summary.SummaryScheduler
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -88,20 +89,19 @@ class TranscriptionWorker(
                         peak = outcome.peak,
                         meanConfidence = outcome.meanConfidence,
                     )
-                    write(
-                        dao,
-                        existing,
-                        TranscriptRows.fromSuccess(
-                            recordingId = recordingId,
-                            engine = outcome.engine,
-                            modelVersion = outcome.modelVersion,
-                            text = outcome.text,
-                            meanConfidence = outcome.meanConfidence,
-                            durationMs = record.durationMs,
-                            verdict = verdict,
-                        ),
+                    val row = TranscriptRows.fromSuccess(
+                        recordingId = recordingId,
+                        engine = outcome.engine,
+                        modelVersion = outcome.modelVersion,
+                        text = outcome.text,
+                        meanConfidence = outcome.meanConfidence,
+                        durationMs = record.durationMs,
+                        verdict = verdict,
                     )
+                    write(dao, existing, row)
                     prefs.removePending(recordingId)
+                    // Solo una trascrizione pubblicabile ha un testo di cui vale la pena il riassunto.
+                    if (row.isReady) SummaryScheduler.enqueue(applicationContext, recordingId)
                     Result.success()
                 }
 

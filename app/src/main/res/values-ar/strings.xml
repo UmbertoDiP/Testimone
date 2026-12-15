@@ -515,4 +515,24 @@
     <string name="settings_transcribe_auto">نسخ المكالمات تلقائيًا</string>
     <string name="settings_transcribe_auto_hint">يتم النسخ على الهاتف: الصوت لا يغادر الجهاز.</string>
     <string name="vault_has_transcript">النص متاح</string>
+    <string name="transcribe_summary_title">ملخص</string>
+    <string name="transcribe_summary_source_ai">ملخص الذكاء الاصطناعي</string>
+    <string name="transcribe_summary_source_local">ملخص محلي</string>
+    <string name="transcribe_summary_missing">الملخص غير متاح</string>
+    <string name="transcribe_summary_preparing">جارٍ إعداد الملخص…</string>
+    <string name="transcribe_summary_copy">نسخ الملخص</string>
+    <string name="transcribe_summary_copied">تم نسخ الملخص</string>
+    <string name="transcribe_toggle_full">النص الكامل</string>
+    <string name="transcribe_toggle_hide">إخفاء النص</string>
+    <string name="transcribe_download">تنزيل</string>
+    <string name="transcribe_download_done">حُفظ في التنزيلات/Testimone: %1$s</string>
+    <string name="transcribe_download_failed">فشل الحفظ</string>
+    <string name="transcribe_regenerate">إعادة الإنشاء</string>
+    <string name="transcribe_export_title">العنوان</string>
+    <string name="transcribe_export_datetime">التاريخ والوقت</string>
+    <string name="transcribe_export_duration">المدة</string>
+    <string name="transcribe_export_engine">المحرك</string>
+    <string name="transcribe_export_confidence">الثقة</string>
+    <string name="transcribe_export_summary">الملخص</string>
+    <string name="transcribe_export_fulltext">النص الكامل</string>
 </resources>
