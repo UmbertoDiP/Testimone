@@ -1185,3 +1185,23 @@ tag per cornice), lettura v1 mantenuta per i file gia' cifrati. Da approvare per
   piu' leggibile. La resa dipende dall'audio della singola chiamata.
 - Release: https://github.com/UmbertoDiP/Testimone/releases/tag/v0.18.14 - APK 79.320.878 byte,
   `sha256 b6fac65e5d0bacd456540e6cc0dce466618545e5645f7487529e30d2bfb392fd`.
+
+## Aggiornamento 2026-12-15 sera — motore whisper.cpp (commit `fb8a554`), build 0.18.16
+
+- **Motivo misurato**: sullo stesso dialogo italiano (3:21, due voci) Vosk small dichiarava
+  confidenza **0,905** con il **33,9%** di parole sbagliate ("6 metri" per "6 mesi", "di rally"
+  per RAL). Il gate a 0,55 lo pubblicava. whisper.cpp small q5_1: **15,7%**; medium q5_0: **8,7%**.
+- **Integrazione**: wrapper JNI `engine/transcription/src/main/cpp/whisper_jni.c` sulle librerie
+  arm64 in `jniLibs` (whisper 6,9 MB + ggml 12,5 MB), `WhisperTranscriber` con decodifica PCM su
+  disco e finestre da 5 minuti (2 s di sovrapposizione), `WhisperModelStore` con dimensione esatta
+  e SHA-256 pinnati, `WhisperModelWorker` (solo Wi-Fi, batteria non bassa).
+- **Politica**: whisper primario, Vosk riserva. Se il modello whisper non c'e' la registrazione
+  resta in coda e il download parte da solo, invece di pubblicare un testo che sbaglia una parola
+  su tre. Vosk entra solo dopo un download fallito in modo definitivo.
+- **Scelta modello**: piccolo (190 MB) di default; medio (539 MB) con l'interruttore "qualita'
+  massima" in impostazioni. Sul telefono: RTF 0,72-0,79 (small) e 2,27 (medium), 4 thread.
+- **Test**: 6 nuovi casi JVM sul cancello del modello; `:engine:transcription`, `:app`,
+  `:data:vault` verdi; builder i18n a **533 chiavi in parita' su 35 locale**.
+- **APK 0.18.16** firmato (84.030.071 byte) e installato sul Nothing con `adb install -r`.
+- **Da fare prima della release**: provare la trascrizione sul telefono (il modello scende al
+  primo uso su Wi-Fi) e misurare tempo fine-chiamata -> testo su una registrazione vera.
