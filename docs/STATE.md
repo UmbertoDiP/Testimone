@@ -1151,3 +1151,37 @@ firmati. Il primo evento reale di un cliente passera' dallo stesso cancello.
 - **Aperto**: `SecureFileStore` cifra con GCM in un colpo solo e una registrazione lunga supera il tetto
   di 256 MB dell'app (`20261205-082244_Registrazione-ambientale.m4a` resta in chiaro con OOM). Serve il
   formato a blocchi v2 con lettura v1; da approvare prima di toccare la crittografia.
+
+### Causa esatta dell'OOM di cifratura (misurata 2026-12-15 15:51)
+
+Lo stack completo dice che il colpevole e' Conscrypt, non il nostro codice:
+
+```
+java.lang.OutOfMemoryError: Failed to allocate a 268435472 byte allocation
+  at java.io.ByteArrayOutputStream.grow
+  at com.android.org.conscrypt.OpenSSLAeadCipher.appendToBuf
+  at com.android.org.conscrypt.OpenSSLAeadCipher.updateInternal
+  at javax.crypto.Cipher.update
+  at javax.crypto.CipherOutputStream.write
+  at SecureFileStore.encryptInPlace(SecureFileStore.kt:165)
+```
+
+`AES/GCM/NoPadding` su questa build Android accumula TUTTO il ciphertext in un `ByteArrayOutputStream`
+prima di restituirlo: la cifratura non e' in streaming, quindi un file lungo sfonda il tetto di 256 MB
+dell'app. La decifratura invece e' gia' a blocchi (`decryptChunks`, sistemata l'11/12), quindi il problema
+riguarda solo la scrittura. Rimedio: contenitore v2 a cornici (1 MiB per cornice, nonce base + contatore,
+tag per cornice), lettura v1 mantenuta per i file gia' cifrati. Da approvare perche' cambia il formato.
+
+## 2026-12-15 16:05 — 0.18.14 pubblicata (badge in lista, margine del foglio)
+
+- **Badge in lista**: la schermata Chiamate (MessagesScreen) riceve `transcribedRecordingIds` e mostra
+  l'icona sulle registrazioni con testo pronto. Prima il segno esisteva solo nella vista del contatto.
+- **Margine sotto la barra gesti**: il foglio del player lasciava l'ultima riga ("Riprova") sotto la
+  pillola di navigazione e il tocco apriva la home. Ora 32 dp di margine.
+- **Perche' si usa Vosk**: `MlKitTranscriber` registra lo stato del motore. Sul Nothing risponde
+  `FeatureStatus=0` (UNAVAILABLE), cioe' ML Kit GenAI non e' supportato: l'unico motore on-device e' Vosk.
+- **Qualita' reale**: la chiamata 2:54 e' stata trascritta da sola (Vosk, confidenza 0,73) ma il testo su
+  audio di chiamata e' un brutto abbozzo. Non e' il modello: la 3:21 precedente, stesso motore, era molto
+  piu' leggibile. La resa dipende dall'audio della singola chiamata.
+- Release: https://github.com/UmbertoDiP/Testimone/releases/tag/v0.18.14 - APK 79.320.878 byte,
+  `sha256 b6fac65e5d0bacd456540e6cc0dce466618545e5645f7487529e30d2bfb392fd`.
