@@ -1,7 +1,9 @@
 package com.genoma.shiftrecorder.ui
 
 import android.content.ContentValues
+import android.content.ContentUris
 import android.content.Context
+import android.net.Uri
 import android.provider.MediaStore
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -98,16 +100,35 @@ object TranscriptExport {
         }
     }
 
-    /** Salva su Download/Testimone. Nessun permesso: su Android 10+ ci pensa MediaStore. */
-    fun save(context: Context, fileName: String, content: String, mime: String = MIME): Boolean {
+    /**
+     * Salva su Download/Testimone. Nessun permesso: su Android 10+ ci pensa MediaStore.
+     * Con [overwrite] riscrive il file che ha gia' quel nome invece di crearne una copia
+     * numerata: serve ai log, dove `(1)`, `(2)`, `(3)` sono solo rumore.
+     */
+    fun save(
+        context: Context,
+        fileName: String,
+        content: String,
+        mime: String = MIME,
+        overwrite: Boolean = false,
+    ): Boolean {
         val resolver = context.contentResolver
+        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val existing = if (overwrite) find(context, fileName) else null
+        if (existing != null) {
+            return runCatching {
+                resolver.openOutputStream(existing, "wt")?.use { stream ->
+                    stream.write(content.toByteArray(Charsets.UTF_8))
+                    true
+                } ?: false
+            }.getOrDefault(false)
+        }
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, fileName)
             put(MediaStore.Downloads.MIME_TYPE, mime)
             put(MediaStore.Downloads.RELATIVE_PATH, RELATIVE_PATH)
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
-        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val uri = runCatching { resolver.insert(collection, values) }.getOrNull() ?: return false
         return try {
             val written = resolver.openOutputStream(uri)?.use { stream ->
@@ -131,4 +152,16 @@ object TranscriptExport {
             false
         }
     }
+
+    /** L'uri del file con quel nome dentro Download/Testimone, se c'e' gia'. */
+    private fun find(context: Context, fileName: String): Uri? = runCatching {
+        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        context.contentResolver.query(
+            collection,
+            arrayOf(MediaStore.Downloads._ID),
+            "${MediaStore.Downloads.DISPLAY_NAME} = ? AND ${MediaStore.Downloads.RELATIVE_PATH} LIKE ?",
+            arrayOf(fileName, "$RELATIVE_PATH%"),
+            null,
+        )?.use { cursor -> if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null }
+    }.getOrNull()
 }

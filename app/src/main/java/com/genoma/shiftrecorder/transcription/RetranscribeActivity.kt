@@ -152,7 +152,13 @@ class RetranscribeActivity : Activity() {
         Log.i(TAG, message)
         runCatching {
             val previous = transcriptLogTail()
-            TranscriptExport.save(applicationContext, LOG_NAME, previous + line, MIME_LOG)
+            TranscriptExport.save(
+                applicationContext,
+                LOG_NAME,
+                previous + line,
+                MIME_LOG,
+                overwrite = true,
+            )
         }
     }
 
