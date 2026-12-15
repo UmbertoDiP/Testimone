@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">置信度</string>
     <string name="transcribe_export_summary">摘要</string>
     <string name="transcribe_export_fulltext">完整文本</string>
+    <string name="settings_transcribe_quality">最高质量（较慢）</string>
+    <string name="settings_transcribe_quality_hint">使用大模型：更准确，约两倍时间。</string>
 </resources>

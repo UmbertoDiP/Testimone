@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">信頼度</string>
     <string name="transcribe_export_summary">要約</string>
     <string name="transcribe_export_fulltext">全文</string>
+    <string name="settings_transcribe_quality">最高品質（低速）</string>
+    <string name="settings_transcribe_quality_hint">大きなモデルを使用: より正確、約2倍の時間。</string>
 </resources>

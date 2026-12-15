@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Βεβαιότητα</string>
     <string name="transcribe_export_summary">ΣΥΝΟΨΗ</string>
     <string name="transcribe_export_fulltext">ΠΛΗΡΕΣ ΚΕΙΜΕΝΟ</string>
+    <string name="settings_transcribe_quality">Μέγιστη ποιότητα (πιο αργό)</string>
+    <string name="settings_transcribe_quality_hint">Χρησιμοποιεί το μεγάλο μοντέλο: πιο ακριβές, περίπου διπλάσιος χρόνος.</string>
 </resources>

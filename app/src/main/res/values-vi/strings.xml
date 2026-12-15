@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Độ tin cậy</string>
     <string name="transcribe_export_summary">TÓM TẮT</string>
     <string name="transcribe_export_fulltext">TOÀN VĂN</string>
+    <string name="settings_transcribe_quality">Chất lượng tối đa (chậm hơn)</string>
+    <string name="settings_transcribe_quality_hint">Dùng mô hình lớn: chính xác hơn, khoảng gấp đôi thời gian.</string>
 </resources>

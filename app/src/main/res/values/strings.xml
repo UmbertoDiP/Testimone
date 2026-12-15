@@ -572,4 +572,6 @@
     <string name="transcribe_export_summary">RIASSUNTO</string>
     <string name="transcribe_export_fulltext">TESTO COMPLETO</string>
     <string name="vault_has_transcript">Trascrizione disponibile</string>
+    <string name="settings_transcribe_quality">Qualità massima (più lento)</string>
+    <string name="settings_transcribe_quality_hint">Usa il modello grande: più preciso, circa il doppio del tempo.</string>
 </resources>

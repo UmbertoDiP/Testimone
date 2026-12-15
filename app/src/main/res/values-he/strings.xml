@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">מהימנות</string>
     <string name="transcribe_export_summary">סיכום</string>
     <string name="transcribe_export_fulltext">טקסט מלא</string>
+    <string name="settings_transcribe_quality">איכות מקסימלית (איטי יותר)</string>
+    <string name="settings_transcribe_quality_hint">משתמש במודל הגדול: מדויק יותר, בערך פי שניים זמן.</string>
 </resources>

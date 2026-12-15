@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">ความเชื่อมั่น</string>
     <string name="transcribe_export_summary">สรุป</string>
     <string name="transcribe_export_fulltext">ข้อความเต็ม</string>
+    <string name="settings_transcribe_quality">คุณภาพสูงสุด (ช้ากว่า)</string>
+    <string name="settings_transcribe_quality_hint">ใช้โมเดลใหญ่: แม่นยำกว่า ใช้เวลาราวสองเท่า</string>
 </resources>

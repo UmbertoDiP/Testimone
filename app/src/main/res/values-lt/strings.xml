@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Patikimumas</string>
     <string name="transcribe_export_summary">SANTRAUKA</string>
     <string name="transcribe_export_fulltext">VISAS TEKSTAS</string>
+    <string name="settings_transcribe_quality">Didžiausia kokybė (lėčiau)</string>
+    <string name="settings_transcribe_quality_hint">Naudoja didelį modelį: tiksliau, maždaug dvigubai ilgiau.</string>
 </resources>

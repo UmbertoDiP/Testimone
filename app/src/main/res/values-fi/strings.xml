@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Luotettavuus</string>
     <string name="transcribe_export_summary">YHTEENVETO</string>
     <string name="transcribe_export_fulltext">KOKO TEKSTI</string>
+    <string name="settings_transcribe_quality">Paras laatu (hitaampi)</string>
+    <string name="settings_transcribe_quality_hint">Käyttää suurta mallia: tarkempi, noin kaksi kertaa kauemmin.</string>
 </resources>

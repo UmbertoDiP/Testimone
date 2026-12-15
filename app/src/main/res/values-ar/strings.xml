@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">الثقة</string>
     <string name="transcribe_export_summary">الملخص</string>
     <string name="transcribe_export_fulltext">النص الكامل</string>
+    <string name="settings_transcribe_quality">أقصى جودة (أبطأ)</string>
+    <string name="settings_transcribe_quality_hint">يستخدم النموذج الكبير: أدق، نحو ضعف الوقت.</string>
 </resources>

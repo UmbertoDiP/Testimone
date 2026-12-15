@@ -104,16 +104,29 @@ class TranscriptionPolicy(
     companion object {
         const val DEFAULT_TIMEOUT_MS = 120_000L
         const val MIN_DURATION_TIMEOUT_MS = 120_000L
-        const val MAX_DURATION_TIMEOUT_MS = 30 * 60_000L
+
+        /** whisper small sul telefono misura RTF 0,79: un'ora di audio sono ~47 minuti di calcolo. */
+        const val MAX_DURATION_TIMEOUT_MS = 90 * 60_000L
 
         /**
          * Un tetto fisso taglia le chiamate lunghe: su un telefono lento la trascrizione
          * costa piu' del tempo reale. Tre volte la durata, con pavimento e soffitto.
          */
-        fun timeoutFor(durationMs: Long): Long =
-            (durationMs.coerceAtLeast(0L) * 3L)
+        fun timeoutFor(durationMs: Long, factor: Int = 3): Long =
+            (durationMs.coerceAtLeast(0L) * factor.coerceAtLeast(1))
                 .coerceAtLeast(MIN_DURATION_TIMEOUT_MS)
                 .coerceAtMost(MAX_DURATION_TIMEOUT_MS)
+
+        /**
+         * Ordine di scelta del prodotto, aggiornato il 2026-12-15: whisper.cpp prima (16% di
+         * errore con il modello piccolo) e Vosk come riserva gia' installata.
+         * ML Kit resta fuori da questa catena: su questo telefono non e' disponibile.
+         */
+        fun whisperFirst(
+            whisper: TranscriptionEngine,
+            vosk: TranscriptionEngine,
+            timeoutMs: Long = DEFAULT_TIMEOUT_MS,
+        ): TranscriptionPolicy = TranscriptionPolicy(whisper, vosk, timeoutMs)
 
         /** Ordine di scelta del prodotto: ML Kit prima, Vosk come riserva Apache-2.0. */
         fun standard(
@@ -126,6 +139,7 @@ class TranscriptionPolicy(
         fun label(engine: String): String = when (engine) {
             TranscriptEngineName.MLKIT -> "ML Kit"
             TranscriptEngineName.VOSK -> "Vosk"
+            TranscriptEngineName.WHISPER -> "Whisper"
             else -> engine
         }
     }

@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Поузданост</string>
     <string name="transcribe_export_summary">САЖЕТАК</string>
     <string name="transcribe_export_fulltext">ЦЕО ТЕКСТ</string>
+    <string name="settings_transcribe_quality">Maksimalan kvalitet (sporije)</string>
+    <string name="settings_transcribe_quality_hint">Koristi veliki model: tačnije, otprilike duplo vreme.</string>
 </resources>

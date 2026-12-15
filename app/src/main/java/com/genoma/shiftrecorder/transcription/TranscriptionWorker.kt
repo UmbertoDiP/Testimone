@@ -8,12 +8,13 @@ import com.genoma.shiftrecorder.data.vault.TranscriptDao
 import com.genoma.shiftrecorder.data.vault.TranscriptEntity
 import com.genoma.shiftrecorder.data.vault.TranscriptReason
 import com.genoma.shiftrecorder.data.vault.VaultDatabase
-import com.genoma.shiftrecorder.engine.transcription.MlKitTranscriber
 import com.genoma.shiftrecorder.engine.transcription.PlaintextAudio
 import com.genoma.shiftrecorder.engine.transcription.TranscriptQuality
 import com.genoma.shiftrecorder.engine.transcription.TranscriptRows
 import com.genoma.shiftrecorder.engine.transcription.TranscriptionPolicy
 import com.genoma.shiftrecorder.engine.transcription.VoskTranscriber
+import com.genoma.shiftrecorder.engine.transcription.WhisperModelStore
+import com.genoma.shiftrecorder.engine.transcription.WhisperTranscriber
 import com.genoma.shiftrecorder.summary.SummaryScheduler
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -76,10 +77,30 @@ class TranscriptionWorker(
             plaintext = withContext(Dispatchers.IO) {
                 PlaintextAudio.copy(source, applicationContext.cacheDir)
             }
-            val policy = TranscriptionPolicy.standard(
-                mlKit = MlKitTranscriber(),
+            // Motore primario whisper.cpp (modello piccolo, o medio se l'utente chiede qualita'
+            // massima); Vosk resta come riserva gia' installata. 2026-12-15.
+            val variant = if (prefs.maxQuality) WhisperModelStore.Variant.MEDIUM else WhisperModelStore.Variant.SMALL
+            // Il modello e' il motore: finche' non c'e', la registrazione aspetta il download
+            // invece di accontentarsi di Vosk (che sul dialogo vero sbagliava una parola su tre).
+            // Solo un download fallito in modo definitivo fa scattare la riserva.
+            if (!WhisperModelStore.isInstalled(applicationContext.filesDir, variant)) {
+                prefs.addPending(recordingId)
+                if (prefs.modelState != TranscriptionPrefs.MODEL_FAILED) {
+                    TranscriptionScheduler.enqueueModelDownload(applicationContext)
+                    return Result.success()
+                }
+            }
+            val policy = TranscriptionPolicy.whisperFirst(
+                whisper = WhisperTranscriber(
+                    filesDir = applicationContext.filesDir,
+                    variantProvider = { variant },
+                    cacheDir = applicationContext.cacheDir,
+                ),
                 vosk = VoskTranscriber(applicationContext.filesDir),
-                timeoutMs = TranscriptionPolicy.timeoutFor(record.durationMs),
+                timeoutMs = TranscriptionPolicy.timeoutFor(
+                    record.durationMs,
+                    if (variant == WhisperModelStore.Variant.MEDIUM) 8 else 3,
+                ),
             )
             when (val outcome = policy.transcribe(plaintext) { progress -> reportProgress(progress) }) {
                 is TranscriptionPolicy.Outcome.Completed -> {

@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">विश्वास</string>
     <string name="transcribe_export_summary">सारांश</string>
     <string name="transcribe_export_fulltext">पूरा पाठ</string>
+    <string name="settings_transcribe_quality">अधिकतम गुणवत्ता (धीमा)</string>
+    <string name="settings_transcribe_quality_hint">बड़े मॉडल का उपयोग करता है: अधिक सटीक, लगभग दोगुना समय।</string>
 </resources>

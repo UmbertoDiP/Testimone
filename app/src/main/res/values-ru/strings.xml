@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Уверенность</string>
     <string name="transcribe_export_summary">СВОДКА</string>
     <string name="transcribe_export_fulltext">ПОЛНЫЙ ТЕКСТ</string>
+    <string name="settings_transcribe_quality">Максимальное качество (медленнее)</string>
+    <string name="settings_transcribe_quality_hint">Использует большую модель: точнее, примерно вдвое дольше.</string>
 </resources>

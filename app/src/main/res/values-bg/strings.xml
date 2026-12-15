@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Надеждност</string>
     <string name="transcribe_export_summary">РЕЗЮМЕ</string>
     <string name="transcribe_export_fulltext">ПЪЛЕН ТЕКСТ</string>
+    <string name="settings_transcribe_quality">Максимално качество (по-бавно)</string>
+    <string name="settings_transcribe_quality_hint">Използва големия модел: по-точно, около два пъти повече време.</string>
 </resources>

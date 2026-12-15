@@ -22,6 +22,14 @@ class TranscriptionPrefs(context: Context) {
             _state.value = _state.value.copy(autoTranscribe = value)
         }
 
+    /** Qualita' massima: usa whisper medium (piu' lento, piu' preciso) invece del piccolo. */
+    var maxQuality: Boolean
+        get() = prefs.getBoolean(KEY_MAX_QUALITY, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_MAX_QUALITY, value).apply()
+            _state.value = _state.value.copy(maxQuality = value)
+        }
+
     /** Ultimo stato misurato del modello di riserva. */
     var modelState: String
         get() = prefs.getString(KEY_MODEL_STATE, MODEL_IDLE) ?: MODEL_IDLE
@@ -64,6 +72,7 @@ class TranscriptionPrefs(context: Context) {
         autoTranscribe = prefs.getBoolean(KEY_AUTO, true),
         modelState = prefs.getString(KEY_MODEL_STATE, MODEL_IDLE) ?: MODEL_IDLE,
         modelProgress = prefs.getInt(KEY_MODEL_PROGRESS, 0),
+        maxQuality = prefs.getBoolean(KEY_MAX_QUALITY, false),
     )
 
     private val _state = MutableStateFlow(readState())
@@ -76,6 +85,7 @@ class TranscriptionPrefs(context: Context) {
         val autoTranscribe: Boolean = true,
         val modelState: String = MODEL_IDLE,
         val modelProgress: Int = 0,
+        val maxQuality: Boolean = false,
     )
 
     companion object {
@@ -89,6 +99,7 @@ class TranscriptionPrefs(context: Context) {
         private const val KEY_MODEL_STATE = "vosk_model_state"
         private const val KEY_MODEL_PROGRESS = "vosk_model_progress"
         private const val KEY_PENDING = "pending_recordings"
+        private const val KEY_MAX_QUALITY = "max_quality"
 
         /** Tetto alla coda degli id: una coda senza fine non serve a nessuno. */
         private const val MAX_PENDING = 50

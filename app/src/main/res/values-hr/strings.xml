@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Pouzdanost</string>
     <string name="transcribe_export_summary">SAŽETAK</string>
     <string name="transcribe_export_fulltext">CIJELI TEKST</string>
+    <string name="settings_transcribe_quality">Najveća kvaliteta (sporije)</string>
+    <string name="settings_transcribe_quality_hint">Koristi veliki model: točnije, otprilike dvostruko vrijeme.</string>
 </resources>

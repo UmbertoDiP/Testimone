@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Usaldusväärsus</string>
     <string name="transcribe_export_summary">KOKKUVÕTE</string>
     <string name="transcribe_export_fulltext">TÄISTEKST</string>
+    <string name="settings_transcribe_quality">Maksimaalne kvaliteet (aeglasem)</string>
+    <string name="settings_transcribe_quality_hint">Kasutab suurt mudelit: täpsem, umbes kaks korda kauem.</string>
 </resources>

@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Güven</string>
     <string name="transcribe_export_summary">ÖZET</string>
     <string name="transcribe_export_fulltext">TAM METİN</string>
+    <string name="settings_transcribe_quality">Maksimum kalite (daha yavaş)</string>
+    <string name="settings_transcribe_quality_hint">Büyük modeli kullanır: daha doğru, yaklaşık iki kat süre.</string>
 </resources>

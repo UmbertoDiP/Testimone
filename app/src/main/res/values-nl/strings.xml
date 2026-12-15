@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Betrouwbaarheid</string>
     <string name="transcribe_export_summary">SAMENVATTING</string>
     <string name="transcribe_export_fulltext">VOLLEDIGE TEKST</string>
+    <string name="settings_transcribe_quality">Maximale kwaliteit (langzamer)</string>
+    <string name="settings_transcribe_quality_hint">Gebruikt het grote model: nauwkeuriger, ongeveer twee keer zo lang.</string>
 </resources>

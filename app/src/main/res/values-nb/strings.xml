@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Sikkerhet</string>
     <string name="transcribe_export_summary">SAMMENDRAG</string>
     <string name="transcribe_export_fulltext">FULL TEKST</string>
+    <string name="settings_transcribe_quality">Maksimal kvalitet (tregere)</string>
+    <string name="settings_transcribe_quality_hint">Bruker den store modellen: mer nøyaktig, omtrent dobbelt så lang tid.</string>
 </resources>

@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Spolehlivost</string>
     <string name="transcribe_export_summary">SHRNUTÍ</string>
     <string name="transcribe_export_fulltext">PLNÝ TEXT</string>
+    <string name="settings_transcribe_quality">Maximální kvalita (pomalejší)</string>
+    <string name="settings_transcribe_quality_hint">Používá velký model: přesnější, přibližně dvakrát déle.</string>
 </resources>

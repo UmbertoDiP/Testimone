@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Konfidenz</string>
     <string name="transcribe_export_summary">ZUSAMMENFASSUNG</string>
     <string name="transcribe_export_fulltext">VOLLTEXT</string>
+    <string name="settings_transcribe_quality">Höchste Qualität (langsamer)</string>
+    <string name="settings_transcribe_quality_hint">Nutzt das große Modell: genauer, etwa doppelte Zeit.</string>
 </resources>

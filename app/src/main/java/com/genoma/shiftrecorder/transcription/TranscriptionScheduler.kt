@@ -18,7 +18,7 @@ object TranscriptionScheduler {
 
     const val TAG = "transcription"
     const val WORK_PREFIX = "transcribe-"
-    const val MODEL_WORK_NAME = "download-vosk-model"
+    const val MODEL_WORK_NAME = "download-whisper-model"
 
     const val KEY_RECORDING_ID = "recordingId"
     const val KEY_FORCE = "force"
@@ -68,7 +68,14 @@ object TranscriptionScheduler {
     }
 
     fun enqueueModelDownload(context: Context): Boolean {
-        val request = OneTimeWorkRequestBuilder<VoskModelWorker>()
+        val prefs = TranscriptionPrefs.get(context)
+        val variant = if (prefs.maxQuality) {
+            com.genoma.shiftrecorder.engine.transcription.WhisperModelStore.Variant.MEDIUM
+        } else {
+            com.genoma.shiftrecorder.engine.transcription.WhisperModelStore.Variant.SMALL
+        }
+        val request = OneTimeWorkRequestBuilder<WhisperModelWorker>()
+            .setInputData(workDataOf(WhisperModelWorker.KEY_VARIANT to variant.id))
             .setConstraints(
                 Constraints.Builder()
                     .setRequiredNetworkType(androidx.work.NetworkType.UNMETERED)

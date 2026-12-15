@@ -55,6 +55,7 @@ object TranscriptStatus {
 object TranscriptEngineName {
     const val MLKIT = "MLKIT"
     const val VOSK = "VOSK"
+    const val WHISPER = "WHISPER"
 }
 
 /**

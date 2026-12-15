@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">신뢰도</string>
     <string name="transcribe_export_summary">요약</string>
     <string name="transcribe_export_fulltext">전체 텍스트</string>
+    <string name="settings_transcribe_quality">최고 품질(느림)</string>
+    <string name="settings_transcribe_quality_hint">큰 모델 사용: 더 정확하지만 약 두 배의 시간.</string>
 </resources>

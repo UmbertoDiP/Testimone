@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Keyakinan</string>
     <string name="transcribe_export_summary">RINGKASAN</string>
     <string name="transcribe_export_fulltext">TEKS LENGKAP</string>
+    <string name="settings_transcribe_quality">Kualitas maksimal (lebih lambat)</string>
+    <string name="settings_transcribe_quality_hint">Memakai model besar: lebih akurat, sekitar dua kali waktu.</string>
 </resources>

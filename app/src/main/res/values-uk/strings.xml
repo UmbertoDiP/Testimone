@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Упевненість</string>
     <string name="transcribe_export_summary">ПІДСУМОК</string>
     <string name="transcribe_export_fulltext">ПОВНИЙ ТЕКСТ</string>
+    <string name="settings_transcribe_quality">Максимальна якість (повільніше)</string>
+    <string name="settings_transcribe_quality_hint">Використовує велику модель: точніше, приблизно вдвічі довше.</string>
 </resources>

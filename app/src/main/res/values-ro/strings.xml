@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Încredere</string>
     <string name="transcribe_export_summary">REZUMAT</string>
     <string name="transcribe_export_fulltext">TEXT COMPLET</string>
+    <string name="settings_transcribe_quality">Calitate maximă (mai lent)</string>
+    <string name="settings_transcribe_quality_hint">Folosește modelul mare: mai precis, aproximativ dublu timp.</string>
 </resources>

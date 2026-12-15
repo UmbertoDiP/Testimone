@@ -535,4 +535,6 @@
     <string name="transcribe_export_confidence">Spoľahlivosť</string>
     <string name="transcribe_export_summary">ZHRNUTIE</string>
     <string name="transcribe_export_fulltext">CELÝ TEXT</string>
+    <string name="settings_transcribe_quality">Maximálna kvalita (pomalšie)</string>
+    <string name="settings_transcribe_quality_hint">Používa veľký model: presnejšie, približne dvakrát dlhšie.</string>
 </resources>
