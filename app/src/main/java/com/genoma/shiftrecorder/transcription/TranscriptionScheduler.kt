@@ -20,6 +20,13 @@ object TranscriptionScheduler {
     const val WORK_PREFIX = "transcribe-"
     const val MODEL_WORK_NAME = "download-whisper-model"
 
+    /**
+     * Corsia unica: whisper carica 190 MB di modello e usa quattro thread, quindi due trascrizioni
+     * insieme non vanno piu' veloci, si rubano la CPU e rischiano l'OOM. In coda concatenata un
+     * lavoro alla volta e' RUNNING, gli altri restano BLOCKED senza consumare tempo di job.
+     */
+    const val LANE = "transcription-lane"
+
     const val KEY_RECORDING_ID = "recordingId"
     const val KEY_FORCE = "force"
     const val KEY_PROGRESS = "progress"
@@ -48,11 +55,12 @@ object TranscriptionScheduler {
             .addTag(workName(recordingId))
             .build()
         runCatching {
-            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
-                workName(recordingId),
-                if (force) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+            // In coda: l'ordine di arrivo decide, e la card segue il lavoro dal tag.
+            WorkManager.getInstance(context.applicationContext).beginUniqueWork(
+                LANE,
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
                 request,
-            )
+            ).enqueue()
         }.onFailure { return false }
         return true
     }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Regola 191 (Guardia hard solo chiamate in ENTRATA):
          Nessun permesso CALL_PHONE / PROCESS_OUTGOING_CALLS ne' intent ACTION_CALL/ACTION_DIAL
@@ -26,6 +27,9 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Dopo un riavvio il backup e la cattura continua si riarmano da soli. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Trascrizione lunga: whisper su mezz'ora di audio supera il limite di 10 minuti di un job. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
         android:name=".ShiftApplication"
@@ -45,6 +49,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- WorkManager: per un lavoro lungo il servizio in foreground e' obbligatorio, e da
+             Android 14 va dichiarato il tipo (dataSync = elaborazione dati locale). -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
 
         <!-- L'AAR di Shizuku non dichiara il provider: senza, pingBinder resta sempre false.
              Resta accanto al Bridge: il percorso Shizuku ufficiale e' il fallback finche' il
@@ -78,8 +89,7 @@
 
         <!-- Cattura continua: SMS e notifiche WhatsApp entrano nel vault appena arrivano. -->
         <service
-            android:name=".live.WaNotificationListener"
-            android:exported="true"
+            android:name=".live.WaNotificationListener"            android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>

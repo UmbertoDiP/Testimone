@@ -73,6 +73,9 @@ class TranscriptionWorker(
 
         var plaintext: File? = null
         return try {
+            // Da qui in poi il lavoro e' lungo (decifratura, whisper): senza foreground
+            // JobScheduler lo fermerebbe a 10 minuti e ripartirebbe sempre da capo.
+            enterForeground(0)
             setPhase(TranscriptionScheduler.PHASE_PREPARING, 0)
             plaintext = withContext(Dispatchers.IO) {
                 PlaintextAudio.copy(source, applicationContext.cacheDir)
@@ -199,6 +202,30 @@ class TranscriptionWorker(
                 ),
             )
         }
+        if (phase == TranscriptionScheduler.PHASE_TRANSCRIBING) enterForeground(percent)
+    }
+
+    /** Il servizio in foreground e' quello che tiene vivo il calcolo oltre il limite del job. */
+    private suspend fun enterForeground(percent: Int) {
+        runCatching {
+            val notification = TranscriptionNotifications.foreground(
+                applicationContext,
+                applicationContext.getString(com.genoma.shiftrecorder.R.string.transcribe_running),
+                percent,
+            )
+            // Da Android 14 il tipo va dichiarato qui oltre che nel manifest, altrimenti il
+            // sistema rifiuta il servizio con InvalidForegroundServiceTypeException.
+            val info = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                androidx.work.ForegroundInfo(
+                    FOREGROUND_ID,
+                    notification,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                )
+            } else {
+                androidx.work.ForegroundInfo(FOREGROUND_ID, notification)
+            }
+            setForeground(info)
+        }
     }
 
     private var lastReported = -1
@@ -213,6 +240,7 @@ class TranscriptionWorker(
 
     companion object {
         const val MAX_ATTEMPTS = 3
+        private const val FOREGROUND_ID = 7102
         private const val TAG = "TranscriptionWorker"
     }
 }

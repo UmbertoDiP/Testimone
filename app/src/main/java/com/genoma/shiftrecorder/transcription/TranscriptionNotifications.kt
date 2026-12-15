@@ -1,6 +1,7 @@
 package com.genoma.shiftrecorder.transcription
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -55,6 +56,24 @@ object TranscriptionNotifications {
             percent = 0,
             icon = android.R.drawable.stat_notify_error,
         )
+    }
+
+    /**
+     * Notifica del lavoro in foreground. Serve perche' JobScheduler ferma un job dopo 10 minuti:
+     * whisper su una registrazione da mezz'ora ne impiega venti e ripartirebbe da zero per sempre.
+     * Questa non passa dal permesso notifiche: senza notifica il servizio non puo' esistere.
+     */
+    fun foreground(context: Context, text: String, percent: Int): Notification {
+        ensureChannel(context)
+        return NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(context.getString(R.string.transcribe_running))
+            .setContentText(text)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setProgress(100, percent.coerceIn(0, 100), false)
+            .build()
     }
 
     private fun post(

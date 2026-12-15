@@ -83,7 +83,7 @@ fun TranscriptCard(
         .collectAsState(initial = null)
     val works by remember(recordingId) {
         WorkManager.getInstance(context)
-            .getWorkInfosForUniqueWorkFlow(TranscriptionScheduler.workName(recordingId))
+            .getWorkInfosByTagFlow(TranscriptionScheduler.workName(recordingId))
     }.collectAsState(initial = emptyList())
     val summaryWorks by remember(recordingId) {
         WorkManager.getInstance(context)

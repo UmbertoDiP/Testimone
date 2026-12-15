@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.util.Log
 import com.genoma.shiftrecorder.data.vault.VaultDatabase
+import com.genoma.shiftrecorder.engine.transcription.WhisperModelStore
 import com.genoma.shiftrecorder.ui.TranscriptExport
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -25,7 +26,12 @@ import kotlinx.coroutines.launch
  *   adb shell am start -n com.genoma.shiftrecorder/.transcription.RetranscribeActivity \
  *     --ez dump true --es token genoma-rigenera
  *
- * Il dump scrive `transcripts-<timestamp>.json` in /sdcard/Android/data/com.genoma.shiftrecorder/files/.
+ * Stato della coda (modello, download, lavori):
+ *   adb shell am start -n com.genoma.shiftrecorder/.transcription.RetranscribeActivity \
+ *     --ez status true --es token genoma-rigenera
+ *
+ * Il dump scrive `transcripts-<timestamp>.json` in Download/Testimone. Il modello whisper sta in
+ * filesDir, che da adb non si legge: per questo lo stato lo riporta l'app stessa.
  * Nessun contenuto esce dal telefono se non lo si tira fuori con adb.
  */
 class RetranscribeActivity : Activity() {
@@ -41,15 +47,25 @@ class RetranscribeActivity : Activity() {
         }
 
         val dump = intent.getBooleanExtra(EXTRA_DUMP, false)
+        val status = intent.getBooleanExtra(EXTRA_STATUS, false)
         val days = intent.getIntExtra(EXTRA_DAYS, 3).coerceIn(1, 30)
         val callsOnly = intent.getBooleanExtra(EXTRA_CALLS_ONLY, false)
         // Tetto di durata: permette di provare prima le registrazioni corte senza accodare 7 ore.
         val maxSeconds = intent.getIntExtra(EXTRA_MAX_SECONDS, 0)
+        // Elenco esplicito: serve al confronto prima/dopo sulle stesse registrazioni.
+        val ids = intent.getStringExtra(EXTRA_IDS)
+            ?.split(',')
+            ?.mapNotNull { it.trim().toLongOrNull() }
+            ?.filter { it > 0L }
+            ?.toSet()
+            .orEmpty()
         val appContext = applicationContext
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (dump) {
+                if (status) {
+                    trace(statusReport())
+                } else if (dump) {
                     val file = dumpTranscripts(days)
                     trace("dump scritto: ${file?.name ?: "nessuna trascrizione"}")
                 } else {
@@ -57,17 +73,25 @@ class RetranscribeActivity : Activity() {
                     val to = System.currentTimeMillis()
                     val from = to - days * DAY_MS
                     val rows = database.recordingDao().between(from, to)
-                        .filter { row ->
+                        .map { row ->
                             // La durata della riga non e' sempre valorizzata: si ricava dagli estremi.
                             val seconds = (
                                 row.durationMs.takeIf { it > 0L }
                                     ?: (row.endedAtEpochMs - row.startedAtEpochMs)
                                 ) / 1000L
-                            (!callsOnly || row.callType != "UNKNOWN" || !row.phoneNumber.isNullOrBlank()) &&
+                            row to seconds
+                        }
+                        .filter { (row, seconds) ->
+                            (ids.isEmpty() || row.id in ids) &&
+                                (!callsOnly || row.callType != "UNKNOWN" || !row.phoneNumber.isNullOrBlank()) &&
                                 (maxSeconds <= 0 || seconds <= maxSeconds)
                         }
+                        // Prima le corte: la prova si vede in minuti, non dopo sette ore di coda.
+                        .sortedBy { (_, seconds) -> seconds }
+                    // La corsia puo' tenere lavori orfani di esecuzioni precedenti: si riparte puliti.
+                    TranscriptionScheduler.cancelAll(appContext)
                     var queued = 0
-                    for (row in rows) {
+                    for ((row, _) in rows) {
                         if (TranscriptionScheduler.enqueue(appContext, row.id, force = true)) queued++
                     }
                     trace("accodate $queued di ${rows.size} registrazioni (ultimi $days giorni)")
@@ -156,6 +180,50 @@ class RetranscribeActivity : Activity() {
         text.takeLast(MAX_LOG_CHARS)
     }.getOrDefault("")
 
+    /**
+     * Cosa sta facendo la coda, letto da dentro l'app: il modello sta in `filesDir`, che da adb
+     * non e' leggibile. Senza questo si vede solo "non succede niente" e non il perche'.
+     */
+    private fun statusReport(): String {
+        val prefs = TranscriptionPrefs.get(applicationContext)
+        val single = StringBuilder()
+        val partial = StringBuilder()
+        for (variant in WhisperModelStore.Variant.entries) {
+            val file = WhisperModelStore.modelFile(filesDir, variant)
+            single.append(
+                "${variant.id}: ${if (WhisperModelStore.isInstalled(filesDir, variant)) "PRESENTE" else "assente"}" +
+                    " (${file.length()}/${variant.bytes}) ",
+            )
+            val part = WhisperModelStore.partialFile(filesDir, variant)
+            if (part.exists()) partial.append("${variant.id}.part=${part.length()} ")
+        }
+
+        val manager = androidx.work.WorkManager.getInstance(applicationContext)
+        fun states(tag: String): String = runCatching {
+            manager.getWorkInfosByTag(tag).get(4, java.util.concurrent.TimeUnit.SECONDS)
+                .groupingBy { it.state.name }.eachCount().toString()
+        }.getOrDefault("?")
+
+        val download = runCatching {
+            manager.getWorkInfosForUniqueWork(TranscriptionScheduler.MODEL_WORK_NAME)
+                .get(4, java.util.concurrent.TimeUnit.SECONDS)
+                .firstOrNull()?.let { info ->
+                    "${info.state} progress=${info.progress.getInt(TranscriptionScheduler.KEY_PROGRESS, -1)}"
+                } ?: "nessun lavoro"
+        }.getOrDefault("?")
+
+        return buildString {
+            append("stato: ")
+            append(single)
+            if (partial.isNotEmpty()) append("| parziale: $partial")
+            append("| maxQuality=${prefs.maxQuality} modelState=${prefs.modelState}")
+            append(" modelProgress=${prefs.modelProgress}")
+            append(" | download=$download")
+            append(" | lavori trascrizione=${states(TranscriptionScheduler.TAG)}")
+            append(" | in attesa=${prefs.pendingRecordingIds().size}")
+        }
+    }
+
     companion object {
         private const val LOG_NAME = "retranscribe.log"
         private const val MIME_JSON = "application/json"
@@ -164,8 +232,10 @@ class RetranscribeActivity : Activity() {
         const val EXTRA_DAYS = "days"
         const val EXTRA_TOKEN = "token"
         const val EXTRA_DUMP = "dump"
+        const val EXTRA_STATUS = "status"
         const val EXTRA_CALLS_ONLY = "callsOnly"
         const val EXTRA_MAX_SECONDS = "maxSeconds"
+        const val EXTRA_IDS = "ids"
         private const val TOKEN = "genoma-rigenera"
         private const val TAG = "Retranscribe"
         private const val DAY_MS = 24L * 60L * 60L * 1000L
