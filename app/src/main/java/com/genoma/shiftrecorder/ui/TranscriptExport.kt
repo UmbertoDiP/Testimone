@@ -99,11 +99,11 @@ object TranscriptExport {
     }
 
     /** Salva su Download/Testimone. Nessun permesso: su Android 10+ ci pensa MediaStore. */
-    fun save(context: Context, fileName: String, content: String): Boolean {
+    fun save(context: Context, fileName: String, content: String, mime: String = MIME): Boolean {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-            put(MediaStore.Downloads.MIME_TYPE, MIME)
+            put(MediaStore.Downloads.MIME_TYPE, mime)
             put(MediaStore.Downloads.RELATIVE_PATH, RELATIVE_PATH)
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
