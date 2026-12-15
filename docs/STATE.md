@@ -1124,3 +1124,11 @@ Debiti dichiarati:
 - la chiave ha 19 letture della sezione Billing oltre a Subscriptions: sola lettura, non consente
   rimborsi, payout o trasferimenti; si puo' restringere a 2 autorizzazioni rifacendo il wizard.
 - i secret restano solo su Cloudflare: `STRIPE_SECRET_KEY` non e' piu' leggibile dal dashboard.
+
+Prova crittografica del webhook (a costo zero, nessun pagamento):
+- POST senza firma → **400 `invalid_signature`**
+- POST con HMAC calcolato sul corpo esatto e `stripe-signature: t=…,v1=…` → **200 `ok:true`**, evento registrato
+- riga di prova rimossa da `stripe_events` dopo il test (`DELETE` mirato, 1 riga)
+
+Conclusione: il secret sul Worker e quello dell'endpoint coincidono; il worker accetta solo eventi
+firmati. Il primo evento reale di un cliente passera' dallo stesso cancello.
