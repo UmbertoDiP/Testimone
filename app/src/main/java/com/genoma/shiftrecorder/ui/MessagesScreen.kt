@@ -93,6 +93,7 @@ fun MessagesScreen(
     val waOnlyUnread by viewModel.whatsAppOnlyUnread.collectAsStateWithLifecycle()
     val waSort by viewModel.whatsAppSort.collectAsStateWithLifecycle()
     val activePlayback by viewModel.activeMediaPlayback.collectAsStateWithLifecycle()
+    val transcribedIds by viewModel.transcribedRecordingIds.collectAsStateWithLifecycle()
 
     var detailMessage by remember { mutableStateOf<MessageEntity?>(null) }
 
@@ -412,6 +413,7 @@ fun MessagesScreen(
                             items(group.records, key = { "call_${it.id}" }) { record ->
                                 CallRecordingItemRow(
                                     record = record,
+                                    hasTranscript = record.id in transcribedIds,
                                     onPlay = { viewModel.openCallPlayback(record) },
                                 )
                             }
@@ -430,6 +432,7 @@ fun MessagesScreen(
                                 fallbackTitle = stringResource(R.string.messages_ambient_row_title),
                                 testTag = "ambient_row_${record.id}",
                                 onPlay = { viewModel.openCallPlayback(record) },
+                                hasTranscript = record.id in transcribedIds,
                             )
                         }
                     }
@@ -446,6 +449,7 @@ fun MessagesScreen(
                                 fallbackTitle = stringResource(R.string.messages_live_row_title),
                                 testTag = "live_row_${record.id}",
                                 onPlay = { viewModel.openCallPlayback(record) },
+                                hasTranscript = record.id in transcribedIds,
                             )
                         }
                     }
@@ -593,6 +597,7 @@ private fun AudioOnlyRecordingRow(
     fallbackTitle: String,
     testTag: String,
     onPlay: () -> Unit,
+    hasTranscript: Boolean = false,
 ) {
     val fileExists = remember(record.filePath) {
         val f = File(record.filePath)
@@ -629,13 +634,17 @@ private fun AudioOnlyRecordingRow(
                 modifier = Modifier.size(24.dp),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (hasTranscript) TranscriptBadge()
+                }
                 Text(
                     text = metaLine,
                     style = MaterialTheme.typography.bodySmall,
@@ -666,6 +675,7 @@ private fun AudioOnlyRecordingRow(
 private fun CallRecordingItemRow(
     record: RecordingEntity,
     onPlay: () -> Unit,
+    hasTranscript: Boolean = false,
 ) {
     val fileExists = remember(record.filePath) {
         val f = File(record.filePath)
@@ -709,13 +719,17 @@ private fun CallRecordingItemRow(
                 modifier = Modifier.size(24.dp),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = contactLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = contactLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (hasTranscript) TranscriptBadge()
+                }
                 Text(
                     text = metaLine,
                     style = MaterialTheme.typography.bodySmall,

@@ -39,7 +39,12 @@ class MlKitTranscriber(
     override suspend fun isAvailable(): Boolean = withContext(Dispatchers.IO) {
         val client = runCatching { SpeechRecognition.getClient(options()) }.getOrNull() ?: return@withContext false
         try {
-            client.checkStatus() == FeatureStatus.AVAILABLE
+            val status = client.checkStatus()
+            if (status != FeatureStatus.AVAILABLE) {
+                // Serve sapere perche' si finisce su Vosk: 0 non supportato, 1 scaricabile, 2 in corso.
+                Log.i(TAG, "motore Google non pronto, stato FeatureStatus=$status")
+            }
+            status == FeatureStatus.AVAILABLE
         } catch (c: CancellationException) {
             throw c
         } catch (t: Throwable) {

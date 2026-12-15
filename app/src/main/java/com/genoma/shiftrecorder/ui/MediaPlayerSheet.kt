@@ -519,7 +519,9 @@ fun MediaPlayerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
+                // Il foglio arriva a filo dello schermo: senza margine l'ultima riga di azioni
+                // (Riprova) finisce sotto la barra gesti e diventa difficile da toccare.
+                .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp)
                 .testTag("media_player_sheet"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
