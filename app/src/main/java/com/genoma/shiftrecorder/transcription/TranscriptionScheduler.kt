@@ -102,11 +102,19 @@ object TranscriptionScheduler {
         if (pending.isEmpty()) return 0
         // Dopo un fallimento definitivo non si ritenta da soli a ogni avvio: il tap
         // dell'utente sulla card resta la strada per riprovare.
-        val modelMissing = !com.genoma.shiftrecorder.engine.transcription.VoskModelStore.isInstalled(context.filesDir)
+        val variant = if (prefs.maxQuality) {
+            com.genoma.shiftrecorder.engine.transcription.WhisperModelStore.Variant.MEDIUM
+        } else {
+            com.genoma.shiftrecorder.engine.transcription.WhisperModelStore.Variant.SMALL
+        }
+        val modelMissing = !com.genoma.shiftrecorder.engine.transcription.WhisperModelStore
+            .isInstalled(context.filesDir, variant)
         if (modelMissing && prefs.modelState == TranscriptionPrefs.MODEL_FAILED) return 0
         var queued = 0
+        // Questa coda contiene solo registrazioni rimaste senza testo perche' mancava il motore:
+        // il lavoro va rifatto anche se una riga vecchia di Vosk fosse rimasta nel vault.
         pending.forEach { recordingId ->
-            if (enqueue(context, recordingId, force = false)) queued++
+            if (enqueue(context, recordingId, force = true)) queued++
         }
         return queued
     }

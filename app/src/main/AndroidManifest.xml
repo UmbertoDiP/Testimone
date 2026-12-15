@@ -115,6 +115,17 @@
             android:name=".transcription.TranscribeNowReceiver"
             android:exported="false" />
 
+        <!-- Solo ADB/root (permesso DUMP): rifa' la trascrizione di un intervallo con il motore
+             attuale. Serve dopo un cambio di motore, quando il testo vecchio resta nel vault. -->
+        <receiver
+            android:name=".transcription.RetranscribeReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.genoma.shiftrecorder.action.RETRANSCRIBE" />
+            </intent-filter>
+        </receiver>
+
         <!-- Solo ADB/root (permesso DUMP): forza un giro di backup per la verifica. -->
         <receiver
             android:name=".cloud.BackupNowReceiver"
