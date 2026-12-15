@@ -67,5 +67,23 @@
       "riconciliazione cron ogni 5 minuti su sessioni pagate e abbonamenti"
     ],
     "idempotency": "marcatore unico session:<checkout_session_id> in stripe_events, condiviso dalle tre strade"
+  },
+  "webhook": {
+    "id": "we_1UmuPAAw8n6ItgId2bELEWZi",
+    "url": "https://testimone-api.dipuortoumberto.workers.dev/api/stripe/webhook",
+    "events": [
+      "checkout.session.completed",
+      "invoice.paid",
+      "invoice.payment_failed"
+    ],
+    "status": "enabled",
+    "note": "Secret di firma solo nel Worker (STRIPE_WEBHOOK_SECRET). Slot liberato eliminando l'endpoint ClearCV duplicato e disabilitato we_1U6OLFAw8n6ItgIdjOfknaHc."
+  },
+  "restrictedKey": {
+    "name": "Testimone Cloud",
+    "prefix": "rk_live_51TPKiFAw8n6ItgId",
+    "permissions": "Checkout Sessions scrittura; sezione Billing in lettura (19 risorse); nessun permesso di movimento fondi",
+    "createdAt": "2026-12-15",
+    "note": "Valore completo solo nei secret del Worker (STRIPE_SECRET_KEY). Mai nel repo."
   }
 }

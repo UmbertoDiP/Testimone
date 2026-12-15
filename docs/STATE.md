@@ -1097,3 +1097,30 @@ Landing pubblicata con la copy corretta (`vivavoce` presente, vecchia promessa s
 - **Release draft** creata su GitHub (non pubblicata): serve la prova sul telefono di ML Kit in
   italiano, caricamento della `.so` Vosk, download del modello 49,7 MB, migrazione 14 -> 15 e
   WorkManager. Poi si pubblica.
+
+## 2026-12-15 — Stripe produzione configurato senza intervento umano
+
+Obiettivo: aprire il negozio del cloud in live. Fatto tutto da Genoma: dashboard Stripe via CDP sul
+profilo amministrativo, Stripe MCP per gli endpoint webhook, secret sul Worker da file.
+
+| Passo | Esito |
+|---|---|
+| Chiave ristretta `Testimone Cloud` | creata (`rk_live_51TPKiFAw8n6ItgId…`), **Checkout Sessions scrittura** + sezione Billing in lettura, nessun permesso di movimento fondi |
+| Verifica 2FA | link email aperto nello stesso browser; codice SMS letto dalla notifica del telefono via ADB |
+| Webhook | `we_1UmuPAAw8n6ItgId2bELEWZi` → `/api/stripe/webhook`, eventi `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed` |
+| Slot webhook | eliminato l'endpoint ClearCV duplicato e disabilitato `we_1U6OLFAw8n6ItgIdjOfknaHc` (era 16/16) |
+| Secret sul Worker | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_LIVE_PIN` (interruttore del passaggio live) |
+| Prezzi | 5 `STRIPE_PRICE_*` come vars nel `wrangler.toml`, allineati a `cloud/stripe-catalog.json` |
+| Deploy | versione `aa8aaca5-8702-4958-b8a5-2010d443c9e8` |
+
+Misure dopo il deploy:
+- `/api/health`: `stripeState: live`, `stripeWebhookConfigured: true`, D1 e R2 collegati.
+- webhook senza firma: **400 `invalid_signature`** (fail-closed, nessun evento accettato senza HMAC).
+- chiave ristretta usata davvero: sessione Checkout creata e poi **scaduta** (`status: expired`),
+  nessun pagamento, nessun addebito.
+- `/api/coins/checkout` senza token: **401** (il gate di autenticazione precede Stripe).
+
+Debiti dichiarati:
+- la chiave ha 19 letture della sezione Billing oltre a Subscriptions: sola lettura, non consente
+  rimborsi, payout o trasferimenti; si puo' restringere a 2 autorizzazioni rifacendo il wizard.
+- i secret restano solo su Cloudflare: `STRIPE_SECRET_KEY` non e' piu' leggibile dal dashboard.
