@@ -1132,3 +1132,22 @@ Prova crittografica del webhook (a costo zero, nessun pagamento):
 
 Conclusione: il secret sul Worker e quello dell'endpoint coincidono; il worker accetta solo eventi
 firmati. Il primo evento reale di un cliente passera' dallo stesso cancello.
+
+## 2026-12-15 — 0.18.13 pubblicata dopo le prove sul telefono
+
+- Installata in place la 0.18.13/1813 sopra la 0.18.11: migrazione Room 14 -> 15 passata, registro
+  intatto (25 chiamate, 1468 WhatsApp).
+- **Trascrizione manuale**: registrazione 3:21 (14/12 16:09) trascritta da **Vosk**, confidenza 0,91,
+  ~27 s (RTF ~0,13). ML Kit non e' stato usato perche' al primo giro il modello non era pronto;
+  il sistema ha poi scaricato il pacchetto `it_IT` (55,9 MB) e ora e' disponibile come primario.
+- **Condividi**: il chooser di sistema mostra il file vero (`..._Numero-sconosciuto.m4a`) con WhatsApp,
+  Quick Share, Drive, email. Nessun invio: prova annullata subito.
+- **Catena automatica**: la chiamata di oggi 15:01 (4 s), inserita dopo l'aggiornamento, mostra da sola
+  "Trascrizione non disponibile: nessuna voce riconosciuta". Cioe' broadcast -> scheduler -> worker ->
+  cancello qualita' hanno girato senza intervento. Il caso positivo con parlato arriva alla prossima
+  chiamata vera.
+- **Release v0.18.13 pubblicata** (non piu' bozza): APK 79.320.882 byte, `sha256 88b4f16b...8c5798`,
+  stesso digest caricato su GitHub. Download pubblico verificato (HTTP 200, MIME apk).
+- **Aperto**: `SecureFileStore` cifra con GCM in un colpo solo e una registrazione lunga supera il tetto
+  di 256 MB dell'app (`20261205-082244_Registrazione-ambientale.m4a` resta in chiaro con OOM). Serve il
+  formato a blocchi v2 con lettura v1; da approvare prima di toccare la crittografia.
