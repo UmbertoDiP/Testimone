@@ -1325,3 +1325,21 @@ tag per cornice), lettura v1 mantenuta per i file gia' cifrati. Da approvare per
 - **Test**: 10 casi (`TranscriptLoopGuardTest`) con i quattro loop reali e le negative: 10/10.
 - **APK 0.18.18** (61.587.345 byte, sha256 `ba184f5e74ac89b14333e9bccdec3986bffb4f4b65710ce8dfc342c200e2ce8d`)
   installato via Wi-Fi (`192.168.1.53:5555`).
+
+## Aggiornamento 2026-12-16 06:20 — rigenerazione chiusa: 46 righe, tutte whisper, zero loop
+
+- **Risultato**: 46 righe nel vault, **motore WHISPER al 100%** (zero Vosk, zero ML Kit).
+  43 pubblicate, 3 scartate (2 audio troppo corto, 1 testo troppo sottile). Confidenza media
+  **0,792** (minima 0,608), **7,67 ore** di audio, 7.489 parole.
+- **Confronto con la fotografia Vosk** (23 registrazioni): **23 testi su 23 cambiati**.
+  Casi misurati: `220` era `ERRORE` a 0 parole -> ora `OK` con 552 parole; `10:26` era scartata
+  da Vosk con 5 parole -> ora `OK` con 45; tre righe che Vosk dava `VUOTA` ora hanno testo.
+- **Loop**: il guardiano anti-loop ha tolto su 8 righe esattamente le parole previste dal
+  rilevatore (22, 33, 62, 23, 30, 27, 6, 21). Dopo la ripulitura il report dice
+  **loop consecutivi: 0** su tutte e 46 le righe.
+- **Misura onesta sul motore**: sulle stesse 23 registrazioni Vosk aveva 0 frammenti in loop e
+  whisper 15 (197 parole duplicate) prima del guardiano. Whisper scrive le parole giuste ma
+  degenera senza parlato: i due difetti sono diversi, il guardiano copre il secondo.
+- **Report**: `scripts/confronta-trascrizioni.cjs` ora segnala solo le ripetizioni consecutive
+  (stessa regola del guardiano), non le frasi che tornano nel discorso. Tabella completa in
+  `docs/reports/2026-12-16-confronto-vosk-whisper.txt`.
