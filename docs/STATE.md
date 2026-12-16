@@ -1259,3 +1259,17 @@ tag per cornice), lettura v1 mantenuta per i file gia' cifrati. Da approvare per
 - **Coda accodata**: `--ei days 3` ha messo in coda 158 registrazioni (le segmentazioni ambientali
   sono tante e corte; l'ordinamento parte dalle piu' brevi). La corsia unica le esegue una alla
   volta quando la batteria non e' bassa.
+
+## Aggiornamento 2026-12-16 — telefono sbloccato quando e' al PC
+
+- **Richiesta**: non dover piu' sbloccare con l'impronta ogni volta che il telefono si collega al PC.
+- **Fatto**: `svc power stayon true` (cioe' `stay_on_while_plugged_in=15`, AC|USB|wireless) e
+  `screen_off_timeout=1800000`. Il valore globale sopravvive al riavvio, quindi non va rifatto.
+- **Presidio permanente**: la task pianificata `Genoma ADB Keepalive` aveva
+  `keepAwakeWhileCharging: false`; ora e' `true` e ad ogni giro (quando il telefono e' online)
+  riapplica `svc power stayon true` piu' `wm dismiss-keyguard`. Cosi' anche dopo un riavvio del
+  telefono o del PC lo stato torna a posto da solo.
+- **Lucchetto**: il telefono ha una credenziale reale (LSKF dal 2025-09-24), quindi ADB non puo'
+  disattivare il blocco schermo senza il PIN. Aggiunto `scripts/togli-blocco-schermo.ps1`: chiede
+  il PIN una volta, non lo salva, disattiva il lucchetto (`-Ripristina` lo riattiva).
+- **Verifica**: `mStayOn=true`, `mWakefulness=Awake`, `isKeyguardShowing=false`.

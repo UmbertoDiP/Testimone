@@ -91,6 +91,8 @@ if (-not (Test-Online $active)) {
 if ((Test-Online $active) -and (Test-Shell $active)) {
   if ($cfg.keepAwakeWhileCharging -eq $true) {
     & $adb -s $active shell 'svc power stayon true' 2>$null | Out-Null
+    # Con blocco schermo a scorrimento toglie il lucchetto; con PIN non fa nulla ed e' innocuo.
+    & $adb -s $active shell 'wm dismiss-keyguard' 2>$null | Out-Null
   }
   Log ('OK online=true active=' + $active + ' tcp=' + (Test-Online $serial))
   exit 0
