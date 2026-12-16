@@ -9,8 +9,8 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * I modelli whisper.cpp (MIT) che l'app scarica a runtime. Stanno in `filesDir` come quello
- * di Vosk, mai nell'APK: il piccolo pesa 190 MB, il medio 539 MB.
+ * I modelli whisper.cpp (MIT) che l'app scarica a runtime. Stanno in `filesDir`, mai nell'APK:
+ * il piccolo pesa 190 MB, il medio 539 MB.
  *
  * Perche' due: il piccolo (q5_1) e' il default e sul telefono misura RTF 0,72-0,79; il medio
  * (q5_0) sbaglia meno parole ma costa 2,27x la durata, quindi si accende solo su richiesta.

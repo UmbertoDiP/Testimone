@@ -2,7 +2,7 @@ package com.genoma.shiftrecorder.engine.transcription
 
 /**
  * Aritmetica PCM 16 bit little-endian, pura: si prova in JVM senza emulatore.
- * Serve al riserva Vosk (che vuole mono 16 kHz) e alla misura del picco per la soglia.
+ * Serve alla decodifica in mono 16 kHz e alla misura del picco per la soglia.
  */
 object PcmMath {
 

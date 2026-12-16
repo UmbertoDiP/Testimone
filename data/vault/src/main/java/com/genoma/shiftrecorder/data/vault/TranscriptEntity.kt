@@ -16,11 +16,11 @@ data class TranscriptEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val recordingId: Long,
     val text: String,
-    /** [TranscriptEngineName]: MLKIT oppure VOSK. */
+    /** [TranscriptEngineName]: oggi WHISPER; MLKIT e VOSK restano solo per le righe storiche. */
     val engine: String,
     /** Versione del motore o nome del modello usato: serve a sapere chi ha scritto il testo. */
     val modelVersion: String,
-    /** Media delle confidenze per parola; -1 quando il motore non la espone (ML Kit). */
+    /** Media delle confidenze per parola; -1 quando il motore non la espone. */
     val meanConfidence: Double,
     val durationMs: Long,
     val createdAtEpochMs: Long,

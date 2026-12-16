@@ -96,8 +96,8 @@ class TranscriptionPrefs(context: Context) {
 
         private const val NAME = "testimone_transcription"
         private const val KEY_AUTO = "auto_transcribe"
-        private const val KEY_MODEL_STATE = "vosk_model_state"
-        private const val KEY_MODEL_PROGRESS = "vosk_model_progress"
+        private const val KEY_MODEL_STATE = "whisper_model_state"
+        private const val KEY_MODEL_PROGRESS = "whisper_model_progress"
         private const val KEY_PENDING = "pending_recordings"
         private const val KEY_MAX_QUALITY = "max_quality"
 

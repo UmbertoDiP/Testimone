@@ -9,9 +9,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * La macchina a stati della scelta del motore, senza ML Kit ne' Vosk: i motori sono finti
- * e rispondono quello che serve. E' il seam che rende testabile cio' che sul telefono
- * dipende da SDK proprietari.
+ * La macchina a stati della scelta del motore, senza SDK proprietari: il motore e' finto
+ * e risponde quello che serve. Dal 2026-12-16 il prodotto usa whisper da solo (Vosk rimosso),
+ * quindi i casi che contano sono "whisper risponde", "whisper non c'e'", "whisper fallisce".
  */
 class TranscriptionPolicyTest {
 
@@ -40,113 +40,99 @@ class TranscriptionPolicyTest {
 
     private val file = File("audio.m4a")
 
-    private fun mlkit(
+    private fun whisper(
         available: Boolean = true,
-        result: EngineResult = EngineResult.Success("testo ml kit abbastanza lungo", peak = 900),
+        result: EngineResult = EngineResult.Success("testo whisper abbastanza lungo", meanConfidence = 0.8, peak = 900),
         delayMs: Long = 0L,
         throwOnAvailable: Boolean = false,
-    ) = FakeEngine(TranscriptEngineName.MLKIT, "mlkit-basic", available, result, delayMs, throwOnAvailable)
-
-    private fun vosk(
-        available: Boolean = true,
-        result: EngineResult = EngineResult.Success("testo vosk abbastanza lungo", peak = 900),
-        delayMs: Long = 0L,
-    ) = FakeEngine(TranscriptEngineName.VOSK, VoskModelStore.MODEL_VERSION, available, result, delayMs)
+    ) = FakeEngine(TranscriptEngineName.WHISPER, "whisper-small-q5_1", available, result, delayMs, throwOnAvailable)
 
     @Test
-    fun mlKitDisponibileVince() = runBlocking {
-        val primary = mlkit()
-        val fallback = vosk()
-        val outcome = TranscriptionPolicy.standard(primary, fallback).transcribe(file)
-        assertTrue(outcome is TranscriptionPolicy.Outcome.Completed)
+    fun whisperDisponibileVince() = runBlocking {
+        val engine = whisper()
+        val outcome = TranscriptionPolicy.whisperOnly(engine).transcribe(file)
         val completed = outcome as TranscriptionPolicy.Outcome.Completed
-        assertEquals(TranscriptEngineName.MLKIT, completed.engine)
-        assertEquals(0, fallback.calls)
-    }
-
-    @Test
-    fun seMlKitFallisceSiPassaAVosk() = runBlocking {
-        val primary = mlkit(result = EngineResult.Failure(TranscriptionEngineFailure.UNSUPPORTED, "lingua non supportata"))
-        val fallback = vosk()
-        val outcome = TranscriptionPolicy.standard(primary, fallback).transcribe(file)
-        val completed = outcome as TranscriptionPolicy.Outcome.Completed
-        assertEquals(TranscriptEngineName.VOSK, completed.engine)
-        assertEquals(1, fallback.calls)
-    }
-
-    @Test
-    fun seMlKitLanciaUnEccezioneSiPassaAVosk() = runBlocking {
-        val primary = FakeEngine(
-            TranscriptEngineName.MLKIT,
-            "mlkit-basic",
-            available = true,
-            result = EngineResult.Failure(TranscriptionEngineFailure.ERROR, "crash"),
-        )
-        val outcome = TranscriptionPolicy.standard(primary, vosk()).transcribe(file)
-        assertTrue(outcome is TranscriptionPolicy.Outcome.Completed)
-    }
-
-    @Test
-    fun seMlKitVaInTimeoutScattaLaRiserva() = runBlocking {
-        val primary = mlkit(delayMs = 500L)
-        val fallback = vosk()
-        val started = System.currentTimeMillis()
-        val outcome = TranscriptionPolicy.standard(primary, fallback, timeoutMs = 50L).transcribe(file)
-        val elapsed = System.currentTimeMillis() - started
-        val completed = outcome as TranscriptionPolicy.Outcome.Completed
-        assertEquals(TranscriptEngineName.VOSK, completed.engine)
-        assertTrue("il timeout deve tagliare corto, non aspettare i 500ms (atteso ~50-200)", elapsed < 450L)
-    }
-
-    @Test
-    fun senzaMlKitSiUsaVosk() = runBlocking {
-        val outcome = TranscriptionPolicy.standard(mlkit(available = false), vosk()).transcribe(file)
-        val completed = outcome as TranscriptionPolicy.Outcome.Completed
-        assertEquals(TranscriptEngineName.VOSK, completed.engine)
+        assertEquals(TranscriptEngineName.WHISPER, completed.engine)
+        assertEquals(1, engine.calls)
     }
 
     @Test
     fun senzaModelloSiDichiaraNeedModel() = runBlocking {
-        val outcome = TranscriptionPolicy.standard(
-            mlkit(available = false),
-            vosk(available = false),
-        ).transcribe(file)
+        val outcome = TranscriptionPolicy.whisperOnly(whisper(available = false)).transcribe(file)
         assertTrue(outcome is TranscriptionPolicy.Outcome.NeedModel)
     }
 
     @Test
-    fun mlKitFallitoEModelloAssenteETraNecessarioIlDownload() = runBlocking {
-        val outcome = TranscriptionPolicy.standard(
-            mlkit(result = EngineResult.Failure(TranscriptionEngineFailure.UNSUPPORTED, "no lingua")),
-            vosk(available = false),
-        ).transcribe(file)
+    fun unMotoreCheNonSaDireSeDisponibileNonBlocca() = runBlocking {
+        val outcome = TranscriptionPolicy.whisperOnly(whisper(throwOnAvailable = true)).transcribe(file)
         val need = outcome as TranscriptionPolicy.Outcome.NeedModel
-        assertTrue(need.triedPrimary)
+        assertEquals(false, need.triedPrimary)
     }
 
     @Test
-    fun seAncheLaRiservaFallisceSiRiportaLaCausa() = runBlocking {
-        val outcome = TranscriptionPolicy.standard(
-            mlkit(result = EngineResult.Failure(TranscriptionEngineFailure.UNSUPPORTED, "lingua")),
-            vosk(result = EngineResult.Failure(TranscriptionEngineFailure.ERROR, "modello corrotto")),
-        ).transcribe(file)
+    fun seWhisperFallisceNonCEunAltroMotore() = runBlocking {
+        val engine = whisper(result = EngineResult.Failure(TranscriptionEngineFailure.ERROR, "modello corrotto"))
+        val outcome = TranscriptionPolicy.whisperOnly(engine).transcribe(file)
         val failed = outcome as TranscriptionPolicy.Outcome.Failed
-        assertTrue(failed.reasons.any { it.contains("lingua") })
         assertTrue(failed.reasons.any { it.contains("corrotto") })
     }
 
     @Test
-    fun unMotoreCheNonSaDireSeDisponibileNonBlocca() = runBlocking {
-        val primary = mlkit(throwOnAvailable = true)
-        val outcome = TranscriptionPolicy.standard(primary, vosk()).transcribe(file)
+    fun seWhisperLanciaNonFaCadereLaPolicy() = runBlocking {
+        val engine = object : TranscriptionEngine {
+            override val kind = TranscriptEngineName.WHISPER
+            override val modelVersion = "x"
+            override suspend fun isAvailable() = true
+            override suspend fun transcribe(audioFile: File, onProgress: suspend (Float) -> Unit): EngineResult {
+                throw IllegalStateException("file assente")
+            }
+        }
+        val outcome = TranscriptionPolicy.whisperOnly(engine).transcribe(file)
+        val failed = outcome as TranscriptionPolicy.Outcome.Failed
+        assertTrue(failed.reasons.any { it.contains("file assente") })
+    }
+
+    @Test
+    fun ilTimeoutTagliaUnaChiamataCheNonRisponde() = runBlocking {
+        val started = System.currentTimeMillis()
+        val outcome = TranscriptionPolicy.whisperOnly(whisper(delayMs = 500L), timeoutMs = 50L).transcribe(file)
+        val elapsed = System.currentTimeMillis() - started
+        val failed = outcome as TranscriptionPolicy.Outcome.Failed
+        assertTrue(failed.reasons.any { it.contains("nessuna risposta") })
+        assertTrue("il timeout deve tagliare corto (atteso ~50-200, misurato $elapsed)", elapsed < 450L)
+    }
+
+    @Test
+    fun laRiservaOpzionaleEsisteAncoraPerIlSeam() = runBlocking {
+        val reserve = FakeEngine(
+            "ALTRO",
+            "altro-1",
+            available = true,
+            result = EngineResult.Success("testo di riserva", peak = 700),
+        )
+        val outcome = TranscriptionPolicy(
+            primary = whisper(result = EngineResult.Failure(TranscriptionEngineFailure.ERROR, "guasto")),
+            fallback = reserve,
+        ).transcribe(file)
         val completed = outcome as TranscriptionPolicy.Outcome.Completed
-        assertEquals(TranscriptEngineName.VOSK, completed.engine)
+        assertEquals("ALTRO", completed.engine)
+    }
+
+    @Test
+    fun unaSuccessRiportaLeConfidenzeReali() = runBlocking {
+        val engine = whisper(result = EngineResult.Success("testo", meanConfidence = 0.73, peak = 512))
+        val outcome = TranscriptionPolicy.whisperOnly(engine).transcribe(file)
+        val completed = outcome as TranscriptionPolicy.Outcome.Completed
+        assertEquals(0.73, completed.meanConfidence, 0.0001)
+        assertEquals(512, completed.peak)
     }
 
     @Test
     fun lEtichettaDelMotoreEsceDaUnSoloPosto() {
-        assertEquals("ML Kit", TranscriptionPolicy.label(TranscriptEngineName.MLKIT))
+        assertEquals("Whisper", TranscriptionPolicy.label(TranscriptEngineName.WHISPER))
+        // I motori storici restano leggibili: le righe vecchie nel vault hanno ancora quel nome.
         assertEquals("Vosk", TranscriptionPolicy.label(TranscriptEngineName.VOSK))
+        assertEquals("ML Kit", TranscriptionPolicy.label(TranscriptEngineName.MLKIT))
         assertEquals("ALTRO", TranscriptionPolicy.label("ALTRO"))
     }
 
@@ -168,29 +154,5 @@ class TranscriptionPolicyTest {
             TranscriptionPolicy.MAX_DURATION_TIMEOUT_MS,
             TranscriptionPolicy.timeoutFor(4 * 60 * 60_000L),
         )
-    }
-
-    @Test
-    fun unaSuccessRiportaLeConfidenzeReali() = runBlocking {
-        val primary = mlkit(result = EngineResult.Success("testo", meanConfidence = 0.73, peak = 512))
-        val outcome = TranscriptionPolicy.standard(primary, vosk()).transcribe(file)
-        val completed = outcome as TranscriptionPolicy.Outcome.Completed
-        assertEquals(0.73, completed.meanConfidence, 0.0001)
-        assertEquals(512, completed.peak)
-    }
-
-    @Test
-    fun unMotoreCheLanciaNonFaCadereLaPolicy() = runBlocking {
-        val engine = object : TranscriptionEngine {
-            override val kind = TranscriptEngineName.MLKIT
-            override val modelVersion = "x"
-            override suspend fun isAvailable() = true
-            override suspend fun transcribe(audioFile: File, onProgress: suspend (Float) -> Unit): EngineResult {
-                throw IllegalStateException("file assente")
-            }
-        }
-        val outcome = TranscriptionPolicy.standard(engine, vosk()).transcribe(file)
-        val completed = outcome as TranscriptionPolicy.Outcome.Completed
-        assertEquals(TranscriptEngineName.VOSK, completed.engine)
     }
 }

@@ -11,7 +11,7 @@ const val CONFIDENCE_UNKNOWN = -1.0
  */
 interface TranscriptionEngine {
 
-    /** [com.genoma.shiftrecorder.data.vault.TranscriptEngineName]: MLKIT oppure VOSK. */
+    /** [com.genoma.shiftrecorder.data.vault.TranscriptEngineName]: oggi WHISPER. */
     val kind: String
 
     /** Versione dell'SDK o nome del modello: dice chi ha scritto il testo. */

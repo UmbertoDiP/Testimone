@@ -11,7 +11,7 @@ android {
     defaultConfig {
         minSdk = 31
         consumerProguardFiles("consumer-rules.pro")
-        // whisper.cpp e' compilato solo per arm64: le altre ABI userebbero solo Vosk.
+        // whisper.cpp e' compilato solo per arm64: le altre ABI non avrebbero nessun motore.
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -52,10 +52,7 @@ dependencies {
     // Il picco si misura con lo stesso estrattore gia' usato per la qualita' della cattura.
     implementation(project(":engine:audio"))
 
-    // Motore primario: beta di Google, modello di sistema, nessun modello nostro da scaricare.
-    implementation(libs.mlkit.genai.speech)
-    // Riserva Apache-2.0: il modello italiano si scarica a parte, mai dentro l'APK.
-    implementation(libs.vosk.android)
+    // Un solo motore: whisper.cpp. Vosk e ML Kit sono stati rimossi il 2026-12-16.
 
     testImplementation(libs.junit)
     // org.json reale nei test JVM: su android.jar le classi omonime sono solo stub.

@@ -12,7 +12,6 @@ import com.genoma.shiftrecorder.engine.transcription.PlaintextAudio
 import com.genoma.shiftrecorder.engine.transcription.TranscriptQuality
 import com.genoma.shiftrecorder.engine.transcription.TranscriptRows
 import com.genoma.shiftrecorder.engine.transcription.TranscriptionPolicy
-import com.genoma.shiftrecorder.engine.transcription.VoskTranscriber
 import com.genoma.shiftrecorder.engine.transcription.WhisperModelStore
 import com.genoma.shiftrecorder.engine.transcription.WhisperTranscriber
 import com.genoma.shiftrecorder.summary.SummaryScheduler
@@ -80,12 +79,11 @@ class TranscriptionWorker(
             plaintext = withContext(Dispatchers.IO) {
                 PlaintextAudio.copy(source, applicationContext.cacheDir)
             }
-            // Motore primario whisper.cpp (modello piccolo, o medio se l'utente chiede qualita'
-            // massima); Vosk resta come riserva gia' installata. 2026-12-15.
+            // Motore unico: whisper.cpp (modello piccolo, o medio se l'utente chiede qualita'
+            // massima). Vosk e' stato rimosso il 2026-12-16: sul dialogo vero sbagliava una
+            // parola su tre e l'app si portava dietro un secondo motore per niente.
             val variant = if (prefs.maxQuality) WhisperModelStore.Variant.MEDIUM else WhisperModelStore.Variant.SMALL
-            // Il modello e' il motore: finche' non c'e', la registrazione aspetta il download
-            // invece di accontentarsi di Vosk (che sul dialogo vero sbagliava una parola su tre).
-            // Solo un download fallito in modo definitivo fa scattare la riserva.
+            // Il modello e' il motore: finche' non c'e', la registrazione aspetta il download.
             if (!WhisperModelStore.isInstalled(applicationContext.filesDir, variant)) {
                 prefs.addPending(recordingId)
                 if (prefs.modelState != TranscriptionPrefs.MODEL_FAILED) {
@@ -93,13 +91,12 @@ class TranscriptionWorker(
                     return Result.success()
                 }
             }
-            val policy = TranscriptionPolicy.whisperFirst(
+            val policy = TranscriptionPolicy.whisperOnly(
                 whisper = WhisperTranscriber(
                     filesDir = applicationContext.filesDir,
                     variantProvider = { variant },
                     cacheDir = applicationContext.cacheDir,
                 ),
-                vosk = VoskTranscriber(applicationContext.filesDir),
                 timeoutMs = TranscriptionPolicy.timeoutFor(
                     record.durationMs,
                     if (variant == WhisperModelStore.Variant.MEDIUM) 8 else 3,

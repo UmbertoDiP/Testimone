@@ -1289,3 +1289,23 @@ tag per cornice), lettura v1 mantenuta per i file gia' cifrati. Da approvare per
 - **Costo**: lieve, solo sulle finestre difficili (il fallback e' a tentativi).
 - **Coda**: annullata quella vecchia e riaccodate 159 registrazioni, cosi' i lavori non si
   duplicano e tutte le righe passano dai parametri nuovi.
+
+## Aggiornamento 2026-12-16 — Vosk e ML Kit rimossi dal progetto (0.18.17)
+
+- **Decisione owner**: un solo motore di trascrizione. Tenere Vosk come riserva significava
+  portarsi nell'APK una libreria nativa per un motore che sul dialogo vero sbagliava una parola
+  su tre, e lasciare due strade possibili per lo stesso lavoro.
+- **Rimosso Vosk**: `VoskTranscriber`, `VoskModelStore`, `VoskResultParser`, `VoskModelWorker`,
+  dipendenza `com.alphacephei:vosk-android`, regole ProGuard di JNA. Il modello gia' scaricato
+  (~50 MB in `filesDir/models/vosk-it`) viene cancellato al primo avvio.
+- **Rimosso ML Kit** (`MlKitTranscriber`, `com.google.mlkit:genai-speech-recognition`): era codice
+  morto in produzione, chiamato solo dai test.
+- **Politica**: `TranscriptionPolicy.whisperOnly(...)`; il costruttore accetta ancora una riserva
+  opzionale, ma il prodotto non ne configura nessuna (il seam resta per i test).
+  Se whisper non e' disponibile la registrazione resta in coda; se fallisce, ritenta.
+- **Chiavi**: `whisper_model_state` / `whisper_model_progress` (prima `vosk_*`). Lo stato viene
+  riallineato leggendo il modello su disco all'avvio, cosi' la UI non mostra "assente" a vuoto.
+- **Compatibilita'**: le etichette `Vosk` e `ML Kit` restano nella tabella solo per leggere le
+  righe storiche; nessun motore puo' piu' scriverle. Nessuna migrazione distruttiva.
+- **Test**: `TranscriptionPolicyTest` riscritto sul motore unico (12 casi verdi), suite JVM
+  `:engine:transcription`, `:data:vault` e `:app` verde.

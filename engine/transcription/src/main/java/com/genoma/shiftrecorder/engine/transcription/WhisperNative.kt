@@ -5,7 +5,7 @@ package com.genoma.shiftrecorder.engine.transcription
  * arrivano da jniLibs/arm64-v8a; il wrapper JNI e' `src/main/cpp/whisper_jni.c`.
  *
  * Se il telefono non e' arm64 la libreria non si carica: [available] diventa false e la
- * politica ricade su Vosk, senza crash.
+ * trascrizione resta in coda invece di produrre testo sbagliato.
  */
 internal object WhisperNative {
 

@@ -15,7 +15,7 @@ import java.io.IOException
  */
 object PcmStreamDecoder {
 
-    /** Blocco dato a Vosk: 8 KB = 4096 campioni = 256 ms a 16 kHz. */
+    /** Blocco di decodifica: 8 KB = 4096 campioni = 256 ms a 16 kHz. */
     const val FEED_CHUNK_BYTES = 8 * 1024
 
     data class Summary(

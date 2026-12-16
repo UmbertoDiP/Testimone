@@ -24,7 +24,7 @@ object PlaintextAudio {
     fun copy(source: File, cacheDir: File): File {
         if (!source.exists() || !source.isFile) throw IOException("file del vault assente")
         val dir = dir(cacheDir).apply { mkdirs() }
-        // L'estensione resta quella vera: ML Kit sceglie il decodificatore anche dal nome.
+        // L'estensione resta quella vera: il decodificatore la usa anche per scegliere il formato.
         val extension = source.name.substringAfterLast('.', "")
             .lowercase()
             .filter { it.isLetterOrDigit() }

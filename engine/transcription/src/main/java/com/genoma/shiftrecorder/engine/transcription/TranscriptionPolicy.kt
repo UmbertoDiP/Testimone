@@ -6,12 +6,13 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Chi trascrive, in che ordine e cosa si dice all'utente quando nessuno dei due motori
- * puo' rispondere. La scelta sta in un punto solo: cambiare il primario e' una riga.
+ * Chi trascrive, in che ordine e cosa si dice all'utente quando il motore non puo' rispondere.
+ * Dal 2026-12-16 il motore e' uno solo (whisper.cpp): la riserva resta come parametro opzionale
+ * per i test, ma il prodotto non ne configura nessuna.
  */
 class TranscriptionPolicy(
     private val primary: TranscriptionEngine,
-    private val fallback: TranscriptionEngine,
+    private val fallback: TranscriptionEngine? = null,
     private val timeoutMs: Long = DEFAULT_TIMEOUT_MS,
 ) {
 
@@ -24,15 +25,15 @@ class TranscriptionPolicy(
             val peak: Int?,
         ) : Outcome
 
-        /** Nessun motore disponibile e modello di riserva assente: serve il download. */
+        /** Nessun motore disponibile: serve il modello. */
         data class NeedModel(val triedPrimary: Boolean, val detail: String) : Outcome
 
-        /** Il modello c'e' ma i motori hanno fallito: si puo' ritentare piu' tardi. */
+        /** Il modello c'e' ma il motore ha fallito: si puo' ritentare piu' tardi. */
         data class Failed(val reasons: List<String>) : Outcome
     }
 
     /**
-     * Prova il primario; se non e' disponibile, fallisce o va in timeout, prova la riserva.
+     * Prova il primario; se non e' disponibile o fallisce, prova la riserva quando c'e'.
      * Il timeout vale per singolo motore: 120 s coprono una chiamata lunga senza lasciare
      * il worker appeso per sempre.
      */
@@ -48,15 +49,20 @@ class TranscriptionPolicy(
             }
         }
 
-        if (available(fallback)) {
-            when (val result = attempt(fallback, audioFile, onProgress)) {
-                is EngineResult.Success -> return complete(fallback, result)
+        val reserve = fallback
+        if (reserve != null && available(reserve)) {
+            when (val result = attempt(reserve, audioFile, onProgress)) {
+                is EngineResult.Success -> return complete(reserve, result)
                 is EngineResult.Failure -> {
                     val reasons = listOfNotNull(primaryFailure?.detail, result.detail)
                         .filter { it.isNotBlank() }
                     return Outcome.Failed(reasons.ifEmpty { listOf(result.code) })
                 }
             }
+        }
+
+        if (primaryFailure != null) {
+            return Outcome.Failed(listOfNotNull(primaryFailure.detail.ifBlank { primaryFailure.code }))
         }
 
         return Outcome.NeedModel(
@@ -108,6 +114,10 @@ class TranscriptionPolicy(
         /** whisper small sul telefono misura RTF 0,79: un'ora di audio sono ~47 minuti di calcolo. */
         const val MAX_DURATION_TIMEOUT_MS = 90 * 60_000L
 
+        /** L'unico motore del prodotto: whisper.cpp, nessuna riserva da tenere viva. */
+        fun whisperOnly(whisper: TranscriptionEngine, timeoutMs: Long = DEFAULT_TIMEOUT_MS): TranscriptionPolicy =
+            TranscriptionPolicy(primary = whisper, fallback = null, timeoutMs = timeoutMs)
+
         /**
          * Un tetto fisso taglia le chiamate lunghe: su un telefono lento la trascrizione
          * costa piu' del tempo reale. Tre volte la durata, con pavimento e soffitto.
@@ -118,24 +128,9 @@ class TranscriptionPolicy(
                 .coerceAtMost(MAX_DURATION_TIMEOUT_MS)
 
         /**
-         * Ordine di scelta del prodotto, aggiornato il 2026-12-15: whisper.cpp prima (16% di
-         * errore con il modello piccolo) e Vosk come riserva gia' installata.
-         * ML Kit resta fuori da questa catena: su questo telefono non e' disponibile.
+         * Etichetta leggibile nei log e nei report, senza stringhe duplicate in giro.
+         * Restano le etichette dei motori storici: le righe vecchie si leggono ancora.
          */
-        fun whisperFirst(
-            whisper: TranscriptionEngine,
-            vosk: TranscriptionEngine,
-            timeoutMs: Long = DEFAULT_TIMEOUT_MS,
-        ): TranscriptionPolicy = TranscriptionPolicy(whisper, vosk, timeoutMs)
-
-        /** Ordine di scelta del prodotto: ML Kit prima, Vosk come riserva Apache-2.0. */
-        fun standard(
-            mlKit: TranscriptionEngine,
-            vosk: TranscriptionEngine,
-            timeoutMs: Long = DEFAULT_TIMEOUT_MS,
-        ): TranscriptionPolicy = TranscriptionPolicy(mlKit, vosk, timeoutMs)
-
-        /** Etichetta leggibile nei log e nei report, senza stringhe duplicate in giro. */
         fun label(engine: String): String = when (engine) {
             TranscriptEngineName.MLKIT -> "ML Kit"
             TranscriptEngineName.VOSK -> "Vosk"

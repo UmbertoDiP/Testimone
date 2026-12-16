@@ -21,8 +21,6 @@ credentials = "1.6.0"
 googleid = "1.1.0"
 work = "2.9.1"
 biometric = "1.1.0"
-mlkitGenaiSpeech = "1.0.0-beta1"
-vosk = "0.3.75"
 robolectric = "4.18.1"
 androidxTestCore = "1.6.1"
 
@@ -68,10 +66,7 @@ androidx-credentials-play-services-auth = { module = "androidx.credentials:crede
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 
-# Trascrizione on-device. ML Kit GenAI Speech Recognition e' la beta di Google (AAR 1,13 MB,
-# modello di sistema); Vosk e' la riserva Apache-2.0 col modello italiano scaricato a parte.
-mlkit-genai-speech = { module = "com.google.mlkit:genai-speech-recognition", version.ref = "mlkitGenaiSpeech" }
-vosk-android = { module = "com.alphacephei:vosk-android", version.ref = "vosk" }
+# Un solo motore di trascrizione: whisper.cpp, compilato nel modulo. Vosk e ML Kit rimossi.
 
 # Client forkato Testimone Bridge (basato su Porter-API MIT).
 bridge-api = { module = "com.genoma.testimone.bridge:api", version.ref = "bridge" }

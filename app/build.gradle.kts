@@ -142,7 +142,7 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
-        // Telefono reale arm64 e emulatore x86_64: le altre ABI di libvosk pesano 28 MB e non servono.
+        // Solo arm64: il telefono reale. Le altre ABI non servono a nessun motore.
         jniLibs {
             excludes += listOf(
                 "lib/armeabi/**",
