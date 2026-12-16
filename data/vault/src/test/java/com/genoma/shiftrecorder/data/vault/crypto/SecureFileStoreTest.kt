@@ -142,6 +142,49 @@ class SecureFileStoreTest {
         assertTrue("Il sidecar deve essere preservato se il file e' gia' cifrato", SecureFileStore.sidecarFor(f1).exists())
     }
 
+    @Test
+    fun `file grande usa il formato a blocchi e torna identico`() {
+        val original = ByteArray(33 * 1024 * 1024 + 123).also { SecureRandom().nextBytes(it) }
+        val expectedSha = sha256(original)
+        val file = tempFolder.newFile("ambient_301mb.m4a").apply { writeBytes(original) }
+
+        val envelope = SecureFileStore.encryptInPlace(file, expectedSha)
+
+        assertEquals("Formato a blocchi", 2, envelope.version.toInt())
+        assertTrue("Dimensione blocco valorizzata", envelope.chunkSizeBytes > 0)
+        assertEquals(expectedSha, SecureFileStore.sha256Plaintext(file))
+        assertEquals(original.size.toLong(), SecureFileStore.plaintextLength(file))
+        assertArrayEquals(original, SecureFileStore.readDecryptedBytes(file))
+    }
+
+    @Test
+    fun `blocco manomesso non decifra`() {
+        val original = ByteArray(33 * 1024 * 1024 + 7).also { SecureRandom().nextBytes(it) }
+        val file = tempFolder.newFile("manomesso.m4a").apply { writeBytes(original) }
+        SecureFileStore.encryptInPlace(file, sha256(original))
+
+        java.io.RandomAccessFile(file, "rw").use { raf ->
+            raf.seek(raf.length() / 2)
+            val value = raf.read()
+            raf.seek(raf.length() / 2)
+            raf.write(value xor 0x01)
+        }
+
+        assertThrows(IOException::class.java) { SecureFileStore.readDecryptedBytes(file) }
+    }
+
+    @Test
+    fun `blocco finale mancante non decifra`() {
+        val original = ByteArray(33 * 1024 * 1024 + 7).also { SecureRandom().nextBytes(it) }
+        val file = tempFolder.newFile("troncato.m4a").apply { writeBytes(original) }
+        SecureFileStore.encryptInPlace(file, sha256(original))
+
+        val length = file.length()
+        java.io.RandomAccessFile(file, "rw").use { it.setLength(length - 8) }
+
+        assertThrows(IOException::class.java) { SecureFileStore.readDecryptedBytes(file) }
+    }
+
     private fun sha256(data: ByteArray): String =
         MessageDigest.getInstance("SHA-256")
             .digest(data)

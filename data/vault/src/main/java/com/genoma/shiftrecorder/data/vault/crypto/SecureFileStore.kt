@@ -16,6 +16,7 @@ import java.nio.ByteBuffer
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.security.GeneralSecurityException
 import javax.crypto.Cipher
 import javax.crypto.CipherInputStream
 import javax.crypto.CipherOutputStream
@@ -44,7 +45,23 @@ object SecureFileStore {
     private const val MASTER_KEY_ALIAS = "com.genoma.shiftrecorder.vault.master.v1"
 
     private const val MAGIC = 0x5352454E // "SREN" (ShiftRecorder ENcrypted)
-    private const val FORMAT_VERSION: Byte = 1
+
+    /** Formato storico: un solo flusso GCM su tutto il file. */
+    private const val FORMAT_VERSION_STREAM: Byte = 1
+
+    /** Formato a blocchi indipendenti: obbligatorio oltre [CHUNKED_THRESHOLD_BYTES]. */
+    private const val FORMAT_VERSION_CHUNKED: Byte = 2
+
+    /**
+     * Da questa dimensione in su si cifra a blocchi. AES/GCM di Android (Conscrypt) accumula
+     * TUTTO il ciphertext in un ByteArrayOutputStream fino a doFinal ("AEAD buffers everything
+     * until a final output"): con heap da 268 MB un file da 64 MB chiede 128 MB, uno da 177 MB
+     * non si cifra affatto e resta in chiaro nel vault.
+     */
+    private const val CHUNKED_THRESHOLD_BYTES = 32L * 1024 * 1024
+
+    /** Dimensione del blocco in chiaro: il picco di memoria e' circa il doppio. */
+    private const val CHUNK_BYTES = 4 * 1024 * 1024
 
     private const val AES_KEY_BITS = 256
     private const val AES_KEY_BYTES = 32
@@ -75,7 +92,11 @@ object SecureFileStore {
         val payloadIv: ByteArray,
         val plaintextSizeBytes: Long,
         val plaintextSha256: String,
-    )
+        /** Solo formato 2: byte di plaintext per blocco. Zero nel formato 1. */
+        val chunkSizeBytes: Int = 0,
+    ) {
+        val chunked: Boolean get() = version == FORMAT_VERSION_CHUNKED
+    }
 
     data class MigrationStats(
         val totalChecked: Int,
@@ -145,27 +166,15 @@ object SecureFileStore {
         val cipherTmp = File(targetFile.parentFile, "${targetFile.name}.ctmp")
         val sidecarTmp = File(targetFile.parentFile, "${targetFile.name}.etmp")
 
+        val chunked = plaintextSize > CHUNKED_THRESHOLD_BYTES
+        val chunkSize = if (chunked) CHUNK_BYTES else 0
         try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(
-                Cipher.ENCRYPT_MODE,
-                SecretKeySpec(dek, "AES"),
-                GCMParameterSpec(GCM_TAG_BITS, payloadIv),
-            )
-
             FileInputStream(targetFile).use { input ->
                 FileOutputStream(cipherTmp).use { rawOut ->
-                    CipherOutputStream(rawOut, cipher).use { cipherOut ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            if (read > 0) {
-                                digest.update(buffer, 0, read)
-                                cipherOut.write(buffer, 0, read)
-                            }
-                        }
-                        cipherOut.flush()
+                    if (chunked) {
+                        sealChunked(input, rawOut, dek, payloadIv, chunkSize, plaintextSize, digest)
+                    } else {
+                        sealStream(input, rawOut, dek, payloadIv, digest)
                     }
                     // fsync best-effort: su JVM/alcuni filesystem non e' supportato; l'integrita'
                     // e' gia' garantita dal round-trip GCM eseguito subito dopo.
@@ -180,12 +189,13 @@ object SecureFileStore {
 
             val wrapped = activeKeyProvider().wrapKey(dek)
             val envelope = Envelope(
-                version = FORMAT_VERSION,
+                version = if (chunked) FORMAT_VERSION_CHUNKED else FORMAT_VERSION_STREAM,
                 masterIv = wrapped.iv,
                 wrappedDek = wrapped.ciphertext,
                 payloadIv = payloadIv,
                 plaintextSizeBytes = plaintextSize,
                 plaintextSha256 = actualSha,
+                chunkSizeBytes = chunkSize,
             )
 
             writeEnvelope(sidecarTmp, envelope)
@@ -239,14 +249,24 @@ object SecureFileStore {
             WrappedKey(iv = envelope.masterIv, ciphertext = envelope.wrappedDek),
         )
         return try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(
-                Cipher.DECRYPT_MODE,
-                SecretKeySpec(dek, "AES"),
-                GCMParameterSpec(GCM_TAG_BITS, envelope.payloadIv),
-            )
-            val fis = FileInputStream(targetFile)
-            ZeroingCipherInputStream(fis, cipher, dek)
+            if (envelope.chunked) {
+                ChunkedGcmInputStream(
+                    source = FileInputStream(targetFile),
+                    dek = dek,
+                    baseIv = envelope.payloadIv,
+                    chunkSizeBytes = envelope.chunkSizeBytes,
+                    plaintextSizeBytes = envelope.plaintextSizeBytes,
+                )
+            } else {
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(
+                    Cipher.DECRYPT_MODE,
+                    SecretKeySpec(dek, "AES"),
+                    GCMParameterSpec(GCM_TAG_BITS, envelope.payloadIv),
+                )
+                val fis = FileInputStream(targetFile)
+                ZeroingCipherInputStream(fis, cipher, dek)
+            }
         } catch (t: Throwable) {
             dek.fill(0)
             throw if (t is IOException) t else IOException("Errore apertura stream decifrato", t)
@@ -449,12 +469,32 @@ object SecureFileStore {
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             var totalBytes = 0L
-            // Cifratura a blocchi con update(): CipherInputStream con GCM tiene TUTTO il file in
-            // memoria e su un segmento da 44 MB andava in OutOfMemory (misurato il 2026-12-11
-            // 10:33: la cifratura falliva e il file restava non protetto).
-            decryptChunks(cipherFile, envelope, dek) { buffer, length ->
-                totalBytes += length
-                digest.update(buffer, 0, length)
+            if (envelope.chunked) {
+                ChunkedGcmInputStream(
+                    source = FileInputStream(cipherFile),
+                    dek = dek,
+                    baseIv = envelope.payloadIv,
+                    chunkSizeBytes = envelope.chunkSizeBytes,
+                    plaintextSizeBytes = envelope.plaintextSizeBytes,
+                ).use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        if (read > 0) {
+                            totalBytes += read
+                            digest.update(buffer, 0, read)
+                        }
+                    }
+                }
+            } else {
+                // Cifratura a blocchi con update(): CipherInputStream con GCM tiene TUTTO il file in
+                // memoria e su un segmento da 44 MB andava in OutOfMemory (misurato il 2026-12-11
+                // 10:33: la cifratura falliva e il file restava non protetto).
+                decryptChunks(cipherFile, envelope, dek) { buffer, length ->
+                    totalBytes += length
+                    digest.update(buffer, 0, length)
+                }
             }
             val sha = digest.digest().joinToString("") { "%02x".format(it) }
             if (totalBytes != envelope.plaintextSizeBytes ||
@@ -466,6 +506,90 @@ object SecureFileStore {
             dek.fill(0)
         }
     }
+
+    /**
+     * Cifratura storica: un unico flusso GCM su tutto il file. Conscrypt ne tiene in memoria
+     * l'intero ciphertext, quindi va usata solo sotto [CHUNKED_THRESHOLD_BYTES].
+     */
+    private fun sealStream(
+        input: InputStream,
+        output: java.io.OutputStream,
+        dek: ByteArray,
+        payloadIv: ByteArray,
+        digest: MessageDigest,
+    ) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            Cipher.ENCRYPT_MODE,
+            SecretKeySpec(dek, "AES"),
+            GCMParameterSpec(GCM_TAG_BITS, payloadIv),
+        )
+        CipherOutputStream(output, cipher).use { cipherOut ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (read > 0) {
+                    digest.update(buffer, 0, read)
+                    cipherOut.write(buffer, 0, read)
+                }
+            }
+            cipherOut.flush()
+        }
+    }
+
+    /**
+     * Cifratura a blocchi indipendenti (formato 2): ogni blocco ha il proprio tag GCM e un IV
+     * derivato dal contatore. Indice e numero totale finiscono nel AAD, cosi' riordino e
+     * troncamento non passano inosservati, e la memoria resta quella di un blocco per volta.
+     */
+    private fun sealChunked(
+        input: InputStream,
+        output: java.io.OutputStream,
+        dek: ByteArray,
+        baseIv: ByteArray,
+        chunkSize: Int,
+        plaintextSize: Long,
+        digest: MessageDigest,
+    ) {
+        val totalChunks = ((plaintextSize + chunkSize - 1) / chunkSize).toInt()
+        val buffer = ByteArray(chunkSize)
+        var index = 0
+        while (index < totalChunks) {
+            var filled = 0
+            while (filled < chunkSize) {
+                val read = input.read(buffer, filled, chunkSize - filled)
+                if (read < 0) break
+                filled += read
+            }
+            if (filled <= 0) break
+            digest.update(buffer, 0, filled)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
+                Cipher.ENCRYPT_MODE,
+                SecretKeySpec(dek, "AES"),
+                GCMParameterSpec(GCM_TAG_BITS, chunkIv(baseIv, index)),
+            )
+            cipher.updateAAD(chunkAad(index, totalChunks))
+            output.write(cipher.doFinal(buffer, 0, filled))
+            index++
+        }
+        if (index != totalChunks) {
+            throw IOException("Cifratura a blocchi incompleta: $index di $totalChunks")
+        }
+    }
+
+    /** IV del blocco: gli ultimi 4 byte della base diventano il contatore. */
+    private fun chunkIv(baseIv: ByteArray, index: Int): ByteArray {
+        val iv = baseIv.copyOf(GCM_IV_BYTES)
+        val counter = ByteBuffer.allocate(4).putInt(index).array()
+        System.arraycopy(counter, 0, iv, iv.size - 4, 4)
+        return iv
+    }
+
+    /** AAD: posizione e numero totale dei blocchi, contro riordino e troncamento. */
+    private fun chunkAad(index: Int, totalChunks: Int): ByteArray =
+        ByteBuffer.allocate(16).putLong(index.toLong()).putLong(totalChunks.toLong()).array()
 
     /**
      * Decifra a blocchi con memoria costante. Il tag GCM si verifica alla fine (doFinal): se il
@@ -537,7 +661,8 @@ object SecureFileStore {
             2 + envelope.wrappedDek.size +
             2 + envelope.payloadIv.size +
             8 +
-            2 + shaBytes.size
+            2 + shaBytes.size +
+            if (envelope.chunked) 4 else 0
 
         val buf = ByteBuffer.allocate(capacity)
         buf.putInt(MAGIC)
@@ -551,6 +676,9 @@ object SecureFileStore {
         buf.putLong(envelope.plaintextSizeBytes)
         buf.putShort(shaBytes.size.toShort())
         buf.put(shaBytes)
+        if (envelope.chunked) {
+            buf.putInt(envelope.chunkSizeBytes)
+        }
 
         FileOutputStream(sidecar).use { out ->
             out.write(buf.array())
@@ -566,7 +694,9 @@ object SecureFileStore {
         val magic = buf.int
         if (magic != MAGIC) throw IOException("Magic header sidecar non valido")
         val version = buf.get()
-        if (version != FORMAT_VERSION) throw IOException("Versione sidecar non supportata: $version")
+        if (version != FORMAT_VERSION_STREAM && version != FORMAT_VERSION_CHUNKED) {
+            throw IOException("Versione sidecar non supportata: $version")
+        }
 
         val masterIvLen = buf.short.toInt() and 0xFFFF
         if (buf.remaining() < masterIvLen + 2) throw IOException("Master IV invalido")
@@ -584,6 +714,12 @@ object SecureFileStore {
         val shaLen = buf.short.toInt() and 0xFFFF
         if (buf.remaining() < shaLen) throw IOException("SHA-256 sidecar invalido")
         val shaBytes = ByteArray(shaLen).also { buf.get(it) }
+        val chunkSize = if (version == FORMAT_VERSION_CHUNKED) {
+            if (buf.remaining() < 4) throw IOException("Dimensione blocco mancante")
+            buf.int.also { if (it <= 0) throw IOException("Dimensione blocco non valida: $it") }
+        } else {
+            0
+        }
 
         return Envelope(
             version = version,
@@ -592,6 +728,7 @@ object SecureFileStore {
             payloadIv = payloadIv,
             plaintextSizeBytes = plaintextSize,
             plaintextSha256 = String(shaBytes, Charsets.UTF_8),
+            chunkSizeBytes = chunkSize,
         )
     }
 
@@ -650,6 +787,89 @@ object SecureFileStore {
                 plain = out
                 offset = 0
                 length = out.size
+            }
+            return true
+        }
+
+        override fun close() {
+            try {
+                runCatching { source.close() }
+            } finally {
+                dek.fill(0)
+            }
+        }
+    }
+
+    /**
+     * Stream decifrato del formato 2: un blocco per volta, tag verificato subito e DEK azzerata
+     * alla chiusura, come [ZeroingCipherInputStream].
+     */
+    private class ChunkedGcmInputStream(
+        private val source: InputStream,
+        private val dek: ByteArray,
+        baseIv: ByteArray,
+        chunkSizeBytes: Int,
+        private val plaintextSizeBytes: Long,
+    ) : InputStream() {
+
+        private val baseIv = baseIv.copyOf(GCM_IV_BYTES)
+        private val chunkSize = chunkSizeBytes
+        private val totalChunks = ((plaintextSizeBytes + chunkSizeBytes - 1) / chunkSizeBytes).toInt()
+        private val cipherBuffer = ByteArray(chunkSizeBytes + GCM_TAG_BITS / 8)
+        private var plain: ByteArray? = null
+        private var offset = 0
+        private var length = 0
+        private var index = 0
+        private var eof = false
+
+        override fun read(): Int {
+            if (!ensure()) return -1
+            return plain!![offset++].toInt() and 0xFF
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            if (!ensure()) return -1
+            val n = minOf(len, length - offset)
+            System.arraycopy(plain!!, offset, b, off, n)
+            offset += n
+            return n
+        }
+
+        private fun ensure(): Boolean {
+            while (length - offset <= 0) {
+                if (eof) return false
+                if (index >= totalChunks) {
+                    eof = true
+                    return false
+                }
+                val plainLen = if (index == totalChunks - 1) {
+                    (plaintextSizeBytes - index.toLong() * chunkSize).toInt()
+                } else {
+                    chunkSize
+                }
+                val cipherLen = plainLen + GCM_TAG_BITS / 8
+                var filled = 0
+                while (filled < cipherLen) {
+                    val read = source.read(cipherBuffer, filled, cipherLen - filled)
+                    if (read < 0) throw IOException("Blocco ${index + 1}/$totalChunks troncato")
+                    filled += read
+                }
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(
+                    Cipher.DECRYPT_MODE,
+                    SecretKeySpec(dek, "AES"),
+                    GCMParameterSpec(GCM_TAG_BITS, SecureFileStore.chunkIv(baseIv, index)),
+                )
+                cipher.updateAAD(SecureFileStore.chunkAad(index, totalChunks))
+                plain = try {
+                    cipher.doFinal(cipherBuffer, 0, cipherLen)
+                } catch (t: GeneralSecurityException) {
+                    throw IOException("Blocco ${index + 1}/$totalChunks non autenticato", t)
+                }
+                offset = 0
+                length = plain!!.size
+                index++
             }
             return true
         }

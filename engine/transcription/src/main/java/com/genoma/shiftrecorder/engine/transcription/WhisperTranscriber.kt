@@ -114,7 +114,10 @@ class WhisperTranscriber(
                             probSum += prob
                             probCount++
                         }
-                        offset += maxOf(1, frames - OVERLAP_FRAMES)
+                        // Con meno della sovrapposizione rimasta si consuma tutto: avanzare di
+                        // "frames - overlap" qui darebbe 0 e il ciclo ripartirebbe dallo stesso
+                        // punto per sempre.
+                        offset += if (frames <= OVERLAP_FRAMES) frames else frames - OVERLAP_FRAMES
                         val done = offset.toDouble() / totalFrames.toDouble()
                         onProgress((0.05 + 0.95 * done).toFloat().coerceIn(0f, 1f))
                     }

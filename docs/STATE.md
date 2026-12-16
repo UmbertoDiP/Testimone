@@ -1231,3 +1231,31 @@ tag per cornice), lettura v1 mantenuta per i file gia' cifrati. Da approvare per
   moltiplicato (`TranscriptExport.save(..., overwrite = true)`), perche' logcat su questa ROM non
   mostra i log delle app in background.
 
+
+## Aggiornamento 2026-12-16 notte — la prima trascrizione whisper vera, e i due guasti trovati
+
+- **Misura, non ipotesi**: gli stack dei thread raccolti dall'app (`--ez stacks`, dodici campioni
+  al secondo) hanno mostrato `PcmStreamDecoder.decode <- WhisperTranscriber.decodeToPcm`: whisper
+  stava lavorando, non era lento. 132 s di audio: decodifica 2,1-2,5 s, `whisper_full` 63-104 s
+  (dipende dal carico), 5 segmenti, 111 parole, confidenza media 0,754, riga `engine=WHISPER`
+  scritta con `status=OK`.
+- **Guasto 1 — ciclo infinito sulle finestre**: `offset += maxOf(1, frames - OVERLAP_FRAMES)`.
+  Sull'ultimo pezzo restano 32.000 campioni, esattamente la sovrapposizione: l'avanzamento andava
+  a 1 campione, quindi 32.000 giri da 2 s (12 s di calcolo ciascuno) su una registrazione da 132 s.
+  Il lavoro non finiva mai: ecco perche' dopo tre ore le 23 righe erano identiche. Ora, se resta
+  meno della sovrapposizione, si consuma il residuo ed esce.
+- **Guasto 2 — AES/GCM non regge i file grandi**: il campione in flagrante era
+  `ByteArrayOutputStream.grow <- CipherOutputStream.write <- SecureFileStore.encryptInPlace`.
+  Conscrypt (l'AES/GCM di Android) dichiara `getOutputSizeForUpdate() = 0` e accoda TUTTO il
+  ciphertext in memoria fino a `doFinal`. Su heap da 268 MB: un file da 177 MB chiede 128 MB, poi
+  256 MB, poi OOM. Le due registrazioni ambientali da **177 MB** e **301 MB** non si cifravano,
+  restavano in chiaro e un ciclo di ritentativi ogni ~3,4 s teneva la CPU al 570% per ore (era il
+  garbage collector, non whisper). Fix: **formato 2 a blocchi da 4 MB** (GCM indipendente per
+  blocco, IV = base 8 byte + contatore 4 byte, indice e totale blocchi nel AAD contro riordino e
+  troncamento). Il formato 1 resta leggibile; sotto i 32 MB si scrive ancora formato 1.
+- **Prove**: tre nuovi test JVM (33 MB round-trip, blocco manomesso, blocco finale mancante) oltre
+  ai tre esistenti, tutti verdi. Sul telefono: dopo l'installazione del formato 2, **zero
+  OutOfMemoryError in 70 s** (prima erano decine) e processo fermo allo 0% di CPU.
+- **Coda accodata**: `--ei days 3` ha messo in coda 158 registrazioni (le segmentazioni ambientali
+  sono tante e corte; l'ordinamento parte dalle piu' brevi). La corsia unica le esegue una alla
+  volta quando la batteria non e' bassa.

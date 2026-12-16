@@ -74,6 +74,23 @@ class RetranscribeActivity : Activity() {
                         true
                     }.getOrDefault(false)
                     trace("quiet: lavori annullati=$cancelled")
+                } else if (intent.getBooleanExtra(EXTRA_STACKS, false)) {
+                    // Diagnosi: chi alloca 128 MB? Ogni secondo lo stack dei thread di lavoro.
+                    repeat(12) { round ->
+                        val stacks = Thread.getAllStackTraces()
+                        val interesting = stacks.filterKeys { thread ->
+                            val name = thread.name
+                            name.startsWith("DefaultDispatch") || name.startsWith("androidx.work") ||
+                                name.startsWith("WM.task") || name.startsWith("arch_disk_io")
+                        }
+                        for ((thread, frames) in interesting) {
+                            val top = frames.take(10).joinToString(" <- ") {
+                                it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber
+                            }
+                            trace("stack[$round] ${thread.name}: $top")
+                        }
+                        kotlinx.coroutines.delay(1000)
+                    }
                 } else if (wipe) {
                     // Un lavoro a meta' scriverebbe su una riga appena cancellata: si ferma prima.
                     TranscriptionScheduler.cancelAll(appContext)
@@ -269,6 +286,7 @@ class RetranscribeActivity : Activity() {
         const val EXTRA_IDS = "ids"
         const val EXTRA_WIPE = "wipe"
         const val EXTRA_QUIET = "quiet"
+        const val EXTRA_STACKS = "stacks"
         const val EXTRA_WIPE_ALL = "wipeAll"
         private const val WHISPER_ENGINE = "WHISPER"
         private const val TOKEN = "genoma-rigenera"
