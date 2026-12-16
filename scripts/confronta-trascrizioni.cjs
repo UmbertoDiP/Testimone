@@ -21,21 +21,58 @@ const read = (path) => {
 const after = read(afterPath);
 const before = beforePath ? read(beforePath) : null;
 
-// Un giro di ripetizione si vede cosi': la stessa sequenza di sei parole torna almeno due volte.
-function loopRatio(text) {
-  const words = String(text || '').toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length < 12) return 0;
-  let repeated = 0;
-  for (let size = 12; size >= 6; size--) {
-    const seen = new Map();
-    for (let i = 0; i + size <= words.length; i++) {
-      const key = words.slice(i, i + size).join(' ');
-      seen.set(key, (seen.get(key) || 0) + 1);
+// Un loop vero e' lo stesso frammento ripetuto DI FILA (stessa regola del guardiano on-device).
+// Una frase che torna piu' tardi nel discorso e' lingua normale: prima veniva segnalata e il
+// report diceva 14 loop quando i loop veri erano 4.
+function loopRuns(text) {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const MIN_REPEATS = 3;
+  const SINGLE_REPEATS = 6;
+  const MAX_WORDS = 12;
+  const repeats = (start, size) => {
+    let n = 1;
+    let cursor = start + size;
+    while (cursor + size <= words.length) {
+      let same = true;
+      for (let offset = 0; offset < size; offset++) {
+        if (words[cursor + offset] !== words[start + offset]) {
+          same = false;
+          break;
+        }
+      }
+      if (!same) break;
+      n++;
+      cursor += size;
     }
-    for (const count of seen.values()) if (count > 1) repeated = Math.max(repeated, count);
-    if (repeated > 1) break;
+    return n;
+  };
+  let runs = 0;
+  let removed = 0;
+  let index = 0;
+  while (index < words.length) {
+    const available = words.length - index;
+    const maxSize = Math.min(MAX_WORDS, Math.floor(available / MIN_REPEATS));
+    let best = null;
+    let bestRemoved = 0;
+    for (let size = maxSize; size >= 1; size--) {
+      const required = size === 1 ? SINGLE_REPEATS : MIN_REPEATS;
+      const n = repeats(index, size);
+      if (n < required) continue;
+      const took = size * (n - 1);
+      if (took > bestRemoved || (took === bestRemoved && best && size < best.size)) {
+        best = { size, n };
+        bestRemoved = took;
+      }
+    }
+    if (!best) {
+      index++;
+      continue;
+    }
+    runs++;
+    removed += best.size * (best.n - 1);
+    index += best.size * best.n;
   }
-  return repeated;
+  return { runs, removed };
 }
 
 const oneLine = (text, max = 120) => String(text || '').replace(/\s+/g, ' ').trim().slice(0, max) || '(vuoto)';
@@ -49,8 +86,8 @@ if (!before) {
   console.log(`righe: ${after.length} · motori: ${engines(after)}\n`);
   const loops = [];
   for (const row of after) {
-    const ratio = loopRatio(row.text);
-    if (ratio > 1) loops.push({ id: row.recordingId, ratio });
+    const { runs, removed } = loopRuns(row.text);
+    if (runs > 0) loops.push({ id: row.recordingId, runs, removed });
     console.log(
       [
         String(row.recordingId).padStart(4),
@@ -59,12 +96,12 @@ if (!before) {
         String(row.status || '-').padEnd(7),
         `parole ${String(row.words || 0).padStart(4)}`,
         `conf ${row.meanConfidence >= 0 ? row.meanConfidence.toFixed(2) : '-'}`,
-        ratio > 1 ? `LOOP x${ratio}` : '       ',
+        runs > 0 ? `LOOP x${runs}` : '       ',
         oneLine(row.text, 90),
       ].join(' '),
     );
   }
-  console.log(`\npossibili loop: ${loops.length}${loops.length ? ' -> ' + loops.map((l) => l.id + ' x' + l.ratio).join(', ') : ''}`);
+  console.log(`\nloop consecutivi: ${loops.length}${loops.length ? ' -> ' + loops.map((l) => l.id + ' x' + l.runs + ' (' + l.removed + ' parole)').join(', ') : ''}`);
   process.exit(0);
 }
 
