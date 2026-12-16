@@ -54,6 +54,7 @@ class WhisperTranscriber(
             var context = 0L
             try {
                 onProgress(0.02f)
+                val decodeStart = System.currentTimeMillis()
                 val peak = decodeToPcm(audioFile, pcmFile)
                 val totalFrames = (pcmFile.length() / 2L).toInt()
                 if (totalFrames <= 0) {
@@ -64,7 +65,10 @@ class WhisperTranscriber(
                 }
 
                 onProgress(0.05f)
+                Log.i(TAG, "pcm: $totalFrames campioni in ${System.currentTimeMillis() - decodeStart} ms (picco $peak)")
+                val initStart = System.currentTimeMillis()
                 context = WhisperNative.initContext(WhisperModelStore.modelFile(filesDir, variant).absolutePath)
+                Log.i(TAG, "contesto whisper: $context in ${System.currentTimeMillis() - initStart} ms")
                 if (context == 0L) {
                     return@withContext EngineResult.Failure(
                         TranscriptionEngineFailure.ERROR,
@@ -82,7 +86,14 @@ class WhisperTranscriber(
                         val frames = minOf(WINDOW_FRAMES, totalFrames - offset)
                         if (frames <= 0) break
                         val samples = readWindow(pcm, offset, frames)
+                        val windowStart = System.currentTimeMillis()
+                        Log.i(TAG, "finestra ${offset / PcmMath.TARGET_RATE}s: ${samples.size} campioni, avvio whisper_full")
                         val rc = WhisperNative.transcribe(context, THREADS, language, samples)
+                        Log.i(
+                            TAG,
+                            "finestra ${offset / PcmMath.TARGET_RATE}s: rc=$rc in " +
+                                "${System.currentTimeMillis() - windowStart} ms",
+                        )
                         if (rc < 0) {
                             return@withContext EngineResult.Failure(
                                 TranscriptionEngineFailure.ERROR,
@@ -90,6 +101,7 @@ class WhisperTranscriber(
                             )
                         }
                         val segments = WhisperNative.segmentCount(context)
+                        Log.i(TAG, "finestra ${offset / PcmMath.TARGET_RATE}s: $segments segmenti")
                         for (index in 0 until segments) {
                             val piece = WhisperNative.segment(context, index).trim()
                             if (piece.isNotEmpty()) {

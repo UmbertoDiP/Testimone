@@ -45,6 +45,10 @@ object PcmStreamDecoder {
 
             var rate = format.intOr(MediaFormat.KEY_SAMPLE_RATE, PcmMath.TARGET_RATE)
             var channels = format.intOr(MediaFormat.KEY_CHANNEL_COUNT, 1)
+            android.util.Log.i(
+                "PcmStreamDecoder",
+                "file=${file.name} bytes=${file.length()} mime=$mime rate=$rate ch=$channels",
+            )
 
             val codec = MediaCodec.createDecoderByType(mime)
             var peak = 0
@@ -85,6 +89,12 @@ object PcmStreamDecoder {
                         else -> if (index >= 0) {
                             val buffer = codec.getOutputBuffer(index)
                             if (buffer != null && info.size > 0) {
+                                if (info.size > 4 * 1024 * 1024) {
+                                    android.util.Log.w(
+                                        "PcmStreamDecoder",
+                                        "buffer enorme: ${info.size} byte, offset=${info.offset}",
+                                    )
+                                }
                                 val copy = ByteArray(info.size)
                                 buffer.position(info.offset)
                                 buffer.limit(info.offset + info.size)
@@ -154,6 +164,12 @@ object PcmStreamDecoder {
         private fun emit(length: Int) {
             sink(buffer, length)
             filled = 0
+            emitted += length
+            if (emitted % (1 shl 20) < length) {
+                android.util.Log.i("PcmStreamDecoder", "pcm finora: ${emitted / 1024} KB")
+            }
         }
+
+        private var emitted = 0L
     }
 }

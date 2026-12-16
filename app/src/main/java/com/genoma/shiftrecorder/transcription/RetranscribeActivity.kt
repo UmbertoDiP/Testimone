@@ -48,6 +48,7 @@ class RetranscribeActivity : Activity() {
 
         val dump = intent.getBooleanExtra(EXTRA_DUMP, false)
         val status = intent.getBooleanExtra(EXTRA_STATUS, false)
+        val wipe = intent.getBooleanExtra(EXTRA_WIPE, false)
         val days = intent.getIntExtra(EXTRA_DAYS, 3).coerceIn(1, 30)
         val callsOnly = intent.getBooleanExtra(EXTRA_CALLS_ONLY, false)
         // Tetto di durata: permette di provare prima le registrazioni corte senza accodare 7 ore.
@@ -65,6 +66,30 @@ class RetranscribeActivity : Activity() {
             try {
                 if (status) {
                     trace(statusReport())
+                } else if (intent.getBooleanExtra(EXTRA_QUIET, false)) {
+                    // Diagnosi: spegne ogni altro lavoro (backup, pulizia) che puo' saturare la
+                    // memoria, cosi' la prova riguarda solo la trascrizione.
+                    val cancelled = runCatching {
+                        androidx.work.WorkManager.getInstance(appContext).cancelAllWork()
+                        true
+                    }.getOrDefault(false)
+                    trace("quiet: lavori annullati=$cancelled")
+                } else if (wipe) {
+                    // Un lavoro a meta' scriverebbe su una riga appena cancellata: si ferma prima.
+                    TranscriptionScheduler.cancelAll(appContext)
+                    val backup = dumpTranscripts(days)
+                    val database = VaultDatabase.get(appContext)
+                    val dao = database.transcriptDao()
+                    val before = dao.count()
+                    val removed = if (intent.getBooleanExtra(EXTRA_WIPE_ALL, false)) {
+                        dao.deleteAll()
+                    } else {
+                        dao.deleteAllExceptEngine(WHISPER_ENGINE)
+                    }
+                    trace(
+                        "pulizia: ${before} righe, rimosse $removed, restano ${dao.count()}" +
+                            " (backup ${backup?.name ?: "nessuno"})",
+                    )
                 } else if (dump) {
                     val file = dumpTranscripts(days)
                     trace("dump scritto: ${file?.name ?: "nessuna trascrizione"}")
@@ -242,6 +267,10 @@ class RetranscribeActivity : Activity() {
         const val EXTRA_CALLS_ONLY = "callsOnly"
         const val EXTRA_MAX_SECONDS = "maxSeconds"
         const val EXTRA_IDS = "ids"
+        const val EXTRA_WIPE = "wipe"
+        const val EXTRA_QUIET = "quiet"
+        const val EXTRA_WIPE_ALL = "wipeAll"
+        private const val WHISPER_ENGINE = "WHISPER"
         private const val TOKEN = "genoma-rigenera"
         private const val TAG = "Retranscribe"
         private const val DAY_MS = 24L * 60L * 60L * 1000L

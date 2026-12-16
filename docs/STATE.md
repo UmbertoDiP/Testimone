@@ -1205,3 +1205,29 @@ tag per cornice), lettura v1 mantenuta per i file gia' cifrati. Da approvare per
 - **APK 0.18.16** firmato (84.030.071 byte) e installato sul Nothing con `adb install -r`.
 - **Da fare prima della release**: provare la trascrizione sul telefono (il modello scende al
   primo uso su Wi-Fi) e misurare tempo fine-chiamata -> testo su una registrazione vera.
+
+## Aggiornamento 2026-12-15 notte — prima prova whisper sul telefono (commit `b62138c`, `4b0dda5`)
+
+- **Modello scaricato**: `ggml-small-q5_1.bin` 190.085.487 byte esatti, `modelState=READY`,
+  download `SUCCEEDED`. Sta in `files/models/`, non nell'APK: le librerie del motore invece sono
+  dentro l'APK (`libwhisper.so` + `libggml*.so`, 19 MB non compressi, solo `arm64-v8a`).
+- **Falla 1 — job oltre 10 minuti**: JobScheduler ferma un job dopo 10 minuti e whisper su
+  mezz'ora di audio ne impiega venti: il lavoro ripartiva sempre da zero. Il worker ora entra in
+  foreground (`ForegroundInfo` con `FOREGROUND_SERVICE_TYPE_DATA_SYNC`, tipo dichiarato anche nel
+  manifest). Il primo tentativo e' crashato con `InvalidForegroundServiceTypeException`
+  ("Starting FGS with type none ... has been prohibited"): il tipo va passato due volte, nel
+  manifest **e** nel `ForegroundInfo`.
+- **Falla 2 — ventotto whisper in parallelo**: ogni lavoro caricava 190 MB di modello; il kernel
+  ha ucciso il finalizer del processo (`GcWatcher.finalize() timed out after 10 seconds`) e
+  nessuno avanzava. Ora una corsia unica (`TranscriptionScheduler.LANE`, `APPEND_OR_REPLACE`):
+  un lavoro `RUNNING`, gli altri `BLOCKED` senza consumare tempo di job. La card segue il lavoro
+  dal tag (`getWorkInfosByTagFlow`), non piu' dal nome unico.
+- **Strumenti di misura** in `RetranscribeActivity` (Activity perche' i receiver protetti da
+  `DUMP` non ricevono broadcast da `adb shell` su questa ROM): `--ez status` (modello, download,
+  stato della corsia), `--ez dump` (JSON delle trascrizioni su `Download/Testimone`),
+  `--es ids` (elenco esplicito da rigenerare), `--ez wipe` (cancella le righe non whisper dopo
+  averne fatto il backup) e `--ei maxSeconds` per provare prima le registrazioni corte.
+- **Log su file**: `retranscribe.log` in `Download/Testimone`, sovrascritto invece che
+  moltiplicato (`TranscriptExport.save(..., overwrite = true)`), perche' logcat su questa ROM non
+  mostra i log delle app in background.
+

@@ -67,6 +67,10 @@ interface TranscriptDao {
     @Query("DELETE FROM transcripts")
     suspend fun deleteAll(): Int
 
+    /** Pulizia chirurgica: tutto quello che non e' stato prodotto dal motore indicato. */
+    @Query("DELETE FROM transcripts WHERE engine != :engine")
+    suspend fun deleteAllExceptEngine(engine: String): Int
+
     @Query("SELECT COUNT(*) FROM transcripts")
     suspend fun count(): Int
 
