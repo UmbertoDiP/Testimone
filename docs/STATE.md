@@ -1273,3 +1273,19 @@ tag per cornice), lettura v1 mantenuta per i file gia' cifrati. Da approvare per
   disattivare il blocco schermo senza il PIN. Aggiunto `scripts/togli-blocco-schermo.ps1`: chiede
   il PIN una volta, non lo salva, disattiva il lucchetto (`-Ripristina` lo riattiva).
 - **Verifica**: `mStayOn=true`, `mWakefulness=Awake`, `isKeyguardShowing=false`.
+
+## Aggiornamento 2026-12-16 — i parametri di whisper contro i loop sull'audio senza parlato
+
+- **Sintomo misurato**: nella prima coda rigenerata, un clip da 21 s con sola musica ha prodotto
+  `"Si, e' un po' di scoffi da Dallino"` ripetuto quattro volte, e un altro `[Musica] [Musica]`.
+  Non e' un problema di modello: e' il comportamento canonico di whisper quando decodifica in
+  greedy senza fallback su audio senza parlato.
+- **Parametri prima**: `no_context=false`, `temperature_inc` a zero (nessun fallback),
+  `suppress_nst` disattivato. Cioe' nessuno dei tre rimedi previsti da whisper.cpp.
+- **Parametri ora** (`whisper_jni.c`): `no_context=true` (ogni finestra e' indipendente, il testo
+  di una non si trascina nella successiva), `temperature_inc=0.2` (se la decodifica esce dai
+  limiti di confidenza si riprova a temperatura piu' alta invece di pubblicare il loop),
+  `suppress_nst=true` (via i token non parlati: `[Musica]`, applausi), `no_speech_thold=0.6`.
+- **Costo**: lieve, solo sulle finestre difficili (il fallback e' a tentativi).
+- **Coda**: annullata quella vecchia e riaccodate 159 registrazioni, cosi' i lavori non si
+  duplicano e tutte le righe passano dai parametri nuovi.

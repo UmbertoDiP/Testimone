@@ -60,8 +60,18 @@ Java_com_genoma_shiftrecorder_engine_transcription_WhisperNative_transcribe(
     params.language         = lang != NULL ? lang : "it";
     params.n_threads        = num_threads > 0 ? num_threads : 4;
     params.offset_ms        = 0;
-    params.no_context       = false;
+    // Ogni finestra e' indipendente: senza contesto il modello non trascina nella finestra
+    // successiva il testo (giusto o sbagliato) di quella prima, quindi non entra nei giri
+    // di ripetizione tipici dell'audio senza parlato.
+    params.no_context       = true;
     params.single_segment   = false;
+    // Se la decodifica greedy esce dai limiti di confidenza, si riprova a temperatura piu'
+    // alta invece di pubblicare il risultato. E' il rimedio canonico ai loop di whisper.
+    params.temperature_inc  = 0.2f;
+    // Sopprime i token non parlati ([Musica], (applausi)) che su audio reale diventano
+    // allucinazioni ripetute.
+    params.suppress_nst     = true;
+    params.no_speech_thold  = 0.6f;
     // Punteggiatura e maiuscole servono al lettore; i timestamp no: non li mostriamo.
     params.no_timestamps    = true;
 
