@@ -1309,3 +1309,19 @@ tag per cornice), lettura v1 mantenuta per i file gia' cifrati. Da approvare per
   righe storiche; nessun motore puo' piu' scriverle. Nessuna migrazione distruttiva.
 - **Test**: `TranscriptionPolicyTest` riscritto sul motore unico (12 casi verdi), suite JVM
   `:engine:transcription`, `:data:vault` e `:app` verde.
+
+## Aggiornamento 2026-12-16 03:25 — guardiano anti-loop (0.18.18)
+
+- **Misura**: dopo la rimozione di Vosk, il dump delle ultime 72 ore mostra 36 righe, **tutte
+  whisper** (zero Vosk, zero ML Kit), 35 `OK` con confidenza media **0,798** (min 0,608), 2,99 ore
+  trascritte. Una sola riga non pubblicata: `205` `TEXT_TOO_THIN` (audio troppo corto).
+- **Difetto trovato**: **4 righe su 36 con loop vero** — `209` (`"Siete le voce."` x4 e
+  `"la terra è una gieve, lo fa"` x4), `246` (`"Poi, la stessa scoperta è stata scoperta."` x4),
+  `202` e `195` (`"e e e e e e"`). I parametri di whisper riducono il fenomeno, non lo eliminano.
+- **Fix**: `TranscriptLoopGuard.collapse()` — frammento di 2+ parole ripetuto 3+ volte -> una
+  copia; parola singola ripetuta 6+ volte -> una copia; sotto quelle soglie non tocca nulla
+  (`"no no no"` resta). Applicato in `WhisperTranscriber` prima di restituire il testo, con log
+  di frammenti e parole tolti.
+- **Test**: 10 casi (`TranscriptLoopGuardTest`) con i quattro loop reali e le negative: 10/10.
+- **APK 0.18.18** (61.587.345 byte, sha256 `ba184f5e74ac89b14333e9bccdec3986bffb4f4b65710ce8dfc342c200e2ce8d`)
+  installato via Wi-Fi (`192.168.1.53:5555`).

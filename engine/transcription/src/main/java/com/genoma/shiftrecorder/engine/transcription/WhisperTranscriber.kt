@@ -123,7 +123,12 @@ class WhisperTranscriber(
                     }
                 }
 
-                val result = text.toString().trim()
+                // Loop degenerati: senza parlato valido whisper ripete lo stesso frammento.
+                val guard = TranscriptLoopGuard.collapse(text.toString().trim())
+                if (guard.removedRuns > 0) {
+                    Log.i(TAG, "loop rimossi: ${guard.removedRuns} frammenti, ${guard.removedWords} parole")
+                }
+                val result = guard.text
                 if (result.isEmpty()) {
                     return@withContext EngineResult.Failure(
                         TranscriptionEngineFailure.UNSUPPORTED,
